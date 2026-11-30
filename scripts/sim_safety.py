@@ -3,7 +3,7 @@
 시나리오 (각각 한 번씩):
   1. pivot     가로 → 세로 피벗: 상승 → 회전 → 하강 (R-06, R-13, R-14 저속, R-10/R-15 여유)
   2. tof_mug   하강 중 모니터 아래 컵 → 하단 ToF 40 mm 정지 (R-14, 카메라 정보는 끈 상태)
-  3. speaker   모니터 아래 스피커(150 mm)를 클램프 카메라가 봄 → 0.90 m에서 멈춤 (R-14)
+  3. speaker   모니터 아래 스피커(150 mm)를 베이스 카메라가 봄 → 0.90 m에서 멈춤 (R-14)
   4. rear      뒤로 물리기 → 벽 앞 케이블 막대를 후면 ToF가 60 mm에서 잡아 정지 (R-15)
   5. torque    옆으로 옮기다 책 더미에 걸림 → 토크 잔차로 정지 + 15 mm 되돌림 (R-16)
   6. stand2rec 서기 → 기대 눕기 자세 전환 시간 (R-05, R-14 저속 구간 포함)
@@ -196,7 +196,7 @@ class Sim:
     # ---------------------------------------------------------- 실행
     def run(self, name: str, traj: Traj, cam: dict, title: str, extra: float = 1.0,
             user_switch: str | None = None, tof_watch=True, torque_watch=True,
-            retract_mm: float = 15.0) -> Result:
+            retract_mm: float = 15.0, stop_at: float | None = None) -> Result:
         m, d = self.m, self.d
         res = Result(name)
         mode = "track"
@@ -258,7 +258,9 @@ class Sim:
                     tof_b = min(tof_b, A.tof_cone(m, d, s, self.arm))
             tof_r = min(A.tof_cone(m, d, s, self.arm) for s in A.REAR_TOFS)
             if mode == "track" and t < traj.duration:
-                if tof_watch and down_moving and tof_b <= A.TOF_BOTTOM_STOP:
+                if stop_at is not None and t >= stop_at:
+                    stop_reason = "stop_btn"
+                elif tof_watch and down_moving and tof_b <= A.TOF_BOTTOM_STOP:
                     stop_reason = "obj_below"
                 elif tof_watch and tof_r <= A.TOF_REAR_STOP:
                     stop_reason = "rear_prox"
@@ -268,6 +270,8 @@ class Sim:
                 if stop_reason:
                     mode, t_mode = "halt", t
                     q_hold = d.qpos.copy()
+                    if stop_reason == "stop_btn":  # 정지 버튼: 미끄러져 서는 자리(50 ms 앞)에서 잡아 되튐을 없앤다
+                        q_hold = d.qpos + d.qvel * 0.05
                     res.events.append({"t": t, "reason": stop_reason, "tof_b": tof_b, "tof_r": tof_r,
                                        "F": float(np.linalg.norm(F))})
             elif mode == "halt" and stop_reason == "torque_residual":
@@ -355,14 +359,14 @@ class Sim:
         if events:
             ev = events[-1]
             draw_tag(dr, (14, y + 6), f"정지: {REASON_KO[ev['reason']]} (t {ev['t']:.2f} s)", f1)
-        draw_tag(dr, (960 - 384 - 10, 540 - 216 - 40), "clamp_cam", f2)
+        draw_tag(dr, (960 - 384 - 10, 540 - 216 - 40), "베이스 앞면 카메라", f2)
         return np.asarray(im)
 
 
 PHASE_KO = {"lift": "① 상승", "rotate": "② 회전", "descend": "③ 하강", "move": "이동",
             "halt": "정지", "retract": "15 mm 되돌림", "brake": "브레이크 유지"}
 REASON_KO = {"obj_below": "하단 ToF 40 mm 근접", "rear_prox": "후면 ToF 60 mm 근접",
-             "torque_residual": "토크 잔차(외력) 이상"}
+             "torque_residual": "토크 잔차(외력) 이상", "stop_btn": "정지 버튼"}
 
 
 # ================================================================ 시나리오
@@ -488,7 +492,7 @@ def sc_speaker(sim: Sim):
     cm = common_metrics(res)
     z_final = res.log[-1]["min_z"]
     rows = [
-        ("R-14", f"클램프 카메라 스피커 윗면 {'보임' if seen else '안 보임'} → 하강 한계 z {floor:.3f} m · 요청 0.800 m", seen),
+        ("R-14", f"베이스 카메라 스피커 윗면 {'보임' if seen else '안 보임'} → 하강 한계 z {floor:.3f} m · 요청 0.800 m", seen),
         ("R-14", f"멈춘 최저 z {z_final:.3f} m (기준 ≥ 0.898) · 스피커 윗면과 {(z_final - 0.87) * 1000:.0f} mm · 접촉 {cm['ncon_max']}"
                  f" · ToF 정지 {len(res.events)}건",
          z_final >= floor - 0.002 and cm["ncon_max"] == 0),
@@ -586,6 +590,63 @@ def sc_stand2rec(sim: Sim):
 
 # ================================================================ 출력
 
+def sc_preset(sim: Sim):
+    """R-07: 앉기·서기 두 위치를 저장해 두고(키프레임 관절 각도), 불러오기로 서기 → 앉기 순서로 이동."""
+    m = sim.m
+    saved = {k: m.key_qpos[m.key(k).id].copy() for k in ("seated", "standing")}
+    rows = []
+    res_all = None
+    for start, goal in (("seated", "standing"), ("standing", "seated")):
+        sim.setup(start, user_key=goal)
+        p1, R1 = sim.pose_of(saved[goal])
+        traj = concat([sim.line(saved[start], p1, R1, "move")])
+        res = sim.run(f"preset_{goal}", traj, dict(lookat=[0.05, -0.05, 1.1], dist=2.2, az=150, el=-12),
+                      f"⑦ 저장 위치 불러오기: {start} → {goal} (R-07)", extra=1.0)
+        p, R = A.site_pose(m, sim.d)
+        dp = float(np.linalg.norm(p - p1)) * 1000
+        dth = math.degrees(float(np.linalg.norm(A.rot_err(R1, R))))
+        rows.append(("R-07", f"불러오기 {goal}: {traj.duration:.2f} s 이동, 저장 자세와 위치 차 {dp:.1f} mm · 각도 차 {dth:.2f}° (기준 3 mm·1°)",
+                     dp <= 3.0 and dth <= 1.0 and not res.events))
+        res_all = res if res_all is None else res_all
+        if res_all is not res:
+            res_all.frames += res.frames
+    res_all.name = "preset"
+    return res_all, rows
+
+
+def sc_stop(sim: Sim):
+    """R-09: 이동 중 정지 버튼 → 즉시 멈추고 그 자리를 유지하는지. 정전 쪽은 시뮬로 판정하지 않는다."""
+    sim.setup("seated", user_key="standing")
+    q0 = sim.m.key_qpos[sim.m.key("seated").id].copy()
+    p1, R1 = sim.key_pose("standing")
+    traj = concat([sim.line(q0, p1, R1, "move")])
+    t_btn = 1.0
+    res = sim.run("stop", traj, dict(lookat=[0.05, -0.05, 1.1], dist=2.2, az=150, el=-12),
+                  "⑧ 이동 중 정지 버튼 → 그 자리에서 멈춤 (R-09)", extra=0.0, stop_at=t_btn)
+    # 정지 뒤 1.5 s 더 두고 흐름(드리프트)을 본다
+    ev = res.events[0] if res.events else None
+    log = res.log
+    # 멈춘 시각: 화면 속도가 5 mm/s 아래로 내려가 0.2 s 동안 그대로인 첫 시각
+    t_v0 = None
+    for i, r in enumerate(log):
+        if ev and r["t"] >= ev["t"] and all(x["v"] < 0.005 for x in log[i:i + 10]):
+            t_v0 = r["t"]
+            break
+    p_v0 = next((r["center"] for r in log if t_v0 and r["t"] >= t_v0), None)
+    p_btn = next((r["center"] for r in log if ev and r["t"] >= ev["t"]), None)
+    coast = float(np.linalg.norm(p_v0 - p_btn)) * 1000 if p_v0 is not None else float("nan")
+    p_end = log[-1]["center"]
+    drift = float(np.linalg.norm(p_end - p_v0)) * 1000 if p_v0 is not None else float("nan")
+    stop_ms = (t_v0 - ev["t"]) * 1000 if ev and t_v0 else float("nan")
+    v_btn = next((r["v"] for r in log if r["t"] >= t_btn - 1e-9), 0.0)
+    rows = [
+        ("R-09", f"정지 버튼 {t_btn:.2f} s(화면 {v_btn * 1000:.0f} mm/s로 이동 중) → 화면 속도 5 mm/s 아래로 {stop_ms:.0f} ms, 그동안 {coast:.1f} mm 미끄러짐 (기준 100 ms, R-16 정지와 같은 값을 씀)"
+         if ev else "정지 안 됨", bool(ev) and ev["reason"] == "stop_btn" and stop_ms <= 100.0 + 0.5),
+        ("R-09", f"정지 뒤 {log[-1]['t'] - (t_v0 or 0):.1f} s 동안 화면 중심 흐름 {drift:.2f} mm (기준 1 mm)", drift <= 1.0),
+    ]
+    return res, rows
+
+
 def save_media(results: list[Result]):
     import imageio.v2 as iio
     from PIL import Image
@@ -631,7 +692,8 @@ def main() -> None:
     all_rows = []
     results = []
     for title, fn in (("1. 피벗", sc_pivot), ("2. 하강·컵(ToF)", sc_tof_mug), ("3. 하강·스피커(카메라)", sc_speaker),
-                      ("4. 뒷벽·케이블(ToF)", sc_rear), ("5. 토크 이상", sc_torque), ("6. 서기→기대 눕기", sc_stand2rec)):
+                      ("4. 뒷벽·케이블(ToF)", sc_rear), ("5. 토크 이상", sc_torque), ("6. 서기→기대 눕기", sc_stand2rec),
+                      ("7. 저장 위치 불러오기", sc_preset), ("8. 정지 버튼", sc_stop)):
         out = fn(sim)
         res, rows = out[0], out[1]
         results.append(res)

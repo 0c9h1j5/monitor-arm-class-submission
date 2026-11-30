@@ -1,7 +1,7 @@
 """D07 장면 v4 정적 확인 코드 (scenes/monitor_arm.xml, 수직 다관절 6축 RRRRRR).
 
 5개 키프레임에서 R-01~R-03, R-10(책상 50 mm·가상 벽 80 mm·접촉 0), R-15(가상 벽 80 mm 해),
-R-17(클램프 카메라에 눈·모니터 하단이 보임), R-19(고정부 높이 150 mm 이하)를 판정한다.
+R-17(베이스 앞면 카메라에 눈·목·모니터 하단이 보임), R-19(고정부 높이 150 mm 이하)를 판정한다.
 움직이는 시험(R-05, R-06, R-13, R-14, R-15 정지, R-16)은 sim_safety.py에서 본다.
 
 실행 예:
@@ -22,31 +22,15 @@ def record(rid: str, text: str, ok: bool) -> bool:
     return ok
 
 
-def clamp_cam_visibility(m, d, seg: np.ndarray | None) -> dict:
-    """R-17: 클램프 카메라 영상 안에 들어오고(화각) 다른 물체에 안 가리는지(광선)."""
-    head = {m.body("user_head").id}
-    mon = {m.body("monitor_mount").id}
-    eyes = []
-    for s in ("eye_left_site", "eye_right_site"):
-        P = d.site_xpos[m.site(s).id].copy()
-        px = A.project(m, d, "clamp_cam", P)
-        eyes.append(A.in_frame(px) and A.line_of_sight(m, d, "clamp_cam", P, head))
-    bottom = []
-    for P in A.monitor_bottom_points(m, d):
-        px = A.project(m, d, "clamp_cam", P)
-        bottom.append(A.in_frame(px) and A.line_of_sight(m, d, "clamp_cam", P, mon))
-    out = {"eyes": sum(eyes), "bottom": sum(bottom), "bottom_n": len(bottom)}
-    if seg is not None:
-        ids = seg[..., 0]
-        typ = seg[..., 1]
-        geom_t = int(mujoco.mjtObj.mjOBJ_GEOM)
+def seg_counts(m, seg: np.ndarray) -> dict:
+    """세그멘테이션 렌더에서 눈 구와 모니터 패널 픽셀 수(그림 확인용 보조 값)."""
+    ids, typ = seg[..., 0], seg[..., 1]
+    geom_t = int(mujoco.mjtObj.mjOBJ_GEOM)
 
-        def count(name):
-            return int(np.sum((ids == m.geom(name).id) & (typ == geom_t)))
+    def count(name):
+        return int(np.sum((ids == m.geom(name).id) & (typ == geom_t)))
 
-        out["eye_px"] = count("eye_left") + count("eye_right")
-        out["panel_px"] = count("monitor_panel")
-    return out
+    return {"eye_px": count("eye_left") + count("eye_right"), "panel_px": count("monitor_panel")}
 
 
 def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
@@ -68,11 +52,12 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
 
     seg_renderer.update_scene(d, "clamp_cam")
     seg = seg_renderer.render()
-    vis = clamp_cam_visibility(m, d, seg)
-    ok_r17 = vis["eyes"] == 2 and vis["bottom"] >= 3 and vis["eye_px"] > 0
+    vis = A.clamp_visibility(m, d)
+    vis.update(seg_counts(m, seg))
+    ok_r17 = vis["ok"]
 
     elbow = d.xpos[m.body("arm_forearm").id]
-    ok = ok_pose and ok_r10 and tof_ok and ok_r17
+    ok = ok_pose and ok_r10 and tof_ok
     print(
         f"[{key:12s}] {'PASS' if ok else 'FAIL'} | 거리 {pm['dist_m']:.3f} m (R-01) | "
         f"{pm['ref_label']} {pm['meas_z']:.3f}/목표 {pm['target_z']:.3f} m (오차 {pm['height_err_mm']:.1f} mm, R-02) | "
@@ -88,14 +73,20 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
         for s in A.BOTTOM_TOFS + A.REAR_TOFS
     )
     print(f"{'':15s}ToF(mm, 아래향 {len(down)}개) {tof_txt} → {'정지 안 걸림' if tof_ok else '정지 걸림'}")
+    eyes = int(vis["eye_left_site"]) + int(vis["eye_right_site"])
     print(
-        f"{'':15s}clamp_cam 눈 {vis['eyes']}/2 (픽셀 {vis['eye_px']}) · 모니터 하단 {vis['bottom']}/{vis['bottom_n']}점 "
-        f"(패널 픽셀 {vis['panel_px']}) (R-17)"
+        f"{'':15s}{'PASS' if ok_r17 else 'FAIL'} 베이스 카메라(clamp_cam) 눈 {eyes}/2 · 목 {'보임' if vis['neck'] else '가림'} · "
+        f"모니터 하단 {vis['bottom']}/{vis['bottom_n']}점 · 귀 {'O' if vis['ear_right'] else 'X'} · 어깨 {'O' if vis['shoulder_right'] else 'X'} "
+        f"(눈 픽셀 {vis['eye_px']}, 패널 픽셀 {vis['panel_px']}) (R-17)"
     )
-    record("R-01~03", f"{key}: 거리 {pm['dist_m']:.3f} m · 오차 {pm['height_err_mm']:.1f} mm · 각도 {pm['angle_deg']:.1f}°", ok_pose)
+    record("R-01", f"{key}: {pm['dist_m']:.3f} m", 0.50 <= pm["dist_m"] <= 0.70)
+    record("R-02", f"{key}: {pm['height_err_mm']:.1f} mm", pm["height_err_mm"] <= 15.0)
+    record("R-03", f"{key}: {pm['angle_deg']:.1f}°", pm["angle_deg"] <= 10.0)
+    if key != "portrait":
+        record("R-04", f"{key}: R-01~R-03 {'모두 통과' if ok_pose else '실패'}", ok_pose)
     record("R-10/R-15", f"{key}: 책상 {cl['desk_mm']:.0f} mm · 가상벽 {cl['wall_mm']:.0f} mm · 접촉 {d.ncon}", ok_r10)
-    record("R-17", f"{key}: 눈 {vis['eyes']}/2 · 하단 {vis['bottom']}/{vis['bottom_n']}", ok_r17)
-    return ok
+    record("R-17", f"{key}: 눈 {eyes}/2 · 목 {vis['neck']} · 하단 {vis['bottom']}/{vis['bottom_n']}", ok_r17)
+    return ok and ok_r17
 
 
 def check_fixed_height(m: mujoco.MjModel) -> bool:
@@ -103,14 +94,14 @@ def check_fixed_height(m: mujoco.MjModel) -> bool:
     mujoco.mj_forward(m, d)
     up = np.array([0, 0, 1.0])
     core = max(A.geom_extent(m, d, m.geom(n).id, up) for n in ("arm_clamp", "base_pedestal"))
-    extra_names = ("bracket_x", "bracket_y", "bracket_post", "clamp_cam_body")
+    extra_names = ("base_housing", "base_cam_panel")
     extra = max(A.geom_extent(m, d, m.geom(n).id, up) for n in extra_names)
     h_core = (core - A.DESK_Z) * 1000
     h_all = (max(core, extra) - A.DESK_Z) * 1000
     ok = h_core <= 150 and h_all <= 150
     print(
         f"[R-19 고정부 ] {'PASS' if ok else 'FAIL'} | 클램프+받침 {h_core:.0f} mm · "
-        f"브래킷·클램프 카메라 포함 {h_all:.0f} mm (기준 150 mm)"
+        f"베이스 하우징·카메라 패널 포함 {h_all:.0f} mm (기준 150 mm)"
     )
     return record("R-19", f"클램프+받침 {h_core:.0f} mm, 카메라 포함 {h_all:.0f} mm", ok)
 
@@ -144,7 +135,9 @@ def main() -> None:
     print("\n요구사항별")
     for rid in dict.fromkeys(r for r, _, _ in RESULTS):
         rows = [r for r in RESULTS if r[0] == rid]
-        print(f"  {rid:10s} {'PASS' if all(x[2] for x in rows) else 'FAIL'} ({sum(x[2] for x in rows)}/{len(rows)})")
+        bad = [x[1].split(":")[0] for x in rows if not x[2]]
+        print(f"  {rid:10s} {'PASS' if not bad else 'FAIL'} ({sum(x[2] for x in rows)}/{len(rows)})"
+              + (f" 실패: {', '.join(bad)}" if bad else ""))
     if not ok:
         raise SystemExit(1)
 

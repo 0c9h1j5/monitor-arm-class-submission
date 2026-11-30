@@ -59,6 +59,7 @@ class Recorder:
     def __init__(self, m: mujoco.MjModel, views: dict):
         self.m = m
         self.r = mujoco.Renderer(m, H, W)
+        self.r_cl = mujoco.Renderer(m, 216, 384)
         self.views = views  # 이름 → (카메라, 벽 숨김 여부)
         self.frames = {k: [] for k in views}
         self.f_title = load_font(24)
@@ -82,6 +83,7 @@ class Recorder:
             dr = ImageDraw.Draw(im, "RGBA")
             self._axes(dr, d, cam)
             self._panel(dr, d)
+            self._clamp_inset(im, d)
             view_ko = "모니터 뒤(사용자 반대편) 시점 · 벽·케이블 막대 숨김" if hide else "앞쪽 대각선 시점"
             draw_tag(dr, (16, 14), title, self.f_title)
             draw_tag(dr, (16, 56), view_ko, self.f_small)
@@ -115,6 +117,31 @@ class Recorder:
                 q = np.array([-v[1], v[0]])
                 tip = p1
                 dr.polygon([tuple(tip), tuple(tip - 14 * v + 7 * q), tuple(tip - 14 * v - 7 * q)], fill=col + (255,))
+
+    def _clamp_inset(self, im, d):
+        """오른쪽 아래: 베이스 앞면 카메라(clamp_cam) 화면. 눈·목은 보이면 초록 원, 가리면 빨간 X (R-17)."""
+        m = self.m
+        self.r_cl.update_scene(d, "clamp_cam", self.opt(False))
+        inset = Image.fromarray(self.r_cl.render())
+        di = ImageDraw.Draw(inset, "RGBA")
+        vis = A.clamp_visibility(m, d)
+        sx = 384 / 1280
+        for site, key in (("eye_left_site", "eye_left_site"), ("eye_right_site", "eye_right_site"), ("neck_right", "neck")):
+            px = A.project(m, d, "clamp_cam", d.site_xpos[m.site(site).id])
+            if not A.in_frame(px):
+                continue
+            x, y = px * sx
+            if vis[key]:
+                di.ellipse((x - 6, y - 6, x + 6, y + 6), outline=(40, 220, 90, 255), width=3)
+            else:
+                di.line([(x - 6, y - 6), (x + 6, y + 6)], fill=(235, 50, 50, 255), width=3)
+                di.line([(x - 6, y + 6), (x + 6, y - 6)], fill=(235, 50, 50, 255), width=3)
+        x0, y0 = W - 384 - 12, H - 216 - 12
+        im.paste(inset, (x0, y0))
+        dr = ImageDraw.Draw(im, "RGBA")
+        dr.rectangle((x0 - 2, y0 - 2, x0 + 386, y0 + 218), outline=(255, 255, 255, 230), width=2)
+        eyes = int(vis["eye_left_site"]) + int(vis["eye_right_site"])
+        draw_tag(dr, (x0, y0 - 34), f"베이스 카메라: 눈 {eyes}/2 · 목 {'O' if vis['neck'] else 'X'} · 모니터 하단 {vis['bottom']}/5", self.f_small)
 
     def _panel(self, dr, d):
         """오른쪽 위: 6축 이름·각도·각속도와 관절 범위 안 위치 막대."""
@@ -155,7 +182,7 @@ def run_recline(sim: S.Sim) -> tuple[Recorder, dict]:
     t_arm = T_START + T_DELAY
     t_end = t_arm + traj.duration + 1.2
     rec = Recorder(m, {"front": ("demo_cam", False), "rear": ("rear_cam", True)})
-    log = {"ncon": 0, "desk": 1e9, "wall": 1e9, "t_ok": None}
+    log = {"ncon": 0, "desk": 1e9, "wall": 1e9, "t_ok": None, "vis": []}
     step = 0
     while d.time < t_end:
         t = d.time
@@ -176,6 +203,8 @@ def run_recline(sim: S.Sim) -> tuple[Recorder, dict]:
         log["ncon"] = max(log["ncon"], d.ncon)
         log["desk"] = min(log["desk"], cl["desk_mm"])
         log["wall"] = min(log["wall"], cl["wall_mm"])
+        v = A.clamp_visibility(m, d)
+        log["vis"].append((t, s, v))
         ok = A.pose_ok(pm) and s >= 1.0
         if ok and log["t_ok"] is None:
             log["t_ok"] = d.time
@@ -265,6 +294,21 @@ def main():
     ok = A.pose_ok(pm) and log["ncon"] == 0 and log["desk"] >= 50 and log["wall"] >= 80
     print(f"[기대기 따라가기] {'PASS' if ok else 'FAIL'} | 사람 {log['t_start']:.1f}~{log['t_start'] + log['t_human']:.1f} s 기울임 · "
           f"팔 시작 {log['t_arm']:.1f} s · 궤적 {log['traj']:.2f} s · R-01~R-03 맞춤 {log['t_ok']:.2f} s")
+    vis = log["vis"]
+    n = len(vis)
+
+    def frac(key):
+        return sum(bool(v[key]) for _, _, v in vis) / n * 100
+
+    eyes_ok = [t for t, _, v in vis if v["eye_left_site"] and v["eye_right_site"]]
+    print(f"  베이스 카메라(R-17) 기대기 동안 50 Hz {n}회: 두 눈 보임 {sum(1 for t, _, v in vis if v['eye_left_site'] and v['eye_right_site']) / n * 100:.0f}% · "
+          f"목 {frac('neck'):.0f}% · 모니터 하단 3점 이상 {sum(v['bottom'] >= 3 for _, _, v in vis) / n * 100:.0f}% · "
+          f"모두 보임 {frac('ok'):.0f}%")
+    blocked = [(round(t, 2), round(s, 2)) for t, s, v in vis if not (v["eye_left_site"] and v["eye_right_site"])]
+    if blocked:
+        print(f"  눈 가림 구간 t {blocked[0][0]}~{blocked[-1][0]} s (사람 기울기 {blocked[0][1] * 100:.0f}~{blocked[-1][1] * 100:.0f}%)")
+    log["vis_summary"] = dict(eyes=sum(1 for t, _, v in vis if v["eye_left_site"] and v["eye_right_site"]) / n * 100,
+                              neck=frac("neck"), all=frac("ok"))
     print(f"  끝 자세 거리 {pm['dist_m']:.3f} m · 높이 오차 {pm['height_err_mm']:.1f} mm · 각도 {pm['angle_deg']:.1f}° · "
           f"책상 최소 {log['desk']:.0f} mm · 가상벽 최소 {log['wall']:.0f} mm · 접촉 최대 {log['ncon']}")
     save(rec.frames["front"], OUT_MEDIA / "recline_front.mp4")

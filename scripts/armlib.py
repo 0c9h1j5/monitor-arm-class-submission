@@ -378,6 +378,9 @@ def line_of_sight(m, d, cam: str, P: np.ndarray, target_bodies: set[int], tol=0.
     L = float(np.linalg.norm(v))
     v /= L
     gid = np.array([-1], dtype=np.int32)
+    # 렌즈 면에서 10 mm 앞에서 광선을 시작한다(렌즈·패널 자기 geom을 맞히지 않게)
+    c = c + v * 0.010
+    L -= 0.010
     r = mujoco.mj_ray(m, d, c, v, None, 1, m.cam_bodyid[cid], gid)
     if r < 0 or r >= L - 0.002:
         return True
@@ -402,3 +405,24 @@ def monitor_bottom_points(m, d, n=5) -> np.ndarray:
     out = pts.copy()
     out[:, 1] -= 0.003
     return pos + out @ R.T
+
+
+VIS_TARGETS = (
+    ("eye_left_site", "user_head"), ("eye_right_site", "user_head"), ("neck_front", "user_head"), ("neck_right", "user_head"),
+    ("ear_right", "user_head"), ("shoulder_right", "user_torso"),
+)
+
+
+def clamp_visibility(m, d, cam="clamp_cam") -> dict:
+    """R-17: 베이스 카메라 화면 안에 있고 다른 물체에 안 가리는지. 사이트별 True/False와 모니터 하단 보이는 점 수."""
+    out = {}
+    for site, body in VIS_TARGETS:
+        P = d.site_xpos[m.site(site).id].copy()
+        out[site] = in_frame(project(m, d, cam, P)) and line_of_sight(m, d, cam, P, {m.body(body).id})
+    mon = {m.body("monitor_mount").id}
+    pts = monitor_bottom_points(m, d)
+    out["bottom"] = sum(in_frame(project(m, d, cam, P)) and line_of_sight(m, d, cam, P, mon) for P in pts)
+    out["bottom_n"] = len(pts)
+    out["neck"] = out["neck_front"] or out["neck_right"]  # 목 앞면이나 오른쪽 옆면 중 하나
+    out["ok"] = out["eye_left_site"] and out["eye_right_site"] and out["neck"] and out["bottom"] >= 3
+    return out

@@ -131,18 +131,28 @@ def main():
     print("\n[R-08] 눈–화면 거리: 모니터 카메라 단독(IPD 64 mm) vs 두 카메라 삼각측량, 10 Hz · 10초 × 100회")
     print("       판정은 두 거리의 1초 이동 평균끼리 비교 (D03 R-08, D08 S-12)")
     for key in A.POSES:
+        A.reset_to_key(m, d, key)
+        vis = A.clamp_visibility(m, d)
+        if not (vis["eye_left_site"] and vis["eye_right_site"]):
+            rows.append(("R-08 교차 확인 가능", False))
+            print(f"  ---- {key:12s} 베이스 카메라에서 눈이 가려(모니터) 교차 확인 불가 → S-12대로 확인 생략·알림")
+            continue
+        rows.append(("R-08 교차 확인 가능", True))
         true, raw95, win95, trip = r08(m, d, key)
         ok = win95 <= 50.0 and trip == 0
         rows.append(("R-08", ok))
         print(f"  {'PASS' if ok else 'FAIL'} {key:12s} 실제 {true:.3f} m · 1초 평균 차이 95% {win95:.0f} mm (기준 ≤ 50) · "
               f"10초 동안 잘못 멈춘 시행 {trip:.0f}% · (참고 1프레임 95% {raw95:.0f} mm)")
-    true, raw95, win95, trip = r08(m, d, "seated", ipd_assumed=0.070, trials=30)
+    true, raw95, win95, trip = r08(m, d, "lean_forward", ipd_assumed=0.070, trials=30)
     ok = trip == 100
     rows.append(("R-08 불일치 감지", ok))
-    print(f"  {'PASS' if ok else 'FAIL'} seated, 실제 IPD 64 mm인데 70 mm로 가정: 1초 평균 차이 95% {win95:.0f} mm, "
+    print(f"  {"PASS" if ok else "FAIL"} lean_forward, 실제 IPD 64 mm인데 70 mm로 가정: 1초 평균 차이 95% {win95:.0f} mm, "
           f"불일치로 잡힌 시행 {trip:.0f}%")
 
     print("\n[R-18] 머리만 앞으로 옮긴 대역: 1초 이동 평균이 기준 + 30 mm 이상으로 10초 내내 유지되면 감지, 100회")
+    A.reset_to_key(m, d, "seated")
+    vis = A.clamp_visibility(m, d)
+    print(f"  seated에서 베이스 카메라: 오른쪽 귀 {'보임' if vis['ear_right'] else '가림'} · 오른쪽 어깨 {'보임' if vis['shoulder_right'] else '가림'}")
     for shift in (0, 25, 30, 35, 40, 50):
         vals, rate = r18(m, d, shift)
         print(f"  +{shift:2d} mm: 1초 평균 {np.mean(vals):5.1f} ± {np.std(vals):3.1f} mm · 감지 {rate:5.1f}%")

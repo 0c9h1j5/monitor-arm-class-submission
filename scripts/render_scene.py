@@ -1,6 +1,6 @@
 """D07 장면 v4(수직 다관절 6축 RRRRRR) 5자세 스크린샷 렌더 스크립트.
 
-자세마다 측면 시점 + 웹캠 + 클램프 카메라 세 화면과 판정 값을 한 장에 넣는다.
+자세마다 측면 시점 + 웹캠 + 베이스 앞면 카메라(clamp_cam) 세 화면과 판정 값을 한 장에 넣는다.
 
 실행 예:
     uv run --with mujoco==4.0.1 --with numpy --with pillow python scripts/render_scene.py
@@ -112,11 +112,16 @@ def render_pose(m: mujoco.MjModel, key_name: str, label: str, out_name: str) -> 
 
     # 클램프 카메라 영상 위에 눈·모니터 하단 투영점 표시 (R-17)
     sx = w_cl / 1280.0
-    for s in ("eye_left_site", "eye_right_site"):
+    vis = A.clamp_visibility(m, d)
+    for s, key in (("eye_left_site", "eye_left_site"), ("eye_right_site", "eye_right_site"), ("neck_right", "neck")):
         px = A.project(m, d, "clamp_cam", d.site_xpos[m.site(s).id])
         if A.in_frame(px):
             x, y = px * sx + np.array([0, h_main])
-            dr.ellipse((x - 7, y - 7, x + 7, y + 7), outline=(230, 40, 40, 255), width=3)
+            if vis[key]:
+                dr.ellipse((x - 8, y - 8, x + 8, y + 8), outline=(40, 210, 90, 255), width=3)
+            else:  # 다른 물체에 가려 안 보이는 자리
+                dr.line([(x - 8, y - 8), (x + 8, y + 8)], fill=(230, 40, 40, 255), width=4)
+                dr.line([(x - 8, y + 8), (x + 8, y - 8)], fill=(230, 40, 40, 255), width=4)
     for P in A.monitor_bottom_points(m, d):
         px = A.project(m, d, "clamp_cam", P)
         if A.in_frame(px):
@@ -131,7 +136,7 @@ def render_pose(m: mujoco.MjModel, key_name: str, label: str, out_name: str) -> 
     draw_tag(dr, (18, h_main - 40),
              "빨간 점: 눈 · 노란 점: 화면 중심 · 분홍 점: ToF 5개 · 주황 반투명 면: 가상 벽 80 mm", f_sub)
     draw_tag(dr, (w_main + 18, 16), cam_label, f_title)
-    draw_tag(dr, (18, h_main + 14), "클램프 카메라 (clamp_cam, fovy 62°) — 빨간 원: 눈 · 주황 네모: 모니터 하단", f_sub)
+    draw_tag(dr, (18, h_main + 14), f"베이스 앞면 카메라 (clamp_cam, fovy 75°) — 초록 원: 보임 · 빨간 X: 가림 (눈·목) · 주황 네모: 모니터 하단 · 눈 {int(vis['eye_left_site']) + int(vis['eye_right_site'])}/2 목 {'O' if vis['neck'] else 'X'}", f_sub)
 
     arm = A.arm_body_ids(m)
     tof = {s: A.tof_cone(m, d, s, arm) for s in A.BOTTOM_TOFS + A.REAR_TOFS}
@@ -163,7 +168,7 @@ def render_pose(m: mujoco.MjModel, key_name: str, label: str, out_name: str) -> 
 
 
 def render_overview(m: mujoco.MjModel) -> None:
-    """앉은 자세에서 책상 위 물품·케이블 막대·클램프 카메라·가상 벽이 같이 보이는 한 장."""
+    """앉은 자세에서 책상 위 물품·케이블 막대·베이스 앞면 카메라·가상 벽이 같이 보이는 한 장."""
     d = mujoco.MjData(m)
     A.reset_to_key(m, d, "seated")
     opt = mujoco.MjvOption()
@@ -173,7 +178,7 @@ def render_overview(m: mujoco.MjModel) -> None:
     im = Image.fromarray(r.render())
     r.close()
     dr = ImageDraw.Draw(im, "RGBA")
-    draw_tag(dr, (18, 16), "장면 v4 — 책상 물품 3개 · 케이블 막대 · 클램프 카메라 · ToF 5개 · 가상 벽 80 mm", load_font(22))
+    draw_tag(dr, (18, 16), "장면 v4 — 책상 물품 3개 · 케이블 막대 · 베이스 앞면 카메라 · ToF 5개 · 가상 벽 80 mm", load_font(22))
     im.save(OUT / "scene_overview.png")
 
 

@@ -29,7 +29,6 @@
     <material name="mat_laptop" rgba="0.62 0.64 0.68 1" specular="0.4" shininess="0.5"/>
     <material name="mat_speaker" rgba="0.20 0.45 0.38 1" specular="0.2"/>
     <material name="mat_cable" rgba="0.08 0.08 0.09 1" specular="0.2"/>
-    <material name="mat_bracket" rgba="0.55 0.58 0.62 1" specular="0.4" shininess="0.5"/>
     <material name="mat_obstacle" rgba="0.80 0.66 0.30 1" specular="0.1"/>
     <material name="mat_vwall" rgba="0.95 0.35 0.20 0.18"/>
   </asset>
@@ -96,16 +95,19 @@
       <geom name="base_pedestal" type="cylinder" pos="0 0 0.045" size="0.048 0.03"
             contype="0" conaffinity="0" material="mat_metal"/>
 
-      <!-- 클램프 측면 ㄱ자 브래킷 + 클램프 카메라 (R-17). 카메라 월드 위치 (0.55, 0.20, 0.78) -->
-      <geom name="bracket_x" type="box" pos="0.115 -0.02 0.015" size="0.055 0.012 0.004" material="mat_bracket"/>
-      <geom name="bracket_y" type="box" pos="0.17 -0.07 0.015" size="0.012 0.062 0.004" material="mat_bracket"/>
-      <geom name="bracket_post" type="cylinder" fromto="0.17 -0.12 0.019 0.17 -0.12 0.046" size="0.007" material="mat_bracket"/>
-      <!-- 광축: 사용자 쪽(-Y)에서 왼쪽(-X) 55도, 위 15도(D06 초안 12도는 서기에서 눈이 화면 위 끝 밖으로 2 px 나가 3도 올림). 세로 화각 62도(1280x720 기준 가로 약 93도) -->
-      <body name="clamp_cam_unit" pos="0.17 -0.12 0.06" xyaxes="-0.5736 0.8192 0 0.2120 0.1485 0.9659">
-        <geom name="clamp_cam_body" type="box" pos="0 0 0.018" size="0.016 0.016 0.012" material="mat_metal"/>
-        <geom name="clamp_cam_lens" type="cylinder" pos="0 0 0.004" size="0.007 0.002"
-              contype="0" conaffinity="0" rgba="0.95 0.55 0.12 1"/>
-        <camera name="clamp_cam" pos="0 0 0" xyaxes="1 0 0 0 1 0" fovy="62"/>
+      <!-- 베이스 앞면 카메라 (R-17, 주인 제품 설계): 6축 베이스(어깨 아래 받침대)의 사용자 쪽 앞면 아래
+           검은 패널 안에 렌즈가 박혀 있다. 돌출 브래킷 없음. 렌즈 중심 월드 (0.38, 0.261, 0.755), 책상면 위 35 mm.
+           이름은 기존 판정·문서와 맞추려고 clamp_cam 그대로 둔다 -->
+      <geom name="base_housing" type="box" pos="0 -0.022 0.040" size="0.050 0.032 0.040"
+            contype="0" conaffinity="0" material="mat_metal"/>
+      <geom name="base_cam_panel" type="box" pos="0 -0.055 0.038" size="0.042 0.002 0.030"
+            contype="0" conaffinity="0" rgba="0.05 0.05 0.06 1"/>
+      <geom name="clamp_cam_lens" type="cylinder" pos="0 -0.0575 0.035" euler="1.5708 0 0" size="0.012 0.0015"
+            contype="0" conaffinity="0" rgba="0.25 0.55 0.95 1"/>
+      <!-- 광축: 사용자 쪽(-Y)에서 왼쪽(-X) 34도, 위 32도, 세로 화각 75도(1280x720이면 가로 약 107도).
+           5개 자세·기대기 동작의 눈·목·모니터 하단이 모두 화면 안(가장자리 여유 86 px)에 드는 각도 -->
+      <body name="clamp_cam_unit" pos="0 -0.059 0.035" xyaxes="-0.8290 0.5592 0 0.2963 0.4393 0.8480">
+        <camera name="clamp_cam" pos="0 0 0" xyaxes="1 0 0 0 1 0" fovy="75"/>
         <site name="clamp_cam_site" pos="0 0 0" size="0.006" rgba="0.95 0.55 0.12 1"/>
       </body>
 
@@ -198,6 +200,9 @@
       <site name="eye_center" pos="0 0.094 0" size="0.012" rgba="0.92 0.20 0.20 1"/>
       <site name="eye_left_site" pos="-0.032 0.088 0" size="0.004" rgba="0 0 0 0"/>
       <site name="eye_right_site" pos="0.032 0.088 0" size="0.004" rgba="0 0 0 0"/>
+      <!-- 목 앞면: R-17 베이스 카메라 시야 판정용 -->
+      <site name="neck_front" pos="0 0.044 -0.13" size="0.006" rgba="0.55 0.25 0.85 0"/>
+      <site name="neck_right" pos="0.044 0 -0.13" size="0.006" rgba="0.55 0.25 0.85 0"/>
       <!-- 귀(이주) 위치: R-18 귀-어깨 앞뒤 차이 계산용 -->
       <site name="ear_right" pos="0.084 -0.005 -0.01" size="0.007" rgba="0.55 0.25 0.85 1"/>
       <site name="ear_left" pos="-0.084 -0.005 -0.01" size="0.007" rgba="0.55 0.25 0.85 1"/>
