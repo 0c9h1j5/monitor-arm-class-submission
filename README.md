@@ -7,3 +7,7 @@
 3. [D03 요구사항 명세](docs/D03-requirements.md)
 4. [D06 시스템 구조 · D08 안전 개념](docs/D06-architecture.md)
 5. [D07 장면 구성표](docs/D07-scene.md)
+6. [기능 분해서](docs/functions.md) — 5일차, 03 Design ①
+7. [개념 설계서](docs/concept.md) — 5일차, 03 Design ②
+8. [개발 환경 명세](docs/env.md) — 5일차, 과정 공통
+9. [산출물 목록](docs/register.md) — 작성자·상태·버전
