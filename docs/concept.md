@@ -1,6 +1,6 @@
 # 개념 설계 — 눈높이 자동 맞춤 모니터암
 
-03 Design ② · 작성 1인 팀 · 검토 1인 팀 · 상태 검토 · v0.2 · 근거 [D03 요구사항](D03-requirements.md), [기능 분해](functions.md)
+03 Design ② · 작성 1인 팀 · 검토 1인 팀 · 상태 검토 · v0.3 (④ 데스커형 전동 6관절 추가·선택) · 근거 [D03 요구사항](D03-requirements.md), [기능 분해](functions.md)
 
 ## 1. 무엇을 할 수 있어야 하나
 
@@ -20,30 +20,37 @@
 | ① C-클램프 + 수직 다관절 6축 (RRRRRR, CyboPal ONE 방식) | 높이·앞뒤·방향 6개를 따로 움직인다. 같은 화면 자세에 팔 모양이 여러 개라 팔꿈치를 벽에서 먼 쪽으로 뺄 수 있다. 책상 위에 서 있는 기둥이 없다. 장면 v3에서 5개 자세 통과 | 어깨·팔꿈치가 모니터 무게를 모터로 받쳐 정전 때 브레이크가 꼭 필요하다. 역기구학 해 고르기가 복잡하다. 벽 여유가 최소 102 mm로 ②보다 빠듯하다 | R-01 예, R-02 예, R-03 예, R-04 예, R-06 예, R-09 불확실(브레이크 필요), R-10 예, R-13 예, R-15 예 | 예 (받침 최고점 75 mm) |
 | ② C-클램프 + 수직 기둥 승강(0.58 m) + 수평 2링크(SCARA형) + 손목 3축 | 높이는 승강축 하나가 맡아 단순하다. 볼나사 승강이면 전원이 나가도 스스로 잠긴다. 피벗 전 상승이 그냥 승강축 올리기다. 장면 v2에서 5개 자세 통과, 벽 여유 최소 157 mm | 책상 뒤에 높이 0.95 m 기둥이 늘 서 있다. 수평 팔이 모니터 높이 평면에서만 돌아 앞뒤·좌우는 되지만 높이는 승강 스트로크 안에서만 된다. 손목 기울기 범위가 ±26°로 좁게 잡혀 있었다 | R-01 예, R-02 예, R-03 예, R-04 예, R-06 예, R-09 예, R-10 예, R-13 예, R-15 예 | 아니오 (기둥 최고점 950 mm) |
 | ③ 시판 가스 스프링 모니터암 + 모터 3개(승강 링크, 기울기, 피벗) | 싸고, 가스 스프링이 무게를 받쳐 정전에도 안 떨어진다. 실물 구하기 쉽다 | 앞뒤 거리와 좌우 방향은 손으로만 움직여 자동으로 못 맞춘다. 승강 범위가 서기까지 닿는지 모른다. 스프링 힘과 모터가 같이 걸려 토크 이상 감지가 어렵다 | R-01 아니오, R-02 불확실, R-03 불확실, R-04 아니오, R-06 예, R-09 예, R-10 불확실, R-13 예, R-15 불확실, R-16 불확실 | 불확실 (흔한 제품은 클램프 위에 짧은 기둥이 있어 넘을 가능성이 크다. 제품 숫자는 안 찾아봄) |
+| ④ 데스커형 전동 6관절 (데스커 DSAEAA0501 모양 + 관절마다 모터) | 책상 뒤 가운데 클램프에서 아래팔·팔꿈치가 수평으로 돌고, 윗팔은 스프링 평행사변형이 무게를 받는다. 접으면 팔이 책상과 나란히 모니터 뒤로 숨는다. 정전 때도 스프링이 대부분 버틴다. 머리 끝판이 늘 수직이라 J4~J6이 거의 안 돈다(피벗은 J6 혼자). 장면 v4(D07 v1.1)에서 5개 자세·기대기·서기 → 기대 눕기·피벗 통과 | 데스커(최대 443 mm)보다 훨씬 길다(1,140 mm). 서기까지 혼자 올리려고 윗팔이 570 mm다. 모터 6개 중 4개가 머리 쪽에 몰려 팔이 무겁다(모니터 빼고 움직이는 질량 약 6 kg). 접힌 팔꿈치가 모니터 뒤에 바짝 붙어(자기 여유 최소 12 mm) 옆으로 옮길 때 경로를 잘라야 한다 | R-01~R-07 예, R-09 예(동적 제동 53~79 ms), R-10 예, R-13~R-15 예, R-16 정지 120 ms로 아니오(100 ms), R-17 서기만 아니오 | 예 (고정 기둥 90 mm) |
 
-①·②의 "예"는 장면에서 `scripts/check_scene.py`로 확인한 결과다. R-19 열은 장면 geom 크기로 고정부 최고점을 따로 계산했다(②는 커밋 `8ef5370`의 장면 v2, ①은 지금 장면 v3). ③은 장면을 만들지 않았고 제품 숫자도 찾아보지 않아서 대부분 불확실로 남겼다.
+①·②·④의 "예"는 장면에서 `scripts/check_scene.py`·`scripts/sim_safety.py`로 확인한 결과다. R-19 열은 장면 geom 크기로 고정부 최고점을 따로 계산했다(②는 커밋 `8ef5370`의 장면 v2, ①은 커밋 `ba82bc0`의 장면 v4, ④는 지금 장면). ③은 장면을 만들지 않았고 제품 숫자도 찾아보지 않아서 대부분 불확실로 남겼다.
 
 ## 3. 선택
 
-①. 이유: R-01~R-06·R-10·R-13·R-15를 장면에서 만족하면서 R-19(고정부 ≤ 150 mm)까지 만족하는 후보는 ①뿐이다.
+v0.3: **④ 데스커형 전동 6관절**(주인 결정). v0.2까지는 ①이었다.
 
-R-01~R-15만 놓고 보면 ①과 ②는 거의 같고, ②가 R-09(정전)와 벽 여유(157 mm 대 102 mm)에서 조금 낫다. 둘을 가르는 건 책상 뒤에 0.95 m 기둥을 세우느냐다. 책상을 벽에 붙여 쓰는 사람(D02 페르소나)한테는 모니터 뒤로 늘 서 있는 기둥이 시야와 책상 정리를 해친다고 보고, 이를 R-19로 D03에 넣었다. 참고 제품 CyboPal ONE도 같은 이유로 기둥 없이 클램프에서 바로 팔을 올린다.
+①에서 ④로 바꾼 이유는 두 가지다.
 
-R-09는 ①에서 브레이크로 막는 문제라 형태를 바꿀 이유까지는 아니라고 봤다. 대신 아래 위험 목록 맨 위에 둔다.
+- **가운데 배치.** 모니터는 사용자 정면에 있으니 베이스도 책상 뒤 가운데가 자연스럽다. ①을 가운데에 두면 앞으로 숙이기에서 손목 중심이 베이스 축에서 0.08 m밖에 안 떨어져 팔이 들어갈 자리가 없었고, 어깨·손목 오프셋을 넓게 찾아도 다 통과하는 값이 없었다(D07 v1.0 8절). ④는 머리 팔(0.36 m)을 화면 가로로 빼서 접힌 팔이 화면 뒤로 숨고, 가운데에서 5개 자세가 다 풀린다.
+- **수평 접힘.** ①은 팔을 접으면 팔꿈치가 위·뒤로 솟아 벽 여유가 빠듯했다(최소 84 mm). ④는 J1·J2가 수직 축이라 팔이 책상과 나란히 접히고 높이는 평행사변형 하나가 맡는다. 중력은 J3 하나에만 걸리고 그것도 스프링이 받는다. 정전 때 떨어지는 힘이 작다.
+
+대신 잃은 것도 있다. 데스커보다 훨씬 길고, 머리 쪽 모터가 무겁고, 베이스 카메라가 서기에서 아래팔에 가린다(D06 2-1절). 토크 이상 정지가 100 ms를 20 ms 넘는다(D07 v1.1). 이건 4절 위험에 넣었다.
+
+R-19는 ①과 같이 만족한다(고정 기둥 90 mm). ②는 기둥 0.95 m라 여전히 뺀다.
 
 ## 4. 이 선택으로 생긴 위험
 
 | 위험 | 왜 생기나 | 어떻게 확인·대응하나 | 언제 |
 |---|---|---|---|
-| 정전 때 모니터 추락 | 어깨·팔꿈치가 4.5 kg을 모터로만 받침 | 무여자 브레이크(S-06, F-16). 필요한 제동 토크 계산 | 7일차 구동 |
-| 어깨 토크 부족 | 팔을 다 뻗으면 모니터+링크 무게가 어깨에서 멀어짐. 지금 상한은 60 N·m(잠정) | 서기·기대 눕기 자세에서 정적 토크 계산, 감속기 고르기 | 6일차 기구, 7일차 구동 |
-| 팔꿈치가 뒤로 튀어나옴 | 수직 다관절은 팔을 접을 때 팔꿈치가 위·뒤로 감 | 가상 벽 80 mm(R-15)를 넣고 5개 자세에서 해가 있는지 확인 | 6일차 작업 공간 |
-| 역기구학 해가 튐 | 6축이라 해가 여럿, 추적 중 해가 바뀌면 팔이 크게 휙 돎 | 지금 해에서 가장 가까운 해만 고르기, 해 바뀜 금지 규칙 | 8일차 동작 |
-| 클램프 카메라 가림 | `base_yaw`가 오른쪽으로 돌면 상부 링크가 시야에 들어옴 | 가림 여부(`below_visible`)로 하강 제한(S-12) | 7일차 센서 |
-| 무게와 값 | 6개 구동기, 구동부 7.7 kg | BOM에서 실물 후보 비교 | 7일차 BOM |
+| 스프링 장력이 모니터와 안 맞음 | 가스 스프링은 한 무게에 맞춘다. 6 kg에 맞춘 채 10 kg이면 J3에 22.4 N·m 남음(모터 연속 정격 10) | 설치 때 장력 나사로 1 kg 안에 맞춤, 모터 전류로 무게 차 알림 | 7일차 구동 |
+| 팔이 길고 무거움 | 데스커 443 mm 대 1,140 mm, 모니터 빼고 움직이는 질량 약 6 kg. J1 굽힘 모멘트 최대 69 N·m(10 kg) | 클램프·기둥 베어링을 이 값으로 고름. 데스커 길이 + 모션데스크 상승(약 210 mm)안과 비교 | 6일차 기구 |
+| 토크 이상 정지 120 ms | 접힌 팔이 장애물에 부딪히면 J1·J2가 되튀어 0.01 rad/s 아래로 내려오는 데 오래 걸림 | 머리 끝판·팔꿈치에 범퍼(접촉 스위치)나 ToF 추가, 제동 방식 다시 설계 | 7일차 센서 |
+| 베이스 카메라가 서기에서 가림 | 서기에서 아래팔이 렌즈 바로 위를 지남 | 서기는 하단 ToF로만 하강 감시, 또는 아래팔 밑 카메라 추가(D06 2-1절) | 7일차 센서 |
+| 접힌 팔꿈치와 모니터 뒤 자기 충돌 | 팔꿈치 하우징이 책상 위 195 mm까지라 앉기에서 옆으로 옮기면 모니터 뒤에 닿음 | 경로마다 자기 여유 5 mm 확인(S-13), 닿기 전에 경로를 자름 | 8일차 동작 |
+| 정전 때 모니터 처짐 | J3·J5가 남는 무게를 받음 | 무여자 브레이크(J3·J5 필수), 실물 정전 시험 | 7일차 구동 |
+| 값 | 하모닉 액추에이터 4개(약 $1,700씩) | 저가 후보(RMD·웜기어)와 BOM 비교 | 7일차 BOM |
 
 위 위험은 D05 위험 목록이 생기면 옮긴다. 아직 D05 파일이 없어 여기 먼저 적었다.
 
 ## 5. 그림이 필요하면 (Gemini 프롬프트)
 
-> Three side-by-side concept sketches of an automatic monitor arm on the same office desk pushed against a wall, each holding a 27-inch monitor in front of a seated person. Left: a 6-axis articulated robot arm starting from a C-clamp at the rear-right desk corner, with shoulder, elbow and a 3-axis wrist, no vertical pole. Middle: a C-clamp with a tall vertical lifting column, a horizontal two-link arm on top of the column, and a small 2-axis wrist. Right: an ordinary gas-spring monitor arm with three small motors added at the lifting joint, the tilt joint and the rotation joint. Same camera angle for all three, 3/4 view from the front-right, light grey line art with one accent color per candidate, white background, no text, no logos.
+> Four side-by-side concept sketches of an automatic monitor arm on the same office desk pushed against a wall, each holding a 27-inch monitor in front of a seated person. 1: a 6-axis articulated robot arm from a C-clamp at the rear-right desk corner, shoulder, elbow and a 3-axis wrist. 2: a C-clamp with a tall vertical lifting column, a horizontal two-link arm on top, and a small 2-axis wrist. 3: an ordinary gas-spring monitor arm with three small motors added. 4: a minimal Scandinavian-style single monitor arm clamped at the back center of the desk: a short round column, a flat lower arm and a slim elbow hub that both swing horizontally, a long two-bar parallelogram upper arm with a hidden gas spring, round motor caps at every joint, and a flat side arm behind the screen. Same camera angle for all four, 3/4 view from the front, light grey line art with one accent color per candidate, white background, no text, no logos.

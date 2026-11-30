@@ -99,7 +99,7 @@ class Sim:
         m = self.m
         kp = m.actuator_gainprm[:, 0]
         kv = -m.actuator_biasprm[:, 2]
-        self.ff = (kv + m.dof_damping) / kp  # 위치 서보 속도 지연 보정
+        self.ff = (kv + m.dof_damping[A.ACT_DOF]) / kp  # 위치 서보 속도 지연 보정 (구동 관절 6개)
         self.default_body_pos = {m.body(i).name: m.body_pos[i].copy() for i in range(m.nbody)}
         if video:
             self.r_main = mujoco.Renderer(m, 540, 960)
@@ -122,9 +122,9 @@ class Sim:
             mujoco.mj_forward(m, d)
 
     def set_q(self, q):
-        self.d.qpos[:] = q
+        self.d.qpos[:] = A.q7(q)
         self.d.qvel[:] = 0
-        self.d.ctrl[:] = q
+        self.d.ctrl[:] = A.q6(q)
         mujoco.mj_forward(self.m, self.d)
 
     def pose_of(self, q):
@@ -184,14 +184,23 @@ class Sim:
         mujoco.mj_inverse(self.m_est, de)
         jp = np.zeros((3, m.nv))
         mujoco.mj_jacSite(m, d, jp, None, m.site("monitor_center").id)
-        tau_exp = de.qfrc_inverse.copy() + jp.T @ np.array([0, 0, -0.5 * 9.81])
+        # 7칸(종속 관절 포함) → 구동 관절 6칸: JC^T로 투영하면 평행사변형 내부 구속력은 빠진다
+        tau_exp = A.JC.T @ (de.qfrc_inverse + jp.T @ np.array([0, 0, -0.5 * 9.81]))
         tau_c = tau_exp - tau_meas
-        F = np.linalg.lstsq(jp.T, tau_c, rcond=None)[0]
-        return tau_c, F
+        # 외력을 접촉 후보점 세 곳(화면 중심·머리 끝판·팔꿈치)에서 각각 추정해 가장 큰 값을 쓴다.
+        # 데스커형은 접힌 자세에서 팔 방향 힘이 관절 토크에 작게 보여, 화면 중심 하나로만 추정하면 놓친다(D07)
+        best = np.linalg.lstsq((jp @ A.JC).T, tau_c, rcond=None)[0]
+        for bname in ("head_post", "j2_link"):
+            jb = np.zeros((3, m.nv))
+            mujoco.mj_jacBody(m, d, jb, None, m.body(bname).id)
+            Fb = np.linalg.lstsq((jb @ A.JC).T, tau_c, rcond=None)[0]
+            if np.linalg.norm(Fb) > np.linalg.norm(best):
+                best = Fb
+        return tau_c, best
 
     @staticmethod
     def over(tau_c, F) -> bool:
-        return float(np.linalg.norm(F)) >= 20.0 or bool(np.any(np.abs(tau_c) >= 0.25 * A.TORQUE_LIMITS))
+        return float(np.linalg.norm(F)) >= 20.0 or bool(np.any(np.abs(tau_c) >= 0.25 * A.PEAK))  # 가감속 최대 토크의 25%
 
     # ---------------------------------------------------------- 실행
     def run(self, name: str, traj: Traj, cam: dict, title: str, extra: float = 1.0,
@@ -204,7 +213,7 @@ class Sim:
         res = Result(name)
         mode = "track"
         t_mode = 0.0
-        q_hold = d.qpos.copy()
+        q_hold = A.q6(d.qpos)
         q_back = None
         qvel_prev = d.qvel.copy()
         streak = 0
@@ -227,7 +236,10 @@ class Sim:
                 mode, t_mode, stop_reason = "estop", t, "stop_btn"
                 M = np.zeros((m.nv, m.nv))
                 mujoco.mj_fullM(m, d, M)
-                kd = np.diag(M) / brake["tau_b"]
+                tb = np.empty(m.nv)  # 관절별 제동 시정수(종속 관절은 J3 값)
+                tb[A.ACT_DOF] = brake["tau_b"]
+                tb[A.FOLLOW_DOF] = tb[A.LIFT_DOF]
+                kd = np.diag(M) / tb
                 es = {"t0": t, "t_press": stop_at, "kd": kd, "damp0": m.dof_damping.copy(),
                       "lock_qd": brake.get("lock_qd", 0.005), "q_lock": None, "t_lock": None,
                       "qd0": d.qvel.copy(), "series": []}
@@ -244,9 +256,9 @@ class Sim:
                 # 동적 제동: 관절마다 감쇠 K_d = M_jj / tau_b (모터 단락·역기전력 제동, 적분기가 암시적으로 처리)
                 # 서보는 위치를 붙잡지 않고(ctrl = 현재 자세) 감쇠만 남긴다. 모든 관절이 거의 서면 브레이크 체결
                 if es["q_lock"] is None:
-                    d.ctrl[:] = d.qpos
+                    d.ctrl[:] = A.q6(d.qpos)
                     if np.max(np.abs(d.qvel)) < es["lock_qd"]:
-                        es["q_lock"] = d.qpos.copy()
+                        es["q_lock"] = A.q6(d.qpos)
                         es["t_lock"] = t
                 else:
                     d.ctrl[:] = es["q_lock"]
@@ -267,7 +279,7 @@ class Sim:
                 jr_e = np.zeros((3, m.nv))
                 mujoco.mj_jacSite(m, d, None, jr_e, m.site("monitor_center").id)
                 w = float(np.linalg.norm(jr_e @ d.qvel))
-                motor = np.abs(d.actuator_force + (d.qfrc_damper - (-es["damp0"] * d.qvel)))  # 서보 + 제동 감쇠 토크
+                motor = np.abs(d.actuator_force + A.JC.T @ (d.qfrc_damper + es["damp0"] * d.qvel))  # 서보 + 제동 감쇠 토크
                 es["series"].append((d.time, float(np.linalg.norm(v_vec)) + w * 0.354, v_vec.copy(),
                                      float(np.max(motor / A.TORQUE_LIMITS)), motor, int(d.ncon)))
             if t_contact is None and d.ncon > 0:
@@ -276,8 +288,9 @@ class Sim:
             if torque_watch and t_cross is None and np.any(d.qfrc_constraint != 0):
                 jp = np.zeros((3, m.nv))
                 mujoco.mj_jacSite(m, d, jp, None, m.site("monitor_center").id)
-                Ft = np.linalg.lstsq(jp.T, d.qfrc_constraint, rcond=None)[0]
-                if self.over(d.qfrc_constraint, Ft):
+                tc = A.JC.T @ d.qfrc_constraint  # 평행사변형 구속력은 여기서 상쇄된다
+                Ft = np.linalg.lstsq((jp @ A.JC).T, tc, rcond=None)[0]
+                if self.over(tc, Ft):
                     t_cross = d.time
             if step % STEPS_PER_TICK:
                 continue
@@ -304,7 +317,7 @@ class Sim:
                     stop_reason = "torque_residual"
                 if stop_reason:
                     mode, t_mode = "halt", t
-                    q_hold = d.qpos.copy()
+                    q_hold = A.q6(d.qpos)
                     res.events.append({"t": t, "reason": stop_reason, "tof_b": tof_b, "tof_r": tof_r,
                                        "F": float(np.linalg.norm(F))})
             elif mode == "halt" and stop_reason == "torque_residual":
@@ -313,7 +326,7 @@ class Sim:
                     res.metrics["t_v0"] = t
                     q_back = self._back_along(traj, p_stop, retract_mm / 1000.0)
                     mode, t_mode = "retract", t
-                    q_hold = d.qpos.copy()
+                    q_hold = A.q6(d.qpos)
             elif mode == "halt" and "t_v0" not in res.metrics and np.max(np.abs(d.qvel)) < 0.01:
                 res.metrics["t_v0"] = t
             # 기록
@@ -420,13 +433,13 @@ def common_metrics(res: Result, until: float | None = None) -> dict:
         "ncon_max": max(r["ncon"] for r in log),
         "F_max": max(r["F"] for r in log),
         "max_z": max(r["max_z"] for r in log),
-        "tau_ratio": max(float(np.max(np.abs(r["tau"]) / A.TORQUE_LIMITS)) for r in log),
+        "tau_ratio": max(float(np.max(np.abs(r["tau"]) / (A.PEAK - A.STATIC_RESERVE))) for r in log),  # 평소 이동: 가감속 최대 기준
     }
 
 
 def sc_pivot(sim: Sim) -> tuple[Result, list]:
     sim.setup("seated")
-    q0 = sim.m.key_qpos[sim.m.key("seated").id].copy()
+    q0 = A.q6(sim.m.key_qpos[sim.m.key("seated").id])
     p0, R0 = sim.pose_of(q0)
     p_por, R_por = sim.key_pose("portrait")
     z_lift = A.PIVOT_CENTER_Z + 0.006
@@ -470,7 +483,7 @@ def sc_pivot(sim: Sim) -> tuple[Result, list]:
 
 
 def lowered_seated(sim: Sim, bottom_z: float):
-    q = sim.m.key_qpos[sim.m.key("seated").id].copy()
+    q = A.q6(sim.m.key_qpos[sim.m.key("seated").id])
     p, R = sim.pose_of(q)
     A.fk(sim.m, sim.d_ik, q)
     dz = bottom_z - A.monitor_min_z(sim.m, sim.d_ik)
@@ -538,10 +551,14 @@ def sc_speaker(sim: Sim):
 def sc_rear(sim: Sim):
     # 서 있는 사용자가 앞으로 다가와 화면을 250 mm 뒤로 물리라는 요청. 계획은 가상 벽 80 mm·자가 여유 앞에서 자른다
     sim.setup("standing")
-    q0 = sim.m.key_qpos[sim.m.key("standing").id].copy()
+    q0 = A.q6(sim.m.key_qpos[sim.m.key("standing").id])
     p0, R0 = sim.pose_of(q0)
     seg = sim.line(q0, p0 + np.array([0, 0.25, 0]), R0, "move", n=500, clip=True)
     clip_reason = sim.clip_reason
+    # 케이블 막대를 가상 벽 한계에서 머리 끝판 바로 뒤(벽 앞 30 mm)에 둔다
+    A.fk(sim.m, sim.d_ik, seg[1][-1])
+    hx = float(sim.d_ik.xpos[sim.m.body("head_post").id][0])
+    sim.setup("standing", items={"cable_rod": [hx, 0.408, 0.0]})
     dy = float(np.linalg.norm(seg[2][-1] - seg[2][0]))
     traj = concat([seg])
     res = sim.run("rear", traj, dict(lookat=[0.22, 0.30, 1.22], dist=1.45, az=140, el=-18),
@@ -565,12 +582,13 @@ def sc_rear(sim: Sim):
 
 
 def sc_torque(sim: Sim):
-    sim.setup("seated", items={"test_obstacle": [-0.43, 0.12, A.DESK_Z]})
-    q0 = sim.m.key_qpos[sim.m.key("seated").id].copy()
+    sim.setup("seated", items={"test_obstacle": [-0.49, 0.17, A.DESK_Z]})  # 데스커형: 왼쪽으로 옮기면 머리 끝판(x -0.36)이 앞장서 책 더미에 걸린다
+    q0 = A.q6(sim.m.key_qpos[sim.m.key("seated").id])
     p0, R0 = sim.pose_of(q0)
-    traj = concat([sim.line(q0, p0 + np.array([-0.15, 0, 0]), R0, "move")])
-    res = sim.run("torque", traj, dict(lookat=[-0.20, 0.0, 1.0], dist=1.6, az=160, el=-10),
-                  "⑤ 옆으로 옮기다 책 더미에 걸림 → 토크 이상 정지·15 mm 되돌림 (R-16)", extra=1.2)
+    # 계획은 평소처럼 자기 여유 5 mm·가상 벽에서 자른다(팔꿈치 하우징이 모니터 뒤에 닿기 전). 책 더미는 그 안에 있다
+    traj = concat([sim.line(q0, p0 + np.array([-0.15, 0, 0]), R0, "move", clip=True)])
+    res = sim.run("torque", traj, dict(lookat=[-0.35, 0.05, 1.0], dist=1.6, az=150, el=-12),
+                  "⑤ 옆으로 옮기다 머리 끝판이 책 더미에 걸림 → 토크 이상 정지·15 mm 되돌림 (R-16)", extra=1.2)
     ev = res.events[0] if res.events else None
     m = sim.m
     # 첫 접촉 시각 (2 ms 해상도)
@@ -598,7 +616,7 @@ def sc_torque(sim: Sim):
 
 def sc_stand2rec(sim: Sim):
     sim.setup("standing")
-    q0 = sim.m.key_qpos[sim.m.key("standing").id].copy()
+    q0 = A.q6(sim.m.key_qpos[sim.m.key("standing").id])
     p1, R1 = sim.key_pose("reclined")
     traj = concat([sim.line(q0, p1, R1, "move")])
     res = sim.run("stand2rec", traj, dict(lookat=[0.0, -0.25, 1.0], dist=2.4, az=150, el=-10),
@@ -628,7 +646,7 @@ def sc_stand2rec(sim: Sim):
 def sc_preset(sim: Sim):
     """R-07: 앉기·서기 두 위치를 저장해 두고(키프레임 관절 각도), 불러오기로 서기 → 앉기 순서로 이동."""
     m = sim.m
-    saved = {k: m.key_qpos[m.key(k).id].copy() for k in ("seated", "standing")}
+    saved = {k: A.q6(m.key_qpos[m.key(k).id]) for k in ("seated", "standing")}
     rows = []
     res_all = None
     for start, goal in (("seated", "standing"), ("standing", "seated")):
@@ -649,7 +667,8 @@ def sc_preset(sim: Sim):
     return res_all, rows
 
 
-BRAKE = {"tau_b": 0.015, "lock_qd": 0.005}  # 동적 제동 시정수 15 ms, 관절 속도 0.005 rad/s 아래에서 브레이크 체결
+# 동적 제동 시정수: J1~J5 20 ms, J6 30 ms(피벗 모터 XM540 순간 토크 10.6 N·m 안으로). 0.005 rad/s 아래에서 브레이크 체결
+BRAKE = {"tau_b": np.array([0.020, 0.020, 0.020, 0.020, 0.020, 0.030]), "lock_qd": 0.005}
 
 
 def estop_metrics(es: dict) -> dict:
@@ -668,7 +687,7 @@ def estop_metrics(es: dict) -> dict:
 
 
 def sc_stop(sim: Sim):
-    """R-09: 이동 중 정지 버튼 → 동적 제동(관절 감쇠 M_jj/15 ms) → 거의 서면 브레이크 체결.
+    """R-09: 이동 중 정지 버튼 → 동적 제동(관절 감쇠 M_jj/τ_b, J1~J5 20 ms·J6 30 ms) → 거의 서면 브레이크 체결.
 
     가장 빠르게 움직이는 세 순간에서 누른다. 정전 쪽(브레이크만으로 버티기)은 gravcomp 때문에 시뮬로 판정하지 않는다.
     """
@@ -678,15 +697,15 @@ def sc_stop(sim: Sim):
     cases = []
     # ① 앉기 → 서기 불러오기 중 최고 속도 구간
     sim.setup("seated", user_key="standing")
-    q0 = m.key_qpos[m.key("seated").id].copy()
+    q0 = A.q6(m.key_qpos[m.key("seated").id])
     p1, R1 = sim.key_pose("standing")
     cases.append(("앉기→서기 이동 중", concat([sim.line(q0, p1, R1, "move")]), 1.001, "seated", "standing"))
     # ② 서기 → 기대 눕기 최고 속도 구간
-    q0 = m.key_qpos[m.key("standing").id].copy()
+    q0 = A.q6(m.key_qpos[m.key("standing").id])
     p1, R1 = sim.key_pose("reclined")
     cases.append(("서기→기대 눕기 이동 중", concat([sim.line(q0, p1, R1, "move")]), 2.001, "standing", "reclined"))
     # ③ 피벗 회전 중 (화면 회전 0.48 rad/s)
-    q0 = m.key_qpos[m.key("seated").id].copy()
+    q0 = A.q6(m.key_qpos[m.key("seated").id])
     p0, R0 = sim.pose_of(q0)
     pp, Rp = sim.key_pose("portrait")
     pl = np.array([p0[0], p0[1], A.PIVOT_CENTER_Z + 0.006])

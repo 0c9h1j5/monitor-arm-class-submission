@@ -29,15 +29,55 @@ TOF_HALF_FOV = math.radians(13.5)  # VL53L1X 시야 27도
 
 POSES = ("seated", "lean_forward", "reclined", "standing", "portrait")
 ARM_BODIES = (
-    "arm_turret", "arm_upper", "arm_forearm", "wrist_yaw_body",
-    "wrist_pitch_body", "monitor_mount", "webcam_unit",
+    "j1_link", "j2_link", "j3_lift", "head_post", "j4_swivel", "j5_tilt", "monitor_mount", "webcam_unit",
 )
 # 제자리에서만 도는 베이스 쪽 부품. 경로 점이 아니라 R-15 경로 판정에서 빼고 따로 적는다
-FIXED_ROTATING_GEOMS = ("turret_geom", "shoulder_hub")
+FIXED_ROTATING_GEOMS = ("j1_hub",)
 BOTTOM_TOFS = ("tof_bottom_l", "tof_bottom_r", "tof_bottom_portrait")
-REAR_TOFS = ("tof_elbow_rear", "tof_monitor_rear")
-JOINT_NAMES = ("base_yaw", "shoulder_pitch", "elbow_pitch", "wrist_yaw", "wrist_pitch", "wrist_roll")
-TORQUE_LIMITS = np.array([45.0, 60.0, 45.0, 20.0, 20.0, 20.0])
+REAR_TOFS = ("tof_head_rear", "tof_monitor_rear")
+JOINT_NAMES = ("j1_base_yaw", "j2_elbow_yaw", "j3_lift_pitch", "j4_swivel_yaw", "j5_tilt_pitch", "j6_pivot_roll")
+# 관절 모터 (D06 모터 표, motor_sizing.py): J1 eRob80(1:100), J2 RMD-X4-P36, J3·J4·J5 eRob70(1:100), J6 XM540-W270
+RATED = np.array([31.0, 10.5, 10.0, 10.0, 10.0, 3.5])  # 연속 정격(J6은 표기 없음, 정지 토크 1/3로 잡음). 연속 부하 확인용
+PEAK = np.array([70.0, 30.0, 36.0, 36.0, 36.0, 10.6])  # 가감속(시작·정지) 최대. 평소 이동 판정, R-16 잔차 문턱(25%) 기준
+MOMENTARY = np.array([143.0, 30.0, 70.0, 70.0, 70.0, 10.6])  # 순간 최대(비상 정지). R-09 제동 판정 기준
+# 장면은 gravcomp로 무게를 빼고 돌리므로, 남는 정지 부하(J3 스프링 조정 오차 1 kg = 5.6 N·m, J5 틸트 10 kg = 9.6 N·m)를 미리 뺀다
+STATIC_RESERVE = np.array([0.0, 0.0, 5.6, 0.0, 9.6, 0.2])
+TORQUE_LIMITS = MOMENTARY - STATIC_RESERVE  # 구동기 forcerange
+
+# 데스커형: 평행사변형 끝판 관절(j3b_follow)은 J3의 -1배로 묶인 종속 관절이다.
+# qpos는 7칸, 구동 관절은 6칸. 아래 함수로 서로 바꾼다.
+ACT_DOF = np.array([0, 1, 2, 4, 5, 6])
+FOLLOW_DOF, LIFT_DOF = 3, 2
+JC = np.zeros((7, 6))  # dq7 = JC @ dq6
+for _k, _i in enumerate(ACT_DOF):
+    JC[_i, _k] = 1.0
+JC[FOLLOW_DOF, 2] = -1.0
+
+
+def q7(q):
+    q = np.asarray(q, float)
+    if q.shape[0] == 7:
+        return q
+    out = np.zeros(7)
+    out[ACT_DOF] = q
+    out[FOLLOW_DOF] = -q[2]
+    return out
+
+
+def q6(q):
+    q = np.asarray(q, float)
+    return q[ACT_DOF] if q.shape[0] == 7 else q
+
+
+def act_range(m):
+    return m.jnt_range[ACT_DOF]
+
+
+# 윗팔 평행사변형 가스 스프링(기계식, 장력 나사로 2~10 kg 맞춤). 머리가 늘 수직이라 J3 중력 토크는 정확히 K·cos(q3) 꼴이고
+# 모니터 6 kg(VESA 판 포함)일 때 K = 56.2 N·m, 1 kg마다 5.6 N·m. 장면은 gravcomp(제어기 중력 보상)로 무게를 빼고 돌리므로
+# 스프링·무게 차는 motor_sizing.py에서 따로 계산한다.
+SPRING_K = 56.2
+SPRING_K_PER_KG = 5.6
 
 
 def load_model() -> mujoco.MjModel:
@@ -202,8 +242,8 @@ def tof_cone(m: mujoco.MjModel, d: mujoco.MjData, site: str, self_bodies: set[in
 
 
 def self_clearance(m: mujoco.MjModel, d: mujoco.MjData) -> float:
-    """하부 링크(arm_upper)와 모니터·웹캠 사이 최소 거리(m). 이 쌍은 접촉 제외가 없어 실제로 부딪힌다."""
-    a_ids = [g for g in range(m.ngeom) if m.geom_bodyid[g] == m.body("arm_upper").id and m.geom(g).name != "shoulder_hub"]
+    """팔 링크(아래팔·팔꿈치 허브·평행사변형 막대·액추에이터)와 모니터·웹캠 사이 최소 거리(m)."""
+    a_ids = [m.geom(n).id for n in ("lower_arm", "j2_hub", "lift_bar_top", "lift_bar_bottom", "lift_actuator")]
     b_bodies = {m.body("monitor_mount").id, m.body("webcam_unit").id}
     b_ids = [g for g in range(m.ngeom) if m.geom_bodyid[g] in b_bodies]
     ft = np.zeros(6)
@@ -234,13 +274,13 @@ def ik(m: mujoco.MjModel, d: mujoco.MjData, q0: np.ndarray, p_t: np.ndarray, R_t
        site="monitor_center", iters=200, tol=1e-6) -> tuple[np.ndarray, float]:
     """감쇠 최소자승 6축 역기구학. d는 계산용(물리 진행 안 함). 반환: q, 오차 노름."""
     sid = m.site(site).id
-    q = q0.copy()
-    lo, hi = m.jnt_range[:, 0], m.jnt_range[:, 1]
+    q = q6(q0).copy()
+    lo, hi = act_range(m)[:, 0], act_range(m)[:, 1]
     jp = np.zeros((3, m.nv))
     jr = np.zeros((3, m.nv))
     err = 1.0
     for _ in range(iters):
-        d.qpos[:] = q
+        d.qpos[:] = q7(q)
         mujoco.mj_kinematics(m, d)
         mujoco.mj_comPos(m, d)
         p = d.site_xpos[sid]
@@ -250,7 +290,7 @@ def ik(m: mujoco.MjModel, d: mujoco.MjData, q0: np.ndarray, p_t: np.ndarray, R_t
         if err < tol:
             break
         mujoco.mj_jacSite(m, d, jp, jr, sid)
-        J = np.vstack([jp, 0.5 * jr])
+        J = np.vstack([jp, 0.5 * jr]) @ JC  # 종속 관절을 묶은 6x6
         lam = 1e-3
         dq = J.T @ np.linalg.solve(J @ J.T + lam * np.eye(6), e)
         n = np.linalg.norm(dq)
@@ -261,7 +301,7 @@ def ik(m: mujoco.MjModel, d: mujoco.MjData, q0: np.ndarray, p_t: np.ndarray, R_t
 
 
 def fk(m, d, q):
-    d.qpos[:] = q
+    d.qpos[:] = q7(q)
     mujoco.mj_kinematics(m, d)
     mujoco.mj_comPos(m, d)
 
@@ -292,8 +332,8 @@ def roll_about_normal(R: np.ndarray, angle: float) -> np.ndarray:
 
 def cartesian_path(m, d, q_start, p0, R0, p1, R1, n=240):
     """화면 중심 직선 + 자세 slerp 경로를 n등분해 역기구학으로 푼 관절 경로."""
-    qs = [q_start.copy()]
-    q = q_start.copy()
+    qs = [q6(q_start).copy()]
+    q = q6(q_start).copy()
     worst = 0.0
     for i in range(1, n + 1):
         s = i / n

@@ -29,12 +29,12 @@ OUT_IMG = A.ROOT / "docs" / "img"
 OUT_MEDIA = A.ROOT / "docs" / "media"
 
 JOINTS = [
-    ("base_yaw", "1축 베이스 선회", (230, 70, 60)),
-    ("shoulder_pitch", "2축 어깨 상하", (245, 150, 30)),
-    ("elbow_pitch", "3축 팔꿈치 상하", (225, 200, 40)),
-    ("wrist_yaw", "4축 손목 좌우", (60, 185, 90)),
-    ("wrist_pitch", "5축 손목 기울기", (60, 140, 235)),
-    ("wrist_roll", "6축 손목 피벗", (165, 90, 220)),
+    ("j1_base_yaw", "J1 베이스 선회", (230, 70, 60)),
+    ("j2_elbow_yaw", "J2 팔꿈치 선회", (245, 150, 30)),
+    ("j3_lift_pitch", "J3 평행사변형 높이", (225, 200, 40)),
+    ("j4_swivel_yaw", "J4 머리 스위블", (60, 185, 90)),
+    ("j5_tilt_pitch", "J5 틸트", (60, 140, 235)),
+    ("j6_pivot_roll", "J6 피벗", (165, 90, 220)),
 ]
 
 
@@ -175,7 +175,7 @@ def run_recline(sim: S.Sim) -> tuple[Recorder, dict]:
     ks, kr = m.key("seated").id, m.key("reclined").id
     mp0, mq0 = m.key_mpos[ks].reshape(-1, 3), m.key_mquat[ks].reshape(-1, 4)
     mp1, mq1 = m.key_mpos[kr].reshape(-1, 3), m.key_mquat[kr].reshape(-1, 4)
-    q0 = m.key_qpos[ks].copy()
+    q0 = A.q6(m.key_qpos[ks])
     p1, R1 = sim.key_pose("reclined")
     traj = S.concat([sim.line(q0, p1, R1, "move")])
     T_START, T_HUMAN, T_DELAY = 0.4, 3.0, 0.5  # 사람 움직임 시작, 걸리는 시간, 카메라 판단 지연
@@ -232,7 +232,7 @@ def run_recline(sim: S.Sim) -> tuple[Recorder, dict]:
 def run_pivot_rear(sim: S.Sim) -> tuple[Recorder, dict]:
     m, d = sim.m, sim.d
     sim.setup("seated")
-    q0 = m.key_qpos[m.key("seated").id].copy()
+    q0 = A.q6(m.key_qpos[m.key("seated").id])
     p0, R0 = sim.pose_of(q0)
     p_por, R_por = sim.key_pose("portrait")
     p_lift = np.array([p0[0], p0[1], A.PIVOT_CENTER_Z + 0.006])

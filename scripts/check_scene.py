@@ -1,4 +1,4 @@
-"""D07 장면 v4 정적 확인 코드 (scenes/monitor_arm.xml, 수직 다관절 6축 RRRRRR).
+"""D07 장면 v4 정적 확인 코드 (scenes/monitor_arm.xml, 데스커형 전동 6관절).
 
 5개 키프레임에서 R-01~R-03, R-10(책상 50 mm·가상 벽 80 mm·접촉 0), R-15(가상 벽 80 mm 해),
 R-17(베이스 앞면 카메라에 모니터 하단과 그 아래 책상·물품이 보임, 눈·목은 참고), R-19(고정부 높이 150 mm 이하)를 판정한다.
@@ -56,7 +56,7 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
     vis.update(seg_counts(m, seg))
     ok_r17 = vis["ok"]
 
-    elbow = d.xpos[m.body("arm_forearm").id]
+    elbow = d.xpos[m.body("j2_link").id]
     ok = ok_pose and ok_r10 and tof_ok
     print(
         f"[{key:12s}] {'PASS' if ok else 'FAIL'} | 거리 {pm['dist_m']:.3f} m (R-01) | "
@@ -122,7 +122,7 @@ def main() -> None:
     print(f"구동부 질량 합 {moving_mass} kg (모니터+VESA {monitor_mass} kg)")
     print(f"ToF {len(rf)}개 {rf}")
     print(f"관절 토크 센서 {len(tq)}개 {tq}")
-    assert m.njnt == 6 and m.nu == 6, "6축(관절 6, 액추에이터 6) 구성이 아님"
+    assert m.nu == 6 and m.njnt == 7 and m.neq == 1, "데스커형 6관절(구동 6 + 평행사변형 종속 1) 구성이 아님"
     ok = record("센서", f"카메라 {m.ncam} · ToF {len(rf)} · 토크 {len(tq)}", {"webcam", "clamp_cam"} <= {m.camera(i).name for i in range(m.ncam)} and len(rf) == 5 and len(tq) == 6)
 
     seg_r = mujoco.Renderer(m, 720, 1280)

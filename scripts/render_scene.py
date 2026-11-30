@@ -1,4 +1,4 @@
-"""D07 장면 v4(수직 다관절 6축 RRRRRR) 5자세 스크린샷 렌더 스크립트.
+"""D07 장면 v4(데스커형 전동 6관절) 5자세 스크린샷 렌더 스크립트.
 
 자세마다 측면 시점 + 웹캠 + 베이스 앞면 카메라(clamp_cam) 세 화면과 판정 값을 한 장에 넣는다.
 
@@ -153,7 +153,7 @@ def render_pose(m: mujoco.MjModel, key_name: str, label: str, out_name: str) -> 
         (f"가상 벽 여유 {cl['wall_mm']:.0f} mm (R-15, {cl['wall_geom']})", False),
         ("ToF (원뿔 27°)", True),
         (f"하단 좌 {mm(tof['tof_bottom_l'])} · 우 {mm(tof['tof_bottom_r'])} · 세로 {mm(tof['tof_bottom_portrait'])}", False),
-        (f"팔꿈치 뒤 {mm(tof['tof_elbow_rear'])} · 모니터 뒤 {mm(tof['tof_monitor_rear'])}", False),
+        (f"머리 끝판 뒤 {mm(tof['tof_head_rear'])} · 모니터 뒤 {mm(tof['tof_monitor_rear'])}", False),
     ]
     y = h_main + 24
     for text, head in lines:
@@ -183,7 +183,7 @@ def render_overview(m: mujoco.MjModel) -> None:
 
 
 def main() -> None:
-    m = mujoco.MjModel.from_xml_path(str(SCENE))
+    m = A.load_model()
     poses = [
         ("seated", "똑바로 앉기 (seated)", "scene_seated.png"),
         ("lean_forward", "앞으로 숙이기 (lean_forward)", "scene_lean_forward.png"),
