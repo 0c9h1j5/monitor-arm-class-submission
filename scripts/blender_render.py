@@ -174,7 +174,7 @@ M = {
     "chair": mat("chair", (0.30, 0.31, 0.33), rough=0.6),
     "ghost": mat("ghost_shell", (0.95, 0.95, 0.96), rough=0.3, alpha=0.16),
     "ghost_bar": mat("ghost_bar", (0.75, 0.80, 0.86), rough=0.3, metal=0.3, alpha=0.30),
-    "cushion": mat("poron_cushion", (0.70, 0.71, 0.72), rough=0.95),
+    "cushion": mat("poron_cushion", (0.87, 0.87, 0.86), rough=0.82),  # 제품 컷: 하우징과 같은 무광 흰색 계열
     "ghost_cush": mat("ghost_cushion", (0.55, 0.35, 0.80), rough=0.9, alpha=0.22),
     "motor": mat("module_motor", (0.78, 0.45, 0.18), rough=0.35, metal=0.8),
     "reducer": mat("module_harmonic", (0.20, 0.52, 0.68), rough=0.35, metal=0.6),
@@ -955,12 +955,20 @@ PRODUCT_CAMS = {
     "product_back": ((0.55, 2.35, 1.42), (-0.05, 0.18, 0.93), 50),
     "product_side": ((2.75, 0.10, 1.10), (0.0, 0.05, 0.86), 50),
 }
+PRODUCT_PERSON_CAM = ((-2.75, -1.95, 1.85), (-0.08, -0.22, 0.80), 36)
 if "product" in JOBS:
     show(C_HUMAN, False)
     set_arm_pose("seated")
     for nm, (loc, tgt, lens) in PRODUCT_CAMS.items():
         set_camera(loc, tgt, lens)
         render(os.path.join(OUT, nm + ".png"))
+    # 사람이 앉아 쓰는 장면(제품 컷 조명 그대로)
+    show(C_HUMAN, True)
+    apply_human(human_points("seated"))
+    chair_visible(True)
+    set_camera(*PRODUCT_PERSON_CAM)
+    render(os.path.join(OUT, "product_in_use.png"))
+    show(C_HUMAN, False)
 
 # 2. 관절 설명 컷 ---------------------------------------------------------
 if "joints" in JOBS:
@@ -993,7 +1001,7 @@ if "internal" in JOBS:
         items.append((label, MOD_LABEL[hous][1], PART_OBJ[hous].matrix_world.translation, col))
     items.append(("스프링 평행사변형", "Ø24 막대 둘(위 막대 3토막 굽음) · 가스 스프링", PART_OBJ["lift_actuator"].matrix_world.translation, (0.20, 0.62, 0.32)))
     cm = PART_OBJ["cush_j3"].matrix_world
-    items.append(("충돌 쿠션 PORON 4.8 mm", "J3·팔꿈치(J2) 하우징 겉", cm @ Vector((0, -PARTS["cush_j3"]["size_m"][0], 0)), (0.55, 0.35, 0.80)))
+    items.append(("충돌 쿠션 PORON 4701-50-15", "4.78 mm · J3·팔꿈치(J2) 하우징 겉", cm @ Vector((0, -PARTS["cush_j3"]["size_m"][0], 0)), (0.55, 0.35, 0.80)))
     callouts(items, label_w=0.22)
     hud_title("내부 — 하우징 반투명", "모듈 = 모터 + 하모닉 감속기 + 무여자 브레이크(속빈 축으로 케이블 통과)")
     legend([("케이블 경로", (0.98, 0.55, 0.05)), ("PORON 쿠션 층", (0.55, 0.35, 0.80)), ("가스 스프링", (0.20, 0.72, 0.35)),
