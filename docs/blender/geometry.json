@@ -1124,7 +1124,7 @@
     0.19,
     1.0
    ],
-   "module": "충돌 쿠션 PORON 4701-30 400 kg/m³ 4.8 mm (팔꿈치 하우징 겉)",
+   "module": "충돌 쿠션 PORON 4701-50-15 240 kg/m³ 4.78 mm (팔꿈치 하우징 겉)",
    "obj": "parts/cush_j2.obj",
    "poses": {
     "seated": {
@@ -1719,7 +1719,7 @@
     0.19,
     1.0
    ],
-   "module": "충돌 쿠션 PORON 4701-30 400 kg/m³ 4.8 mm (J3 하우징 겉)",
+   "module": "충돌 쿠션 PORON 4701-50-15 240 kg/m³ 4.78 mm (J3 하우징 겉)",
    "obj": "parts/cush_j3.obj",
    "poses": {
     "seated": {

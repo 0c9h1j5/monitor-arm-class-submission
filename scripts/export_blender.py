@@ -25,8 +25,8 @@ BODIES = ("arm_base",) + A.ARM_BODIES + ("desk",)
 MODULE = {  # 하우징 geom → 들어 있는 관절 모듈
     "base_pedestal": "J1 ZeroErr eRob110I V6 1:100 브레이크 포함 (Φ110 x 80.2)",
     "j2_hub": "J2 Rozum RDrive 60 (Φ63 x 89) + 무여자 브레이크(Φ56 x 25, 추정)",
-    "cush_j3": "충돌 쿠션 PORON 4701-30 400 kg/m³ 4.8 mm (J3 하우징 겉)",
-    "cush_j2": "충돌 쿠션 PORON 4701-30 400 kg/m³ 4.8 mm (팔꿈치 하우징 겉)",
+    "cush_j3": "충돌 쿠션 PORON 4701-50-15 240 kg/m³ 4.78 mm (J3 하우징 겉)",
+    "cush_j2": "충돌 쿠션 PORON 4701-50-15 240 kg/m³ 4.78 mm (팔꿈치 하우징 겉)",
     "j3_housing": "J3 ZeroErr eRob110I V6 1:100 브레이크 포함 (Φ110 x 80.2)",
     "head_post_geom": "J4 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2)",
     "j5_housing": "J5 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2)",

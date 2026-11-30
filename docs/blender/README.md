@@ -24,7 +24,7 @@ uv run --with mujoco==4.0.1 --with numpy python scripts/export_blender.py
 | `base_pedestal` | J1 ZeroErr eRob110I V6 1:100 브레이크 포함(Φ110 × 80.2) | OD 120 × 90 mm (고정 기둥) |
 | `j2_hub` | J2 Rozum RDrive 60(Φ63 × 89) + 무여자 브레이크(Φ56 × 25, 추정) | OD 72 × 120 mm |
 | `j3_housing` | J3 ZeroErr eRob110I V6 1:100 브레이크 포함(Φ110 × 80.2) | OD 116 × 90 mm (가로, 평행사변형 끝판 핀) |
-| `cush_j3`, `cush_j2` | 충돌 쿠션 PORON 4701-30 400 kg/m³ 4.8 mm | J3 하우징 겉 OD 126, 팔꿈치 하우징 겉 OD 82 |
+| `cush_j3`, `cush_j2` | 충돌 쿠션 PORON 4701-50-15 240 kg/m³ 4.78 mm (v1.7) | J3 하우징 겉 OD 126, 팔꿈치 하우징 겉 OD 82 |
 | `head_hub`, `head_arm`, `j4_post` | 머리 팔(J4 축 허브 Φ60부터 224 mm), 고정 기둥 Φ36 | v1.6: 머리 팔이 J4 축까지 이어지고 캡이 바로 붙음 |
 | `lift_bar_top_a`, `lift_bar_top`, `lift_bar_top_b` | 굽은 위 막대(양 끝 핀 +20 mm → 가운데 +10 mm) | v1.6 장면에 반영 |
 | `head_post_geom` | J4 ZeroErr eRob80I V6 1:100 브레이크 포함(Φ80 × 64.2) | OD 92 × 74 mm (세로, 머리 팔 허브 위에 붙음: 끝판 축 위 83~157 mm) |
