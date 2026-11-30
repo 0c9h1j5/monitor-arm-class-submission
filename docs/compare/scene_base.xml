@@ -1,0 +1,373 @@
+<mujoco model="monitor_arm_desker_6joint_v4">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast"/>
+
+  <visual>
+    <global offwidth="1600" offheight="1000" fovy="45"/>
+    <headlight diffuse="0.72 0.72 0.72" ambient="0.34 0.34 0.34" specular="0.15 0.15 0.15"/>
+    <rgba haze="0.93 0.95 0.97 1"/>
+  </visual>
+
+  <asset>
+    <texture name="tex_sky" type="skybox" builtin="gradient" width="512" height="512"
+             rgb1="0.93 0.95 0.98" rgb2="0.82 0.86 0.91"/>
+    <texture name="tex_floor" type="2d" builtin="checker" width="512" height="512"
+             rgb1="0.86 0.87 0.89" rgb2="0.78 0.80 0.83"/>
+    <material name="mat_floor" texture="tex_floor" texrepeat="6 6" reflectance="0.08"/>
+    <material name="mat_wood" rgba="0.73 0.57 0.41 1" specular="0.1" shininess="0.2"/>
+    <material name="mat_metal" rgba="0.28 0.31 0.36 1" specular="0.4" shininess="0.5"/>
+    <material name="mat_arm" rgba="0.18 0.20 0.25 1" specular="0.35" shininess="0.4"/>
+    <material name="mat_joint" rgba="0.42 0.46 0.53 1" specular="0.45" shininess="0.5"/>
+    <material name="mat_screen" rgba="0.11 0.16 0.24 1" specular="0.25" shininess="0.6"/>
+    <material name="mat_wall" rgba="0.90 0.91 0.93 1" specular="0.05"/>
+    <material name="mat_chair" rgba="0.22 0.24 0.28 1" specular="0.1"/>
+    <material name="mat_skin" rgba="0.87 0.75 0.65 1" specular="0.05"/>
+    <material name="mat_shirt" rgba="0.28 0.42 0.56 1" specular="0.05"/>
+    <material name="mat_pants" rgba="0.24 0.28 0.35 1" specular="0.05"/>
+    <material name="mat_shoe" rgba="0.16 0.16 0.18 1" specular="0.1"/>
+    <material name="mat_mug" rgba="0.85 0.32 0.25 1" specular="0.3"/>
+    <material name="mat_laptop" rgba="0.62 0.64 0.68 1" specular="0.4" shininess="0.5"/>
+    <material name="mat_speaker" rgba="0.20 0.45 0.38 1" specular="0.2"/>
+    <material name="mat_cable" rgba="0.08 0.08 0.09 1" specular="0.2"/>
+    <material name="mat_obstacle" rgba="0.80 0.66 0.30 1" specular="0.1"/>
+    <material name="mat_vwall" rgba="0.95 0.35 0.20 0.18"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0.8 -1.5 2.5" dir="-0.2 0.5 -0.8" diffuse="0.75 0.75 0.75" castshadow="true"/>
+    <light pos="-1.2 -0.6 2.0" dir="0.5 0.2 -0.8" diffuse="0.35 0.35 0.35" castshadow="false"/>
+
+    <!-- 바닥 (z = 0) -->
+    <geom name="floor" type="plane" size="2.8 2.8 0.05" material="mat_floor"/>
+
+    <!-- 뒷벽 (책상 뒷면 y = 0.35 m 기준 8 cm 뒤, 앞면 y = 0.43 m) -->
+    <body name="wall" pos="0 0.44 1.0">
+      <geom name="wall_geom" type="box" size="1.20 0.01 1.00" material="mat_wall" group="2"/>
+      <site name="wall_front" pos="0 -0.01 0" size="0.008" rgba="0.6 0.6 0.6 0.5"/>
+    </body>
+
+    <!-- 가상 벽 경계 표시 (R-15: 실제 벽 앞면 y = 0.43 m에서 80 mm 앞, y = 0.35 m). 그림 표시용, 충돌 없음 -->
+    <site name="virtual_wall_80" type="box" pos="0 0.35 1.10" size="0.60 0.0005 0.38" rgba="0.95 0.35 0.20 0.18" group="2"/>
+
+    <!-- 영상용 카메라 (센서 아님). 벽·가상 벽·케이블 막대는 group 2라 뒷면 시점에서는 숨겨서 찍는다 -->
+    <camera name="demo_cam" pos="1.30 -1.05 1.55" xyaxes="0.6402 0.7682 0 -0.2633 0.2195 0.9394" fovy="50"/>
+    <camera name="rear_cam" pos="-0.30 1.40 1.62" xyaxes="-0.9341 -0.3569 0 0.1439 -0.3766 0.9152" fovy="50"/>
+
+    <!-- 벽 앞 케이블·조명 대역 (R-15): 벽 앞면에서 30 mm 앞(앞면 y = 0.40 m)에 늘어진 케이블. 가상 벽 입력에는 없는 물체 -->
+    <!-- v1.1: 평소엔 책상 오른쪽 뒤(x = 0.45)에 둔다. 데스커형은 모든 자세에서 머리 끝판이 x = -0.36에 있어,
+         그 뒤에 케이블이 있으면 숙이기 자세(끝판 뒤 벽까지 80 mm, 케이블까지 50 mm)에서 후면 ToF가 정지시킨다.
+         뒷벽 시험(sim_safety.py ④)에서만 머리 끝판 바로 뒤로 옮긴다 -->
+    <body name="cable_rod" pos="0.45 0.408 0">
+      <geom name="cable_rod_geom" type="cylinder" fromto="0 0 0.80 0 0 1.55" size="0.008" material="mat_cable" group="2"/>
+    </body>
+
+
+    <!-- 일반 사무 책상 (1.20 x 0.70 m, 상판 윗면 z = 0.72 m). v1.3: 모션데스크.
+         바깥 다리(desk_frame)는 바닥에 고정, 상판·안쪽 기둥·책상 위 물품·암 베이스는 mocap 몸체 desk와 같이 오르내린다.
+         서기 키프레임에서 desk mocap z = +DESK_LIFT(scripts/armlib.py) -->
+    <body name="desk_frame" pos="0 0 0">
+      <geom name="desk_leg_fl" type="box" pos="-0.55 -0.30 0.30" size="0.025 0.025 0.30" material="mat_metal"/>
+      <geom name="desk_leg_fr" type="box" pos="0.55 -0.30 0.30" size="0.025 0.025 0.30" material="mat_metal"/>
+      <geom name="desk_leg_bl" type="box" pos="-0.55 0.30 0.30" size="0.025 0.025 0.30" material="mat_metal"/>
+      <geom name="desk_leg_br" type="box" pos="0.55 0.30 0.30" size="0.025 0.025 0.30" material="mat_metal"/>
+    </body>
+    <body name="desk" mocap="true" pos="0 0 0">
+      <geom name="desk_top" type="box" pos="0 0 0.705" size="0.60 0.35 0.015" material="mat_wood"/>
+      <geom name="desk_col_fl" type="box" pos="-0.55 -0.30 0.47" size="0.018 0.018 0.22" material="mat_metal"/>
+      <geom name="desk_col_fr" type="box" pos="0.55 -0.30 0.47" size="0.018 0.018 0.22" material="mat_metal"/>
+      <geom name="desk_col_bl" type="box" pos="-0.55 0.30 0.47" size="0.018 0.018 0.22" material="mat_metal"/>
+      <geom name="desk_col_br" type="box" pos="0.55 0.30 0.47" size="0.018 0.018 0.22" material="mat_metal"/>
+      <site name="desk_surface" pos="0 0 0.72" size="0.008" rgba="0.5 0.5 0.5 0.6"/>
+
+      <!-- 책상 위 물품 3개 (R-13, R-14). 시연 스크립트가 body_pos를 바꿔 모니터 아래로 옮긴다 -->
+      <!-- 덮은 노트북 310 x 220 x 18 mm: 모니터 바로 아래 -->
+      <body name="item_laptop" pos="0.12 0.12 0.72">
+        <geom name="laptop_geom" type="box" pos="0 0 0.009" size="0.155 0.11 0.009" material="mat_laptop"/>
+      </body>
+      <!-- 머그컵 지름 85 mm, 높이 110 mm: 모니터 왼쪽 옆 -->
+      <body name="item_mug" pos="-0.40 -0.10 0.72">
+        <geom name="mug_geom" type="cylinder" pos="0 0 0.055" size="0.0425 0.055" material="mat_mug"/>
+      </body>
+      <!-- 블루투스 스피커 지름 80 mm, 높이 150 mm: 모니터 왼쪽 앞 옆 -->
+      <body name="item_speaker" pos="-0.52 -0.15 0.72">
+        <geom name="speaker_geom" type="cylinder" pos="0 0 0.075" size="0.040 0.075" material="mat_speaker"/>
+      </body>
+      <!-- R-16 시험용 고정 장애물(책 더미 대역). 평소엔 바닥 아래에 숨겨 두고 시연에서만 옮긴다 -->
+      <body name="test_obstacle" pos="-0.43 0.12 -1.0">
+        <geom name="obstacle_geom" type="box" pos="0 0 0.15" size="0.05 0.10 0.15" material="mat_obstacle"/>
+      </body>
+
+  <!-- ARM BEGIN -->
+      <!-- 데스커 길이 전동 6관절 (v1.3, scripts/build_arm.py가 만든 블록). 클램프 기둥 축 (0, 0.3, 0.72), J3 축 책상 위 250 mm.
+           아래팔 220 + 윗팔 220 = 440 mm (데스커 최대 443 mm), 머리 옆 오프셋 0 -->
+      <body name="arm_base" pos="0 0.3 0.72">
+        <geom name="arm_clamp" type="box" pos="0 0.015 0.015" size="0.06 0.065 0.015"
+              contype="0" conaffinity="0" material="mat_arm"/>
+        <!-- 고정 기둥 OD 96 x 90 mm: J1 eRob80(브레이크·이중 엔코더 내장)이 서 있다 -->
+        <geom name="base_pedestal" type="cylinder" pos="0 0 0.045" size="0.048 0.045"
+              contype="0" conaffinity="0" material="mat_metal"/>
+        <!-- 베이스 앞면 카메라 (R-17, 주인 제품 설계). 렌즈 책상면 위 35 mm. 서기에서는 쓰지 않고 하단 ToF로 감시(R-17 v1.3) -->
+        <geom name="base_housing" type="box" pos="0 -0.022 0.040" size="0.050 0.032 0.040"
+              contype="0" conaffinity="0" material="mat_metal"/>
+        <geom name="base_cam_panel" type="box" pos="0 -0.055 0.038" size="0.042 0.002 0.030"
+              contype="0" conaffinity="0" rgba="0.05 0.05 0.06 1"/>
+        <geom name="clamp_cam_lens" type="cylinder" pos="0 -0.0575 0.035" euler="1.5708 0 0" size="0.012 0.0015"
+              contype="0" conaffinity="0" rgba="0.25 0.55 0.95 1"/>
+        <body name="clamp_cam_unit" pos="0 -0.059 0.035" xyaxes="-0.9397 0.3420 0 0.1710 0.4698 0.8660">
+          <camera name="clamp_cam" pos="0 0 0" xyaxes="1 0 0 0 1 0" fovy="75"/>
+          <site name="clamp_cam_site" pos="0 0 0" size="0.006" rgba="0.95 0.55 0.12 1"/>
+        </body>
+
+        <!-- J1 베이스 선회: 원점 = J3 축 높이. 칼라·아래팔은 책상 위 105 mm -->
+        <body name="j1_link" pos="0 0 0.25" gravcomp="1">
+          <joint name="j1_base_yaw" type="hinge" axis="0 0 1" range="-3.05 3.05" damping="2.0"/>
+          <geom name="j1_hub" type="cylinder" pos="0 0 -0.1450" size="0.048 0.015" contype="0" conaffinity="0" mass="0.30" material="mat_joint"/>
+          <!-- 아래팔 단면 50 x 24 mm 알루미늄, 케이블은 안으로 -->
+          <geom name="lower_arm" type="box" pos="0.1100 0 -0.1450" size="0.0650 0.025 0.012" mass="0.45" material="mat_arm"/>
+
+          <!-- J2 팔꿈치 선회: 팔꿈치 기둥 OD 92(eRob80), 책상 위 85~270 mm -->
+          <body name="j2_link" pos="0.22 0 0" gravcomp="1">
+            <joint name="j2_elbow_yaw" type="hinge" axis="0 0 1" range="-3.05 3.05" damping="2.0"/>
+            <geom name="j2_hub" type="cylinder" pos="0 0 -0.0725" size="0.046 0.0925" mass="1.25" material="mat_joint"/>
+
+            <!-- J3 평행사변형(가스 스프링 + 끝판 핀의 eRob80). 등가 회전 관절 -->
+            <body name="j3_lift" pos="0 0 0" gravcomp="1">
+              <joint name="j3_lift_pitch" type="hinge" axis="0 -1 0" range="-0.35 1.40" damping="3.0"/>
+              <geom name="lift_bar_top" type="capsule" fromto="0.05 0 0.020 0.190 0 0.020" size="0.012" mass="0.15" material="mat_arm"/>
+              <geom name="lift_bar_bottom" type="capsule" fromto="0.05 0 -0.020 0.190 0 -0.020" size="0.012" mass="0.15" material="mat_arm"/>
+              <geom name="lift_actuator" type="capsule" fromto="0.06 0 0 0.132 0 0" size="0.009" contype="0" conaffinity="0" mass="0.15" material="mat_metal"/>
+
+              <!-- 끝판(헤드 블록): J3 핀 하우징 OD 92(eRob80, 가로) + 위 캡 OD 80(J4 eRob70, 세로) -->
+              <body name="head_post" pos="0.22 0 0" gravcomp="1">
+                <joint name="j3b_follow" type="hinge" axis="0 -1 0" range="-1.40 0.35" damping="0.5"/>
+                <geom name="j3_housing" type="cylinder" pos="0 0 0" euler="1.5708 0 0" size="0.046 0.030" mass="1.25" material="mat_joint"/>
+                <geom name="head_post_geom" type="cylinder" pos="0 0 0.081" size="0.04 0.035" mass="0.92" material="mat_joint"/>
+
+                <!-- J4 스위블: 0점은 평행사변형 방향과 반대(180도) -->
+                <body name="j4_swivel" pos="0 0 0" euler="0 0 3.14159265" gravcomp="1">
+                  <joint name="j4_swivel_yaw" type="hinge" axis="0 0 1" range="-1.5708 1.5708" damping="1.5"/>
+                  <!-- ToF #4: 헤드 블록 뒤, 벽 쪽. 정지 60 mm (R-15) -->
+                  <site name="tof_head_rear" pos="0 0.048 0" zaxis="0 1 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
+                  <!-- J5 틸트 모터 하우징 OD 92(eRob80): 틸트 축과 같은 축, 헤드 블록 옆 -->
+                  <geom name="head_arm" type="box" pos="-0.050 0 0" size="0.030 0.016 0.014" mass="0.15" material="mat_arm"/>
+                  <geom name="j5_housing" type="cylinder" pos="-0.1 0 0" euler="0 1.5708 0" size="0.046 0.040" contype="0" conaffinity="0" mass="1.25" material="mat_joint"/>
+
+                  <!-- J5 틸트: 축 = 화면 가로, 머리 점(헤드 블록 중심)을 지난다 -->
+                  <body name="j5_tilt" pos="0 0 0" gravcomp="1">
+                    <joint name="j5_tilt_pitch" type="hinge" axis="1 0 0" range="-1.22 1.22" damping="1.5"/>
+                    <!-- 틸트 요크: 틸트 축에서 아래 J6 뒤판까지 내려오는 판 -->
+                    <geom name="j5_hub" type="box" pos="0 0.024 -0.045" size="0.030 0.004 0.045" contype="0" conaffinity="0" mass="0.20" material="mat_joint"/>
+
+                    <!-- J6 피벗 축 = 화면 중심, 틸트 축보다 90 mm 아래·40 mm 앞 -->
+                    <body name="monitor_mount" pos="0 -0.04 -0.09" gravcomp="1">
+                      <joint name="j6_pivot_roll" type="hinge" axis="0 1 0" range="-3.1416 3.1416" damping="1.5"/>
+                      <!-- J6 eRob70 하우징 OD 80 x 60 mm, VESA 판 바로 뒤 -->
+                      <geom name="j6_housing" type="cylinder" pos="0 0.030 0" euler="1.5708 0 0" size="0.04 0.030"
+                            contype="0" conaffinity="0" mass="0.92" material="mat_joint"/>
+                      <geom name="vesa_plate" type="box" pos="0 -0.012 0" size="0.055 0.008 0.055"
+                            contype="0" conaffinity="0" mass="0.3" material="mat_metal"/>
+                      <geom name="monitor_panel" type="box" pos="0 -0.032 0" size="0.305 0.015 0.18"
+                            mass="5.7" material="mat_arm"/>
+                      <geom name="monitor_screen" type="box" pos="0 -0.0475 0" size="0.293 0.001 0.168"
+                            contype="0" conaffinity="0" mass="0.0" material="mat_screen"/>
+                      <site name="monitor_center" pos="0 -0.049 0" size="0.009" rgba="0.95 0.85 0.15 1"/>
+                      <site name="monitor_top" pos="0 -0.049 0.18" size="0.012" rgba="0.12 0.78 0.36 1"/>
+                      <site name="monitor_bottom" pos="0 -0.049 -0.18" size="0.010" rgba="0.95 0.55 0.12 1"/>
+                      <site name="monitor_top_portrait" pos="-0.305 -0.049 0" size="0.010" rgba="0.12 0.78 0.36 0.7"/>
+                      <site name="monitor_back" pos="0 -0.017 0" size="0.008" rgba="0.6 0.6 0.6 0.6"/>
+                      <site name="wrist_ft" pos="0 0 0" size="0.006" rgba="0.6 0.6 0.6 0"/>
+                      <!-- ToF #1, #2: 모니터 아래 긴 변 1/4·3/4 지점, 아래. 정지 40 mm (R-14). 서기에서는 R-17 대신 이것만으로 감시 -->
+                      <site name="tof_bottom_l" pos="-0.1525 -0.032 -0.182" zaxis="0 0 -1" size="0.007" rgba="0.95 0.20 0.70 1"/>
+                      <site name="tof_bottom_r" pos="0.1525 -0.032 -0.182" zaxis="0 0 -1" size="0.007" rgba="0.95 0.20 0.70 1"/>
+                      <!-- ToF #3: 세로형일 때 아래로 가는 짧은 변 가운데 -->
+                      <site name="tof_bottom_portrait" pos="0.307 -0.032 0" zaxis="1 0 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
+                      <!-- ToF #5: J6 하우징 뒷면 아래쪽, 벽 쪽. 정지 60 mm (R-15) -->
+                      <site name="tof_monitor_rear" pos="0 0.062 -0.025" zaxis="0 1 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
+                      <!-- 모니터 상단 웹캠 -->
+                      <body name="webcam_unit" pos="0 -0.032 0.195" gravcomp="1">
+                        <geom name="webcam_body" type="box" pos="0 0 0" size="0.04 0.015 0.015"
+                              contype="0" conaffinity="0" mass="0.1" material="mat_metal"/>
+                        <geom name="webcam_lens_geom" type="cylinder" pos="0 -0.016 0" euler="1.5708 0 0"
+                              size="0.008 0.004" contype="0" conaffinity="0" mass="0.0" rgba="0.08 0.22 0.38 1"/>
+                        <camera name="webcam" pos="0 -0.022 0" xyaxes="-1 0 0 0 0 1" fovy="75"/>
+                        <site name="webcam_lens" pos="0 -0.021 0" size="0.006" rgba="0.20 0.62 0.98 1"/>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+  <!-- ARM END -->
+    </body>
+
+    <!-- 사용자 머리 (mocap #0: 충돌 활성, 눈 위치 표시) -->
+    <body name="user_head" mocap="true" pos="0 -0.58 1.20">
+      <geom name="head_geom" type="ellipsoid" pos="0 0 0" size="0.085 0.095 0.11" material="mat_skin"/>
+      <geom name="eye_left" type="sphere" pos="-0.032 0.088 0" size="0.012"
+            contype="0" conaffinity="0" rgba="0.10 0.12 0.18 1"/>
+      <geom name="eye_right" type="sphere" pos="0.032 0.088 0" size="0.012"
+            contype="0" conaffinity="0" rgba="0.10 0.12 0.18 1"/>
+      <geom name="nose_geom" type="capsule" pos="0 0.095 -0.022" size="0.008 0.012"
+            contype="0" conaffinity="0" material="mat_skin"/>
+      <site name="eye_center" pos="0 0.094 0" size="0.012" rgba="0.92 0.20 0.20 1"/>
+      <site name="eye_left_site" pos="-0.032 0.088 0" size="0.004" rgba="0 0 0 0"/>
+      <site name="eye_right_site" pos="0.032 0.088 0" size="0.004" rgba="0 0 0 0"/>
+      <!-- 목 앞면: R-17 베이스 카메라 시야 판정용 -->
+      <site name="neck_front" pos="0 0.044 -0.13" size="0.006" rgba="0.55 0.25 0.85 0"/>
+      <site name="neck_right" pos="0.044 0 -0.13" size="0.006" rgba="0.55 0.25 0.85 0"/>
+      <!-- 귀(이주) 위치: R-18 귀-어깨 앞뒤 차이 계산용 -->
+      <site name="ear_right" pos="0.084 -0.005 -0.01" size="0.007" rgba="0.55 0.25 0.85 1"/>
+      <site name="ear_left" pos="-0.084 -0.005 -0.01" size="0.007" rgba="0.55 0.25 0.85 1"/>
+      <geom name="neck_geom" type="cylinder" pos="0 0 -0.145" size="0.044 0.06"
+            contype="0" conaffinity="0" material="mat_skin"/>
+    </body>
+
+    <!-- 사용자 상체 (mocap #1: 골반 기준 회전, 충돌 활성) -->
+    <body name="user_torso" mocap="true" pos="0 -0.58 0.54">
+      <geom name="hip_geom" type="box" pos="0 0 0.02" size="0.16 0.09 0.06"
+            contype="0" conaffinity="0" material="mat_pants"/>
+      <geom name="torso_geom" type="box" pos="0 0 0.28" size="0.17 0.09 0.22" material="mat_shirt"/>
+      <!-- 어깨(견봉) 위치: R-18 -->
+      <site name="shoulder_right" pos="0.17 0 0.48" size="0.008" rgba="0.55 0.25 0.85 1"/>
+      <site name="shoulder_left" pos="-0.17 0 0.48" size="0.008" rgba="0.55 0.25 0.85 1"/>
+      <geom name="arm_left_geom" type="capsule" fromto="-0.20 0.0 0.44 -0.20 0.06 0.16" size="0.042"
+            contype="0" conaffinity="0" material="mat_shirt"/>
+      <geom name="arm_right_geom" type="capsule" fromto="0.20 0.0 0.44 0.20 0.06 0.16" size="0.042"
+            contype="0" conaffinity="0" material="mat_shirt"/>
+    </body>
+
+    <!-- 사용자 허벅지 (mocap #2: 골반 기준) -->
+    <body name="user_thighs" mocap="true" pos="0 -0.58 0.50" quat="0.7071 0.7071 0 0">
+      <geom name="thigh_left" type="capsule" fromto="-0.095 0 0 -0.095 0 -0.41" size="0.058"
+            contype="0" conaffinity="0" material="mat_pants"/>
+      <geom name="thigh_right" type="capsule" fromto="0.095 0 0 0.095 0 -0.41" size="0.058"
+            contype="0" conaffinity="0" material="mat_pants"/>
+    </body>
+
+    <!-- 사용자 정강이·발 (mocap #3: 무릎 기준, 발바닥 z = 0 접지) -->
+    <body name="user_shins" mocap="true" pos="0 -0.17 0.49">
+      <geom name="shin_left" type="capsule" fromto="-0.095 0 0 -0.095 0 -0.43" size="0.046"
+            contype="0" conaffinity="0" material="mat_pants"/>
+      <geom name="shin_right" type="capsule" fromto="0.095 0 0 0.095 0 -0.43" size="0.046"
+            contype="0" conaffinity="0" material="mat_pants"/>
+      <geom name="shoe_left" type="box" pos="-0.095 0.05 -0.46" size="0.048 0.105 0.03"
+            contype="0" conaffinity="0" material="mat_shoe"/>
+      <geom name="shoe_right" type="box" pos="0.095 0.05 -0.46" size="0.048 0.105 0.03"
+            contype="0" conaffinity="0" material="mat_shoe"/>
+    </body>
+
+    <!-- 사무용 의자 하부·좌판 (mocap #4) -->
+    <body name="office_chair" mocap="true" pos="0 -0.58 0">
+      <geom name="chair_base" type="cylinder" pos="0 0 0.035" size="0.24 0.025"
+            contype="0" conaffinity="0" material="mat_metal"/>
+      <geom name="chair_stem" type="cylinder" pos="0 0 0.23" size="0.025 0.19"
+            contype="0" conaffinity="0" material="mat_metal"/>
+      <geom name="chair_seat" type="box" pos="0 0.02 0.435" size="0.23 0.22 0.025"
+            contype="0" conaffinity="0" material="mat_chair"/>
+    </body>
+
+    <!-- 사무용 의자 등받이 (mocap #5) -->
+    <body name="chair_backrest" mocap="true" pos="0 -0.78 0.45">
+      <geom name="chair_back" type="box" pos="0 0 0.27" size="0.22 0.024 0.26"
+            contype="0" conaffinity="0" material="mat_chair"/>
+    </body>
+  </worldbody>
+
+  <contact>
+    <exclude body1="j3_lift" body2="j4_swivel"/>
+    <exclude body1="head_post" body2="j5_tilt"/>
+    <exclude body1="j4_swivel" body2="monitor_mount"/>
+  </contact>
+
+  <!-- 평행사변형: 끝판 관절은 들어올림 관절의 -1배 (등가 종속 관절) -->
+  <equality>
+    <joint joint1="j3b_follow" joint2="j3_lift_pitch" polycoef="0 -1 0 0 0" solref="0.002 1"/>
+  </equality>
+
+  <actuator>
+    <!-- 위치 서보. forcerange = 모터 순간 최대 토크 - 남는 정지 부하(armlib.TORQUE_LIMITS, D06 모터 표) -->
+    <position name="act_j1" joint="j1_base_yaw" kp="200" kv="25" ctrlrange="-3.05 3.05" forcerange="-143 143"/>
+    <position name="act_j2" joint="j2_elbow_yaw" kp="200" kv="25" ctrlrange="-3.05 3.05" forcerange="-30 30"/>
+    <position name="act_j3" joint="j3_lift_pitch" kp="300" kv="40" ctrlrange="-0.35 1.40" forcerange="-64.4 64.4"/>
+    <position name="act_j4" joint="j4_swivel_yaw" kp="120" kv="15" ctrlrange="-1.5708 1.5708" forcerange="-70 70"/>
+    <position name="act_j5" joint="j5_tilt_pitch" kp="120" kv="15" ctrlrange="-1.22 1.22" forcerange="-60.4 60.4"/>
+    <position name="act_j6" joint="j6_pivot_roll" kp="100" kv="12" ctrlrange="-3.1416 3.1416" forcerange="-10.4 10.4"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="j1_base_yaw_pos" joint="j1_base_yaw"/>
+    <jointvel name="j1_base_yaw_vel" joint="j1_base_yaw"/>
+    <actuatorfrc name="j1_base_yaw_torque" actuator="act_j1"/>
+    <jointpos name="j2_elbow_yaw_pos" joint="j2_elbow_yaw"/>
+    <jointvel name="j2_elbow_yaw_vel" joint="j2_elbow_yaw"/>
+    <actuatorfrc name="j2_elbow_yaw_torque" actuator="act_j2"/>
+    <jointpos name="j3_lift_pitch_pos" joint="j3_lift_pitch"/>
+    <jointvel name="j3_lift_pitch_vel" joint="j3_lift_pitch"/>
+    <actuatorfrc name="j3_lift_pitch_torque" actuator="act_j3"/>
+    <jointpos name="j4_swivel_yaw_pos" joint="j4_swivel_yaw"/>
+    <jointvel name="j4_swivel_yaw_vel" joint="j4_swivel_yaw"/>
+    <jointpos name="j5_tilt_pitch_pos" joint="j5_tilt_pitch"/>
+    <jointvel name="j5_tilt_pitch_vel" joint="j5_tilt_pitch"/>
+    <jointpos name="j6_pivot_roll_pos" joint="j6_pivot_roll"/>
+    <jointvel name="j6_pivot_roll_vel" joint="j6_pivot_roll"/>
+    <framepos name="monitor_center_pos" objtype="site" objname="monitor_center"/>
+    <framepos name="monitor_top_pos" objtype="site" objname="monitor_top"/>
+    <framepos name="eye_center_pos" objtype="site" objname="eye_center"/>
+    <!-- 머리 3축 토크 (R-16, 앞 3축은 위에 있음) -->
+    <actuatorfrc name="j4_swivel_yaw_torque" actuator="act_j4"/>
+    <actuatorfrc name="j5_tilt_pitch_torque" actuator="act_j5"/>
+    <actuatorfrc name="j6_pivot_roll_torque" actuator="act_j6"/>
+    <!-- 손목-모니터 사이 힘·토크 (기록용) -->
+    <force name="wrist_ft_force" site="wrist_ft"/>
+    <torque name="wrist_ft_torque" site="wrist_ft"/>
+    <!-- ToF 5개 (VL53L1X급 가정, 사이트 +Z 방향 광선 1개. 시야 27도 원뿔은 스크립트에서 mj_ray로 샘플) -->
+    <rangefinder name="tof_bottom_l" site="tof_bottom_l" cutoff="1.3"/>
+    <rangefinder name="tof_bottom_r" site="tof_bottom_r" cutoff="1.3"/>
+    <rangefinder name="tof_bottom_portrait" site="tof_bottom_portrait" cutoff="1.3"/>
+    <rangefinder name="tof_head_rear" site="tof_head_rear" cutoff="1.3"/>
+    <rangefinder name="tof_monitor_rear" site="tof_monitor_rear" cutoff="1.3"/>
+  </sensor>
+
+  <keyframe>
+    <!-- qpos 순서(7칸): j1_base_yaw, j2_elbow_yaw, j3_lift_pitch, j3b_follow(= -J3), j4_swivel_yaw, j5_tilt_pitch, j6_pivot_roll.
+         ctrl는 구동 6칸. 값은 scripts/solve_keyframes.py가 monitor_targets.json의 화면 목표를 닫힌 해로 풀어 넣는다 -->
+
+    <!-- 1. 똑바로 앉기 (화면 중심 y=0.10 m, 상단 1.20 m, 기울기 -11.5도, 가로형 0도) -->
+    <key name="seated"
+         qpos="-0.3291 -2.7438 0.1872 -0.1872 -0.0687 -0.2000 0.0000"
+         ctrl="-0.3291 -2.7438 0.1872 -0.0687 -0.2000 0.0000"
+         mpos="0 0 0  0 -0.58 1.20  0 -0.58 0.54  0 -0.58 0.50  0 -0.17 0.49  0 -0.58 0.00  0 -0.78 0.45"
+         mquat="1 0 0 0  1 0 0 0  1 0 0 0  0.7071 0.7071 0 0  1 0 0 0  1 0 0 0  1 0 0 0"/>
+
+    <!-- 2. 앞으로 숙이기 (화면 뒤로 물러남 y=0.19 m, 상단 1.15 m, 거리 유지) -->
+    <key name="lean_forward"
+         qpos="-0.1744 -3.0022 0.0998 -0.0998 0.0351 -0.2199 -0.0000"
+         ctrl="-0.1744 -3.0022 0.0998 0.0351 -0.2199 -0.0000"
+         mpos="0 0 0  0 -0.376 1.168  0 -0.58 0.54  0 -0.58 0.50  0 -0.17 0.49  0 -0.58 0.00  0 -0.78 0.45"
+         mquat="1 0 0 0  0.9962 -0.0872 0 0  0.9877 -0.1564 0 0  0.7071 0.7071 0 0  1 0 0 0  1 0 0 0  1 0 0 0"/>
+
+    <!-- 3. 의자에 기대 눕기 (팔이 앞으로 뻗고 내려오며 +5도 아래로 기울임) -->
+    <key name="reclined"
+         qpos="-0.8295 -1.8334 0.1281 -0.1281 -0.4786 0.0900 0.0000"
+         ctrl="-0.8295 -1.8334 0.1281 -0.4786 0.0900 0.0000"
+         mpos="0 0 0  0 -0.84 0.975  0 -0.47 0.46  0 -0.47 0.46  0 -0.06 0.49  0 -0.54 0.00  0 -0.62 0.45"
+         mquat="1 0 0 0  0.9925 0.1219 0 0  0.9455 0.3256 0 0  0.7071 0.7071 0 0  0.9945 0.1045 0 0  1 0 0 0  0.9455 0.3256 0 0"/>
+
+    <!-- 4. 서기 (윗팔을 55도 들어 eye_z=1.56 m 도달, 발바닥 z=0 접지) -->
+    <key name="standing"
+         qpos="-1.7705 -1.6158 0.9574 -0.9574 0.2447 -0.2000 -0.0000"
+         ctrl="-1.7705 -1.6158 0.9574 0.2447 -0.2000 -0.0000"
+         mpos="0 0 0  0 -0.60 1.56  0 -0.60 0.90  0 -0.60 0.90  0 -0.60 0.49  -0.68 -0.86 0.00  -0.82 -1.00 0.45"
+         mquat="1 0 0 0  1 0 0 0  1 0 0 0  1 0 0 0  1 0 0 0  0.9239 0 0 -0.3827  0.9239 0 0 -0.3827"/>
+
+    <!-- 5. 세로형 피벗 (앉은 자세, 화면 90도 회전, 책상 여유 확보 위해 들어 올림) -->
+    <key name="portrait"
+         qpos="-0.5722 -2.5847 0.3439 -0.3439 0.0154 -0.1199 1.5707"
+         ctrl="-0.5722 -2.5847 0.3439 0.0154 -0.1199 1.5707"
+         mpos="0 0 0  0 -0.58 1.20  0 -0.58 0.54  0 -0.58 0.50  0 -0.17 0.49  0 -0.58 0.00  0 -0.78 0.45"
+         mquat="1 0 0 0  1 0 0 0  1 0 0 0  0.7071 0.7071 0 0  1 0 0 0  1 0 0 0  1 0 0 0"/>
+  </keyframe>
+</mujoco>
