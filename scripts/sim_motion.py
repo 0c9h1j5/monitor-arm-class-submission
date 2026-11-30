@@ -141,7 +141,7 @@ class Recorder:
         dr = ImageDraw.Draw(im, "RGBA")
         dr.rectangle((x0 - 2, y0 - 2, x0 + 386, y0 + 218), outline=(255, 255, 255, 230), width=2)
         eyes = int(vis["eye_left_site"]) + int(vis["eye_right_site"])
-        draw_tag(dr, (x0, y0 - 34), f"베이스 카메라: 눈 {eyes}/2 · 목 {'O' if vis['neck'] else 'X'} · 모니터 하단 {vis['bottom']}/5", self.f_small)
+        draw_tag(dr, (x0, y0 - 34), f"베이스 카메라: 모니터 하단 {vis['bottom']}/5 · 그 아래 {vis['below']}/5 · (참고 눈 {eyes}/2 · 목 {'O' if vis['neck'] else 'X'})", self.f_small)
 
     def _panel(self, dr, d):
         """오른쪽 위: 6축 이름·각도·각속도와 관절 범위 안 위치 막대."""
@@ -243,7 +243,7 @@ def run_pivot_rear(sim: S.Sim) -> tuple[Recorder, dict]:
     rec = Recorder(m, {"rear": ("rear_cam", True)})
     t_end = traj.duration + 1.0
     ko = {"lift": "① 상승", "rotate": "② 회전", "descend": "③ 하강"}
-    log = {"ncon": 0, "min_mid": 1e9}
+    log = {"ncon": 0, "min_mid": 1e9, "r17": []}
     step = 0
     while d.time < t_end:
         t = d.time
@@ -256,6 +256,7 @@ def run_pivot_rear(sim: S.Sim) -> tuple[Recorder, dict]:
         roll = A.monitor_world_roll_deg(m, d)
         zmin = A.monitor_min_z(m, d)
         log["ncon"] = max(log["ncon"], d.ncon)
+        log["r17"].append(A.clamp_visibility(m, d)["ok"])
         if 1 < roll < 89:
             log["min_mid"] = min(log["min_mid"], zmin)
         if step % (500 // FPS) == 0:
@@ -301,12 +302,9 @@ def main():
         return sum(bool(v[key]) for _, _, v in vis) / n * 100
 
     eyes_ok = [t for t, _, v in vis if v["eye_left_site"] and v["eye_right_site"]]
-    print(f"  베이스 카메라(R-17) 기대기 동안 50 Hz {n}회: 두 눈 보임 {sum(1 for t, _, v in vis if v['eye_left_site'] and v['eye_right_site']) / n * 100:.0f}% · "
-          f"목 {frac('neck'):.0f}% · 모니터 하단 3점 이상 {sum(v['bottom'] >= 3 for _, _, v in vis) / n * 100:.0f}% · "
-          f"모두 보임 {frac('ok'):.0f}%")
-    blocked = [(round(t, 2), round(s, 2)) for t, s, v in vis if not (v["eye_left_site"] and v["eye_right_site"])]
-    if blocked:
-        print(f"  눈 가림 구간 t {blocked[0][0]}~{blocked[-1][0]} s (사람 기울기 {blocked[0][1] * 100:.0f}~{blocked[-1][1] * 100:.0f}%)")
+    print(f"  베이스 카메라(R-17) 기대기 동안 50 Hz {n}회: 모니터 하단 3점 이상 {sum(v['bottom'] >= 3 for _, _, v in vis) / n * 100:.0f}% · "
+          f"그 아래 책상·물품 3점 이상 {sum(v['below'] >= 3 for _, _, v in vis) / n * 100:.0f}% → R-17 {frac('ok'):.0f}% | "
+          f"참고 두 눈 {sum(1 for t, _, v in vis if v['eye_left_site'] and v['eye_right_site']) / n * 100:.0f}% · 목 {frac('neck'):.0f}%")
     log["vis_summary"] = dict(eyes=sum(1 for t, _, v in vis if v["eye_left_site"] and v["eye_right_site"]) / n * 100,
                               neck=frac("neck"), all=frac("ok"))
     print(f"  끝 자세 거리 {pm['dist_m']:.3f} m · 높이 오차 {pm['height_err_mm']:.1f} mm · 각도 {pm['angle_deg']:.1f}° · "
@@ -322,7 +320,8 @@ def main():
     sim2 = S.Sim(video=False)
     rec2, log2 = run_pivot_rear(sim2)
     ok2 = log2["ncon"] == 0 and log2["min_mid"] >= A.SAFE_LOW_Z
-    print(f"[피벗 뒷면] {'PASS' if ok2 else 'FAIL'} | 궤적 {log2['duration']:.2f} s · 회전 중 최저 z {log2['min_mid']:.3f} m · 접촉 {log2['ncon']}")
+    print(f"[피벗 뒷면] {'PASS' if ok2 else 'FAIL'} | 궤적 {log2['duration']:.2f} s · 회전 중 최저 z {log2['min_mid']:.3f} m · 접촉 {log2['ncon']} · "
+          f"베이스 카메라 하단·아래 보임(R-17) {sum(log2['r17']) / len(log2['r17']) * 100:.0f}%")
     save(rec2.frames["rear"], OUT_MEDIA / "pivot_rear.mp4", gif=OUT_MEDIA / "pivot_rear.gif", gif_step=3, gif_w=560)
     n = len(rec2.frames["rear"])
     Image.fromarray(rec2.frames["rear"][int(n * 0.45)]).save(OUT_IMG / "motion_pivot_rear.png")

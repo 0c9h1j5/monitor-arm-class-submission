@@ -196,8 +196,11 @@ class Sim:
     # ---------------------------------------------------------- 실행
     def run(self, name: str, traj: Traj, cam: dict, title: str, extra: float = 1.0,
             user_switch: str | None = None, tof_watch=True, torque_watch=True,
-            retract_mm: float = 15.0, stop_at: float | None = None) -> Result:
+            retract_mm: float = 15.0, stop_at: float | None = None, brake: dict | None = None) -> Result:
+        """brake: 정지 버튼 제동 설정 {"T": 감속 시간 s, "Kb": 브레이크 감쇠 N·m·s/rad, "Tb": 관절별 브레이크 토크 N·m}."""
         m, d = self.m, self.d
+        d.qfrc_applied[:] = 0
+        es = None  # 정지 버튼 제동 상태와 500 Hz 기록
         res = Result(name)
         mode = "track"
         t_mode = 0.0
@@ -219,12 +222,34 @@ class Sim:
         last = {"tof_bottom": math.inf, "tof_rear": math.inf, "F": 0.0}
         while d.time < t_end - 1e-9:
             t = d.time
+            # 정지 버튼은 하드웨어 입력으로 500 Hz 서보 루프에서 바로 읽는다(지연 ≤ 2 ms)
+            if brake is not None and mode == "track" and stop_at is not None and t >= stop_at and es is None:
+                mode, t_mode, stop_reason = "estop", t, "stop_btn"
+                M = np.zeros((m.nv, m.nv))
+                mujoco.mj_fullM(m, d, M)
+                kd = np.diag(M) / brake["tau_b"]
+                es = {"t0": t, "t_press": stop_at, "kd": kd, "damp0": m.dof_damping.copy(),
+                      "lock_qd": brake.get("lock_qd", 0.005), "q_lock": None, "t_lock": None,
+                      "qd0": d.qvel.copy(), "series": []}
+                m.dof_damping[:] = es["damp0"] + kd
+                res.metrics["estop"] = es
+                res.events.append({"t": t, "reason": "stop_btn", "tof_b": math.inf, "tof_r": math.inf, "F": 0.0})
             # 500 Hz 서보 명령
             if mode == "track":
                 q_ref, qd_ref = traj.at(t)
                 d.ctrl[:] = q_ref + self.ff * qd_ref
             elif mode == "halt":
                 d.ctrl[:] = q_hold
+            elif mode == "estop":
+                # 동적 제동: 관절마다 감쇠 K_d = M_jj / tau_b (모터 단락·역기전력 제동, 적분기가 암시적으로 처리)
+                # 서보는 위치를 붙잡지 않고(ctrl = 현재 자세) 감쇠만 남긴다. 모든 관절이 거의 서면 브레이크 체결
+                if es["q_lock"] is None:
+                    d.ctrl[:] = d.qpos
+                    if np.max(np.abs(d.qvel)) < es["lock_qd"]:
+                        es["q_lock"] = d.qpos.copy()
+                        es["t_lock"] = t
+                else:
+                    d.ctrl[:] = es["q_lock"]
             elif mode == "retract":
                 s = min(1.0, (t - t_mode) / 0.30)
                 s = 0.5 - 0.5 * math.cos(math.pi * s)
@@ -235,6 +260,16 @@ class Sim:
                 d.ctrl[:] = q_back
             mujoco.mj_step(m, d)
             step += 1
+            if es is not None:
+                jp_e = np.zeros((3, m.nv))
+                mujoco.mj_jacSite(m, d, jp_e, None, m.site("monitor_center").id)
+                v_vec = jp_e @ d.qvel
+                jr_e = np.zeros((3, m.nv))
+                mujoco.mj_jacSite(m, d, None, jr_e, m.site("monitor_center").id)
+                w = float(np.linalg.norm(jr_e @ d.qvel))
+                motor = np.abs(d.actuator_force + (d.qfrc_damper - (-es["damp0"] * d.qvel)))  # 서보 + 제동 감쇠 토크
+                es["series"].append((d.time, float(np.linalg.norm(v_vec)) + w * 0.354, v_vec.copy(),
+                                     float(np.max(motor / A.TORQUE_LIMITS)), motor, int(d.ncon)))
             if t_contact is None and d.ncon > 0:
                 t_contact = d.time
             # 실제 외력 문턱 넘은 순간 (판정 기준 시각, 2 ms 해상도)
@@ -270,8 +305,6 @@ class Sim:
                 if stop_reason:
                     mode, t_mode = "halt", t
                     q_hold = d.qpos.copy()
-                    if stop_reason == "stop_btn":  # 정지 버튼: 미끄러져 서는 자리(50 ms 앞)에서 잡아 되튐을 없앤다
-                        q_hold = d.qpos + d.qvel * 0.05
                     res.events.append({"t": t, "reason": stop_reason, "tof_b": tof_b, "tof_r": tof_r,
                                        "F": float(np.linalg.norm(F))})
             elif mode == "halt" and stop_reason == "torque_residual":
@@ -302,6 +335,8 @@ class Sim:
             last.update(tof_bottom=tof_b, tof_rear=tof_r, F=rec["F"])
             if self.video and tick % (50 // FPS) == 0:
                 res.frames.append(self._frame(cam, title, rec, res.events))
+        if es is not None:
+            m.dof_damping[:] = es["damp0"]  # 다음 시나리오를 위해 원래 감쇠로
         res.metrics["t_cross"] = t_cross
         res.metrics["t_contact"] = t_contact
         res.metrics["p_stop"] = p_stop
@@ -364,7 +399,7 @@ class Sim:
 
 
 PHASE_KO = {"lift": "① 상승", "rotate": "② 회전", "descend": "③ 하강", "move": "이동",
-            "halt": "정지", "retract": "15 mm 되돌림", "brake": "브레이크 유지"}
+            "halt": "정지", "retract": "15 mm 되돌림", "brake": "브레이크 유지", "estop": "능동 제동 → 브레이크"}
 REASON_KO = {"obj_below": "하단 ToF 40 mm 근접", "rear_prox": "후면 ToF 60 mm 근접",
              "torque_residual": "토크 잔차(외력) 이상", "stop_btn": "정지 버튼"}
 
@@ -614,37 +649,74 @@ def sc_preset(sim: Sim):
     return res_all, rows
 
 
+BRAKE = {"tau_b": 0.015, "lock_qd": 0.005}  # 동적 제동 시정수 15 ms, 관절 속도 0.005 rad/s 아래에서 브레이크 체결
+
+
+def estop_metrics(es: dict) -> dict:
+    """정지 버튼 뒤 500 Hz 기록에서: 모니터 가장 빠른 점 속도가 5 mm/s 아래로 들어가 그대로인 시각, 최대 토크 비, 가속도."""
+    ser = es["series"]
+    t = np.array([x[0] for x in ser])
+    v = np.array([x[1] for x in ser])
+    V = np.array([x[2] for x in ser])
+    acc = np.linalg.norm((V[5:] - V[:-5]) / (t[5:] - t[:-5])[:, None], axis=1)  # 10 ms 창
+    t_stop = next((t[i] for i in range(len(t)) if np.all(v[i:i + 150] <= 0.005)), None)
+    motor = np.max([x[4] for x in ser], axis=0)
+    return {"stop_ms": (t_stop - es["t_press"]) * 1000 if t_stop is not None else float("nan"),
+            "lag_ms": (es["t0"] - es["t_press"]) * 1000, "v0": v[0] * 1000, "acc": float(acc.max()),
+            "motor": motor, "ratio": float(np.max(motor / A.TORQUE_LIMITS)), "ncon": max(x[5] for x in ser),
+            "lock_ms": (es["t_lock"] - es["t_press"]) * 1000 if es["t_lock"] else float("nan")}
+
+
 def sc_stop(sim: Sim):
-    """R-09: 이동 중 정지 버튼 → 즉시 멈추고 그 자리를 유지하는지. 정전 쪽은 시뮬로 판정하지 않는다."""
+    """R-09: 이동 중 정지 버튼 → 동적 제동(관절 감쇠 M_jj/15 ms) → 거의 서면 브레이크 체결.
+
+    가장 빠르게 움직이는 세 순간에서 누른다. 정전 쪽(브레이크만으로 버티기)은 gravcomp 때문에 시뮬로 판정하지 않는다.
+    """
+    m = sim.m
+    rows = []
+    res_all = None
+    cases = []
+    # ① 앉기 → 서기 불러오기 중 최고 속도 구간
     sim.setup("seated", user_key="standing")
-    q0 = sim.m.key_qpos[sim.m.key("seated").id].copy()
+    q0 = m.key_qpos[m.key("seated").id].copy()
     p1, R1 = sim.key_pose("standing")
-    traj = concat([sim.line(q0, p1, R1, "move")])
-    t_btn = 1.0
-    res = sim.run("stop", traj, dict(lookat=[0.05, -0.05, 1.1], dist=2.2, az=150, el=-12),
-                  "⑧ 이동 중 정지 버튼 → 그 자리에서 멈춤 (R-09)", extra=0.0, stop_at=t_btn)
-    # 정지 뒤 1.5 s 더 두고 흐름(드리프트)을 본다
-    ev = res.events[0] if res.events else None
-    log = res.log
-    # 멈춘 시각: 화면 속도가 5 mm/s 아래로 내려가 0.2 s 동안 그대로인 첫 시각
-    t_v0 = None
-    for i, r in enumerate(log):
-        if ev and r["t"] >= ev["t"] and all(x["v"] < 0.005 for x in log[i:i + 10]):
-            t_v0 = r["t"]
-            break
-    p_v0 = next((r["center"] for r in log if t_v0 and r["t"] >= t_v0), None)
-    p_btn = next((r["center"] for r in log if ev and r["t"] >= ev["t"]), None)
-    coast = float(np.linalg.norm(p_v0 - p_btn)) * 1000 if p_v0 is not None else float("nan")
-    p_end = log[-1]["center"]
-    drift = float(np.linalg.norm(p_end - p_v0)) * 1000 if p_v0 is not None else float("nan")
-    stop_ms = (t_v0 - ev["t"]) * 1000 if ev and t_v0 else float("nan")
-    v_btn = next((r["v"] for r in log if r["t"] >= t_btn - 1e-9), 0.0)
-    rows = [
-        ("R-09", f"정지 버튼 {t_btn:.2f} s(화면 {v_btn * 1000:.0f} mm/s로 이동 중) → 화면 속도 5 mm/s 아래로 {stop_ms:.0f} ms, 그동안 {coast:.1f} mm 미끄러짐 (기준 100 ms, R-16 정지와 같은 값을 씀)"
-         if ev else "정지 안 됨", bool(ev) and ev["reason"] == "stop_btn" and stop_ms <= 100.0 + 0.5),
-        ("R-09", f"정지 뒤 {log[-1]['t'] - (t_v0 or 0):.1f} s 동안 화면 중심 흐름 {drift:.2f} mm (기준 1 mm)", drift <= 1.0),
-    ]
-    return res, rows
+    cases.append(("앉기→서기 이동 중", concat([sim.line(q0, p1, R1, "move")]), 1.001, "seated", "standing"))
+    # ② 서기 → 기대 눕기 최고 속도 구간
+    q0 = m.key_qpos[m.key("standing").id].copy()
+    p1, R1 = sim.key_pose("reclined")
+    cases.append(("서기→기대 눕기 이동 중", concat([sim.line(q0, p1, R1, "move")]), 2.001, "standing", "reclined"))
+    # ③ 피벗 회전 중 (화면 회전 0.48 rad/s)
+    q0 = m.key_qpos[m.key("seated").id].copy()
+    p0, R0 = sim.pose_of(q0)
+    pp, Rp = sim.key_pose("portrait")
+    pl = np.array([p0[0], p0[1], A.PIVOT_CENTER_Z + 0.006])
+    s1 = sim.line(q0, pl, R0, "lift")
+    s2 = sim.line(s1[1][-1], pl, Rp, "rotate")
+    cases.append(("피벗 회전 중", concat([s1, s2]), 3.501, "seated", None))
+    for label, traj, press, start, user in cases:
+        sim.setup(start, user_key=user)
+        res = sim.run("stop", traj, dict(lookat=[0.05, -0.05, 1.1], dist=2.2, az=150, el=-12),
+                      f"⑧ 정지 버튼 → 동적 제동 + 브레이크 ({label}, R-09)", extra=0.0, stop_at=press, brake=BRAKE)
+        es = res.metrics["estop"]
+        em = estop_metrics(es)
+        log = res.log
+        t_lock = es["t_lock"]
+        p_lock = next((r["center"] for r in log if t_lock and r["t"] >= t_lock), None)
+        drift = float(np.linalg.norm(log[-1]["center"] - p_lock)) * 1000 if p_lock is not None else float("nan")
+        hold_s = log[-1]["t"] - (t_lock or log[-1]["t"])
+        rows.append(("R-09", f"{label}: 누름 → 감지 {em['lag_ms']:.0f} ms → 모니터 가장 빠른 점 {em['v0']:.0f} mm/s에서 5 mm/s 아래까지 "
+                             f"{em['stop_ms']:.0f} ms (기준 100 ms), 브레이크 체결 {em['lock_ms']:.0f} ms",
+                     em["stop_ms"] <= 100.0))
+        rows.append(("R-09", f"{label}: 제동 토크 최대 {np.round(em['motor'], 1).tolist()} N·m = 상한의 {em['ratio'] * 100:.0f}% · "
+                             f"접촉 {em['ncon']} · 체결 뒤 {hold_s:.1f} s 흐름 {drift:.2f} mm (기준 1 mm)",
+                     em["ratio"] <= 1.0 and em["ncon"] == 0 and drift <= 1.0))
+        rows.append(("참고", f"{label}: 모니터 중심 가속도 최대 {em['acc']:.1f} m/s² ({em['acc'] / 9.81:.2f} g)", True))
+        if res_all is None:
+            res_all = res
+        else:
+            res_all.frames += res.frames
+    res_all.name = "stop"
+    return res_all, rows
 
 
 def save_media(results: list[Result]):

@@ -424,5 +424,18 @@ def clamp_visibility(m, d, cam="clamp_cam") -> dict:
     out["bottom"] = sum(in_frame(project(m, d, cam, P)) and line_of_sight(m, d, cam, P, mon) for P in pts)
     out["bottom_n"] = len(pts)
     out["neck"] = out["neck_front"] or out["neck_right"]  # 목 앞면이나 오른쪽 옆면 중 하나
-    out["ok"] = out["eye_left_site"] and out["eye_right_site"] and out["neck"] and out["bottom"] >= 3
+    # 모니터 아래 책상 영역: 하단 5점 바로 아래 책상면(또는 물품 윗면) + 30 mm 점이 보이는지
+    under = {m.body(n).id for n in ("desk", "item_laptop", "item_mug", "item_speaker")}
+    below = 0
+    gid = np.array([-1], dtype=np.int32)
+    for P in pts:
+        top = np.array([P[0], P[1], monitor_min_z(m, d) - 0.002])  # 모니터 바로 밑에서 아래로
+        r = mujoco.mj_ray(m, d, top, np.array([0, 0, -1.0]), None, 1, -1, gid)  # 그 자리 책상·물품 윗면
+        # 그 자리 책상·물품 윗면에서 30 mm 위 점: 30 mm보다 높은 물건이 거기 있으면 보인다(낮은 건 R-10 여유·하단 ToF 몫)
+        Q = top + np.array([0, 0, -r + 0.030]) if r >= 0 else np.array([P[0], P[1], DESK_Z + 0.030])
+        below += in_frame(project(m, d, cam, Q)) and line_of_sight(m, d, cam, Q, under)
+    out["below"] = below
+    # R-17(v0.8): 베이스 카메라는 모니터 하단과 그 아래 책상·물품을 본다. 눈·목은 참고
+    out["ok"] = out["bottom"] >= 3 and out["below"] >= 3
+    out["eyes_ok"] = out["eye_left_site"] and out["eye_right_site"]
     return out

@@ -1,12 +1,12 @@
-"""두 카메라 기하 확인 (R-08 거리 교차 확인, R-18 거북목 감지).
+"""카메라 기하 확인 (R-08 웹캠 단독 거리 신뢰도, R-18 베이스 카메라 보조 거북목 참고).
 
 얼굴 인식은 하지 않는다. 장면의 눈·귀·어깨 사이트를 두 카메라(1280×720)에 핀홀로 투영하고
 랜드마크 잡음(σ 1.5 px, 가정)을 더해 10 Hz 시계열을 여러 번(100회) 돌려 본다.
 
 - 모니터 카메라 단독 거리: 동공간 거리(IPD 64 mm 가정)의 픽셀 길이로 깊이를 구해 눈–화면 중심 거리 추정
 - 두 카메라 삼각측량 거리: 눈 중심을 두 영상에서 잡아 광선 교차(중점)로 3D 위치 → 거리
-- R-08: 정상 자세에서 두 거리의 1초 이동 평균 차이가 50 mm 안에 드는지, IPD를 6 mm 틀리게 가정하면 잡히는지
-- R-18: 머리만 앞으로 0~50 mm 옮긴 대역에서 1초 이동 평균이 30 mm 문턱을 10초 내내 넘는 비율
+- R-08: 웹캠 하나로 눈 간격·얼굴 너비 두 단서 거리의 1초 이동 평균 차이가 50 mm 안에 드는지, IPD를 6 mm 틀리게 가정하면 잡히는지
+- R-18(대체됨, 참고): 베이스 카메라가 귀·어깨를 볼 때 머리를 앞으로 옮긴 대역의 감지 비율
 
 실행 예:
     uv run --with mujoco==4.0.1 --with numpy python scripts/check_cameras.py
@@ -79,23 +79,40 @@ def moving_avg(x, w=10):
     return (c[w:] - c[:-w]) / w
 
 
-def r08(m, d, key, ipd_assumed=IPD, trials=100, seconds=10):
-    """10 Hz로 seconds초 동안 두 거리를 추정하고 1초 이동 평균끼리 비교한다.
+FACE_W = 0.168  # 귀(이주) 사이 너비 가정
+EAR_BACK = 0.099  # 눈 중심에서 귀까지 뒤쪽 거리 가정
 
-    반환: 실제 거리, 1프레임 차이 95% 값, 이동 평균 차이 95% 값, 이동 평균이 50 mm를 한 번이라도 넘은 시행 비율.
-    """
+
+def mono_eye_from_ears(m, d, face_w=FACE_W):
+    """웹캠 단독 두 번째 단서: 귀 사이 픽셀 너비로 깊이를 구하고 눈 쪽으로 EAR_BACK만큼 당긴다."""
+    c, R, f, W, H = cam_model(m, d, "webcam")
+    pl = noisy_px(m, d, "webcam", d.site_xpos[m.site("ear_left").id])
+    pr = noisy_px(m, d, "webcam", d.site_xpos[m.site("ear_right").id])
+    depth = f * face_w / np.linalg.norm(pl - pr) - EAR_BACK
+    mid = 0.5 * (pl + pr)
+    v = np.array([(mid[0] - W / 2) / f * depth, -(mid[1] - H / 2) / f * depth, -depth])
+    return c + R @ v
+
+
+def r08(m, d, key, ipd_assumed=IPD, trials=100, seconds=10):
+    """R-08(v0.8, 웹캠 단독): 10 Hz로 seconds초 동안 눈 간격 단서와 얼굴 너비 단서로 눈–화면 거리를 따로 구해
+    1초 이동 평균끼리 비교한다. 반환: 실제 거리, 눈 간격 픽셀, 두 단서 차 95%, 잘못 멈춘(불일치>50 mm) 시행 비율,
+    눈 간격 단서 1초 평균의 실제 대비 오차 95%."""
     A.reset_to_key(m, d, key)
     center = d.site_xpos[m.site("monitor_center").id]
     true = float(np.linalg.norm(d.site_xpos[m.site("eye_center").id] - center))
-    raw, win, trip = [], [], 0
+    pl = A.project(m, d, "webcam", d.site_xpos[m.site("eye_left_site").id])
+    pr = A.project(m, d, "webcam", d.site_xpos[m.site("eye_right_site").id])
+    ipd_px = float(np.linalg.norm(pl - pr))
+    win, err, trip = [], [], 0
     for _ in range(trials):
-        dm = np.array([np.linalg.norm(mono_eye(m, d, ipd_assumed) - center) for _ in range(seconds * 10)])
-        dt = np.array([np.linalg.norm(tri_point(m, d, "eye_center") - center) for _ in range(seconds * 10)])
-        raw.extend(np.abs(dm - dt))
-        g = np.abs(moving_avg(dm) - moving_avg(dt))
+        da = np.array([np.linalg.norm(mono_eye(m, d, ipd_assumed) - center) for _ in range(seconds * 10)])
+        db = np.array([np.linalg.norm(mono_eye_from_ears(m, d) - center) for _ in range(seconds * 10)])
+        g = np.abs(moving_avg(da) - moving_avg(db))
         win.extend(g)
+        err.extend(np.abs(moving_avg(da) - true))
         trip += bool(np.any(g > 0.050))
-    return true, np.percentile(raw, 95) * 1000, np.percentile(win, 95) * 1000, trip / trials * 100
+    return true, ipd_px, np.percentile(win, 95) * 1000, trip / trials * 100, np.percentile(err, 95) * 1000
 
 
 def forward_offset(m, d):
@@ -128,28 +145,20 @@ def main():
     d = mujoco.MjData(m)
     rows = []
     print(f"MuJoCo {mujoco.__version__} · 1280×720 두 카메라 · 랜드마크 잡음 σ {SIGMA_PX} px · 추적 10 Hz")
-    print("\n[R-08] 눈–화면 거리: 모니터 카메라 단독(IPD 64 mm) vs 두 카메라 삼각측량, 10 Hz · 10초 × 100회")
-    print("       판정은 두 거리의 1초 이동 평균끼리 비교 (D03 R-08, D08 S-12)")
+    print("\n[R-08] 웹캠 단독 눈–화면 거리 신뢰도: 눈 간격(64 mm) 단서 vs 얼굴 너비(귀 사이 168 mm) 단서, 10 Hz · 10초 × 100회")
+    print("       유효 조건: 눈 간격 ≥ 40 px, 두 단서의 1초 이동 평균 차 ≤ 50 mm (D03 R-08, D08 S-12)")
     for key in A.POSES:
-        A.reset_to_key(m, d, key)
-        vis = A.clamp_visibility(m, d)
-        if not (vis["eye_left_site"] and vis["eye_right_site"]):
-            rows.append(("R-08 교차 확인 가능", False))
-            print(f"  ---- {key:12s} 베이스 카메라에서 눈이 가려(모니터) 교차 확인 불가 → S-12대로 확인 생략·알림")
-            continue
-        rows.append(("R-08 교차 확인 가능", True))
-        true, raw95, win95, trip = r08(m, d, key)
-        ok = win95 <= 50.0 and trip == 0
+        true, ipd_px, win95, trip, err95 = r08(m, d, key)
+        ok = ipd_px >= 40.0 and win95 <= 50.0 and trip == 0
         rows.append(("R-08", ok))
-        print(f"  {'PASS' if ok else 'FAIL'} {key:12s} 실제 {true:.3f} m · 1초 평균 차이 95% {win95:.0f} mm (기준 ≤ 50) · "
-              f"10초 동안 잘못 멈춘 시행 {trip:.0f}% · (참고 1프레임 95% {raw95:.0f} mm)")
-    true, raw95, win95, trip = r08(m, d, "lean_forward", ipd_assumed=0.070, trials=30)
+        print(f"  {'PASS' if ok else 'FAIL'} {key:12s} 실제 {true:.3f} m · 눈 간격 {ipd_px:.0f} px · 두 단서 차 95% {win95:.0f} mm · "
+              f"10초 동안 잘못 멈춘 시행 {trip:.0f}% · 거리 오차 95% {err95:.0f} mm")
+    true, ipd_px, win95, trip, err95 = r08(m, d, "seated", ipd_assumed=0.070, trials=30)
     ok = trip == 100
     rows.append(("R-08 불일치 감지", ok))
-    print(f"  {"PASS" if ok else "FAIL"} lean_forward, 실제 IPD 64 mm인데 70 mm로 가정: 1초 평균 차이 95% {win95:.0f} mm, "
-          f"불일치로 잡힌 시행 {trip:.0f}%")
+    print(f"  {'PASS' if ok else 'FAIL'} seated, 실제 IPD 64 mm인데 70 mm로 가정: 두 단서 차 95% {win95:.0f} mm, 불일치로 잡힌 시행 {trip:.0f}%")
 
-    print("\n[R-18] 머리만 앞으로 옮긴 대역: 1초 이동 평균이 기준 + 30 mm 이상으로 10초 내내 유지되면 감지, 100회")
+    print("\n[R-18 참고·대체됨] 베이스 카메라가 귀·어깨를 볼 때만 보조. 머리만 앞으로 옮긴 대역: 1초 이동 평균이 기준 + 30 mm 이상으로 10초 내내 유지되면 감지, 100회")
     A.reset_to_key(m, d, "seated")
     vis = A.clamp_visibility(m, d)
     print(f"  seated에서 베이스 카메라: 오른쪽 귀 {'보임' if vis['ear_right'] else '가림'} · 오른쪽 어깨 {'보임' if vis['shoulder_right'] else '가림'}")
@@ -157,11 +166,11 @@ def main():
         vals, rate = r18(m, d, shift)
         print(f"  +{shift:2d} mm: 1초 평균 {np.mean(vals):5.1f} ± {np.std(vals):3.1f} mm · 감지 {rate:5.1f}%")
         if shift == 0:
-            rows.append(("R-18 오경보", rate == 0.0))
+            rows.append(("R-18 보조 오경보(참고)", rate == 0.0))
         if shift == 50:
-            rows.append(("R-18 50 mm 감지", rate == 100.0))
+            rows.append(("R-18 보조 50 mm(참고)", rate == 100.0))
         if shift == 30:
-            rows.append(("R-18 30 mm 감지(참고)", rate >= 95.0))
+            rows.append(("R-18 보조 30 mm(참고)", rate >= 95.0))
     print("\n요구사항별")
     for rid in dict.fromkeys(r for r, _ in rows):
         rs = [ok for r, ok in rows if r == rid]

@@ -1,7 +1,7 @@
 """D07 장면 v4 정적 확인 코드 (scenes/monitor_arm.xml, 수직 다관절 6축 RRRRRR).
 
 5개 키프레임에서 R-01~R-03, R-10(책상 50 mm·가상 벽 80 mm·접촉 0), R-15(가상 벽 80 mm 해),
-R-17(베이스 앞면 카메라에 눈·목·모니터 하단이 보임), R-19(고정부 높이 150 mm 이하)를 판정한다.
+R-17(베이스 앞면 카메라에 모니터 하단과 그 아래 책상·물품이 보임, 눈·목은 참고), R-19(고정부 높이 150 mm 이하)를 판정한다.
 움직이는 시험(R-05, R-06, R-13, R-14, R-15 정지, R-16)은 sim_safety.py에서 본다.
 
 실행 예:
@@ -75,9 +75,9 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
     print(f"{'':15s}ToF(mm, 아래향 {len(down)}개) {tof_txt} → {'정지 안 걸림' if tof_ok else '정지 걸림'}")
     eyes = int(vis["eye_left_site"]) + int(vis["eye_right_site"])
     print(
-        f"{'':15s}{'PASS' if ok_r17 else 'FAIL'} 베이스 카메라(clamp_cam) 눈 {eyes}/2 · 목 {'보임' if vis['neck'] else '가림'} · "
-        f"모니터 하단 {vis['bottom']}/{vis['bottom_n']}점 · 귀 {'O' if vis['ear_right'] else 'X'} · 어깨 {'O' if vis['shoulder_right'] else 'X'} "
-        f"(눈 픽셀 {vis['eye_px']}, 패널 픽셀 {vis['panel_px']}) (R-17)"
+        f"{'':15s}{'PASS' if ok_r17 else 'FAIL'} 베이스 카메라(clamp_cam) 모니터 하단 {vis['bottom']}/{vis['bottom_n']}점 · "
+        f"그 아래 책상·물품(+30 mm) {vis['below']}/{vis['bottom_n']}점 (R-17) | 참고: 눈 {eyes}/2 · 목 {'O' if vis['neck'] else 'X'} · "
+        f"어깨(몸통) {'O' if vis['shoulder_right'] else 'X'}"
     )
     record("R-01", f"{key}: {pm['dist_m']:.3f} m", 0.50 <= pm["dist_m"] <= 0.70)
     record("R-02", f"{key}: {pm['height_err_mm']:.1f} mm", pm["height_err_mm"] <= 15.0)
@@ -85,7 +85,7 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
     if key != "portrait":
         record("R-04", f"{key}: R-01~R-03 {'모두 통과' if ok_pose else '실패'}", ok_pose)
     record("R-10/R-15", f"{key}: 책상 {cl['desk_mm']:.0f} mm · 가상벽 {cl['wall_mm']:.0f} mm · 접촉 {d.ncon}", ok_r10)
-    record("R-17", f"{key}: 눈 {eyes}/2 · 목 {vis['neck']} · 하단 {vis['bottom']}/{vis['bottom_n']}", ok_r17)
+    record("R-17", f"{key}: 하단 {vis['bottom']}/{vis['bottom_n']} · 아래 {vis['below']}/{vis['bottom_n']}", ok_r17)
     return ok and ok_r17
 
 
