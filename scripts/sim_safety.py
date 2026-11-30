@@ -33,7 +33,16 @@ DT_CTRL = 0.02  # 50 Hz
 # 코봇 관절 모듈 토크 감지(관절 토크 센서 또는 전류-토크 추정) 1 kHz, 3번 연속(3 ms) 확인, 토크 잡음 0.05 N·m.
 # 감지하면 반사 정지(정지 버튼과 같은 동적 제동 M_jj/τ_b → 모니터 모든 점 15 mm/s 아래에서 무여자 브레이크 체결).
 # 정지 판정은 R-09와 같이 모니터 모든 점(꼭짓점) 5 mm/s 이하가 20 ms 이어진 시각, 되돌림은 그 뒤. 물리 스텝도 1 ms로 돌린다
-FAST = {"hz": 1000, "n": 3, "noise": 0.05, "reflex": True, "lock_v": 0.015, "ramp": 0.005}  # v1.5: 반사 동적 제동을 5 ms에 걸쳐 올림
+FAST = {"hz": 1000, "n": 3, "noise": 0.05, "reflex": True, "lock_v": 0.10}  # v1.6: 경사 없음, 반사 토크(감지 자리로 당김 + 동적 제동)를 제동 상한으로 묶음, 화면 100 mm/s 아래에서 마찰 브레이크
+
+# ---------------------------------------------------------------- 충돌 쿠션 (v1.6, R-11)
+# 재료: Rogers PORON 4701-30, 밀도 400 kg/m³(25 pcf), 두께 4.8 mm(3/16 in). 제조사 표 25% 압축 응력(CFD) 35~83 kPa(대표 62)
+# → 할선 탄성률 E = CFD/0.25 = 140~332 kPa(대표 248). (320 kg/m³ 21~55 kPa는 10 kg 반사 정지가 100~101 ms로 경계라 400으로 올림) 얇은 층(윙클러 기초) 모델: 쿠션 겉면 표본점(약 670개)마다
+#   물체 안으로 들어간 깊이 δ(≤ t)로 압력 p = E·δ/t, 넓이를 곱해 물체 바깥 법선 방향으로 모은다(옆면·모서리·끝면 모두 같은 식).
+# 감쇠는 Hunt–Crossley 꼴 p·(1 + α·δ̇), α = 1.5(1−e)/v, v = 0.15 m/s(R-11 최대 속도), 반발 계수 e 0.1~0.6(자료 없음 → 넓게 잡음).
+# δ가 두께에 닿으면 안쪽 강체 하우징이 MuJoCo 접촉으로 닿는다(바닥 닿음).
+CUSHION = {"t": 0.0048, "E": (140e3, 248e3, 332e3), "e": (0.1, 0.3, 0.6), "v_ref": 0.15,
+           "geoms": ("cush_j3", "cush_j2")}
 STEPS_PER_TICK = 10
 FPS = 25
 OUT_IMG = A.ROOT / "docs" / "img"
@@ -106,11 +115,122 @@ class Sim:
         kv = -m.actuator_biasprm[:, 2]
         self.ff = (kv + m.dof_damping[A.ACT_DOF]) / kp  # 위치 서보 속도 지연 보정 (구동 관절 6개)
         self.default_body_pos = {m.body(i).name: m.body_pos[i].copy() for i in range(m.nbody)}
+        # v1.6: 하중별 남는 정지 부하와 구동 토크 한도(서보 = min(R-11, 가감속 최대) - 부하, 제동 = min(R-11, 연속 정격) - 부하)
+        self.reserve = A.static_reserve(m)
+        self.servo_cap, self.brake_cap = A.drive_caps(m)
+        m.actuator_forcerange[:, 0] = -self.servo_cap
+        m.actuator_forcerange[:, 1] = self.servo_cap
+        self.kp = kp.copy()
+        self.kv = kv.copy()
+        # 쿠션
+        self.set_cushion(CUSHION["E"][1], CUSHION["e"][1])
+        self.cush = []
+        for nm in CUSHION["geoms"]:
+            g = m.geom(nm).id
+            self.cush.append((g, int(m.geom_bodyid[g]), float(m.geom_size[g][0]), 2.0 * float(m.geom_size[g][1])))
+        self.env = [g for g in range(m.ngeom) if m.geom_bodyid[g] not in self.arm and m.body(m.geom_bodyid[g]).name != "webcam_unit"
+                    and (m.geom_contype[g] or m.geom_conaffinity[g]) and m.geom(g).name not in ("floor",)]
+        self._cush_prev = {}
+        self._cush_cache = {}
+        # 스프링 조정 오차(kg). 0이면 gravcomp로 무게를 정확히 뺀 '이상 보상'. ±면 J3에 ∓오차·5.6·cos(q3) N·m를 실제로 건다(scripts/spring_check.py)
+        self.spring_err = 0.0
+        self.spring_comp = 0.0  # 제어기가 찾은 스프링 오차 보상 계수 N·m (sc는 spring_err와 같게 둔다)
         if video:
             self.r_main = mujoco.Renderer(m, 540, 960)
             self.r_clamp = mujoco.Renderer(m, 216, 384)
             self.opt = mujoco.MjvOption()
             self.opt.sitegroup[:] = 1
+
+    def set_cushion(self, E: float, e: float):
+        """쿠션 재료 값(할선 탄성률 Pa, 반발 계수)."""
+        self.cush_E, self.cush_e = E, e
+        self.cush_alpha = 1.5 * (1.0 - e) / CUSHION["v_ref"]
+
+    @staticmethod
+    def _cush_samples(R: float, h: float, n_th: int = 48, n_z: int = 12, n_r: int = 4):
+        """원통 쿠션 겉면 표본점(geom 좌표, 축 = z)과 각 점이 맡는 넓이."""
+        th = (np.arange(n_th) + 0.5) * 2 * math.pi / n_th
+        zs = -h + (np.arange(n_z) + 0.5) * 2 * h / n_z
+        P, A_ = [], []
+        for z in zs:
+            for a in th:
+                P.append([R * math.cos(a), R * math.sin(a), z])
+                A_.append(2 * math.pi * R / n_th * 2 * h / n_z)
+        th2 = (np.arange(24) + 0.5) * 2 * math.pi / 24
+        for k in range(n_r):
+            r0, r1 = R * k / n_r, R * (k + 1) / n_r
+            rm = 0.5 * (r0 + r1)
+            for zc in (-h, h):
+                for a in th2:
+                    P.append([rm * math.cos(a), rm * math.sin(a), zc])
+                    A_.append(math.pi * (r1 * r1 - r0 * r0) / 24)
+        return np.array(P), np.array(A_)
+
+    def _sdf(self, d, e: int, X: np.ndarray):
+        """물체 e(상자·원통)에 대한 점들의 부호 거리(안쪽 음수)와 바깥 법선(월드)."""
+        m = self.m
+        Re = d.geom_xmat[e].reshape(3, 3)
+        q = (X - d.geom_xpos[e]) @ Re
+        sz = m.geom_size[e]
+        if m.geom_type[e] == mujoco.mjtGeom.mjGEOM_BOX:
+            dd = np.abs(q) - sz
+            inside = np.max(dd, axis=1)
+            ax = np.argmax(dd, axis=1)
+            nl = np.zeros_like(q)
+            nl[np.arange(len(q)), ax] = np.sign(q[np.arange(len(q)), ax])
+        elif m.geom_type[e] == mujoco.mjtGeom.mjGEOM_CYLINDER:
+            rr = np.linalg.norm(q[:, :2], axis=1)
+            dr = rr - sz[0]
+            dz = np.abs(q[:, 2]) - sz[1]
+            inside = np.maximum(dr, dz)
+            nl = np.zeros_like(q)
+            side = dr >= dz
+            nl[side, :2] = q[side, :2] / np.maximum(rr[side, None], 1e-9)
+            nl[~side, 2] = np.sign(q[~side, 2])
+        else:
+            return None, None
+        return inside, nl @ Re.T
+
+    def cushion_apply(self, d) -> tuple[float, int, float, list]:
+        """쿠션 접촉(윙클러 기초 + Hunt–Crossley 감쇠): 쿠션 겉면 표본점마다 물체 안으로 들어간 깊이 δ(≤ 두께 t)로
+        압력 p = E·δ/t·(1 + α·δ̇)를 내고, 물체 바깥 법선 방향으로 모아 그 몸체에 건다. 반환: 힘 합 N, 접촉 수, 최대 변형률, 짝 이름."""
+        m = self.m
+        t = CUSHION["t"]
+        F_sum, n, strain, names = 0.0, 0, 0.0, []
+        for g, b, Rc, L in self.cush:
+            pc = d.geom_xpos[g]
+            for e in self.env:
+                if np.linalg.norm(pc - d.geom_xpos[e]) > m.geom_rbound[g] + m.geom_rbound[e] + 0.002:
+                    continue
+                if (g, e) not in self._cush_cache:
+                    self._cush_cache[(g, e)] = self._cush_samples(Rc, L / 2)
+                P, Ar = self._cush_cache[(g, e)]
+                Rg = d.geom_xmat[g].reshape(3, 3)
+                X = pc + P @ Rg.T
+                sd, nw = self._sdf(d, e, X)
+                if sd is None:
+                    continue
+                hit = sd < 0
+                if not np.any(hit):
+                    continue
+                Xh, nh = X[hit], nw[hit]
+                delta = np.minimum(-sd[hit], t)
+                # 표본점 속도 → 물체 안쪽으로 들어가는 속도 δ̇
+                vel = np.zeros(6)
+                mujoco.mj_objectVelocity(m, d, mujoco.mjtObj.mjOBJ_BODY, b, vel, 0)
+                w, v0 = vel[:3], vel[3:]
+                vp = v0 + np.cross(w, Xh - d.xpos[b])
+                ddot = -np.sum(vp * nh, axis=1)
+                pr = self.cush_E * delta / t * np.maximum(0.0, 1.0 + self.cush_alpha * ddot)
+                Fi = (pr * Ar[hit])[:, None] * nh
+                Ftot = Fi.sum(axis=0)
+                Ttot = np.cross(Xh - d.xpos[b], Fi).sum(axis=0)
+                mujoco.mj_applyFT(m, d, Ftot, Ttot, d.xpos[b].copy(), b, d.qfrc_applied)
+                F_sum += float(np.linalg.norm(Ftot))
+                n += 1
+                strain = max(strain, float(delta.max() / t))
+                names.append(f"{m.geom(g).name}–{m.geom(e).name}")
+        return F_sum, n, strain, names
 
     # ---------------------------------------------------------- 장면 준비
     def setup(self, key: str, items: dict | None = None, user_key: str | None = None):
@@ -126,9 +246,19 @@ class Sim:
             d.mocap_quat[:] = m.key_mquat[k].reshape(-1, 4)
             mujoco.mj_forward(m, d)
 
-    # 무여자 브레이크 모델: 체결하면 관절을 강한 비틀림 스프링(하모닉 감속기 강성 급, 2e4 N·m/rad, 임계 감쇠)으로
-    # 그 자리에 붙잡는다. 붙잡는 토크는 모듈 연속 정격의 1.5배까지(브레이크 유지 토크 가정)
-    BRAKE_K = 2.0e4
+    # 무여자 브레이크 모델(v1.6): 체결하면 모터 쪽이 잠기고 출력은 하모닉 감속기 비틀림 강성으로 붙잡힌다(임계 감쇠).
+    # 강성은 Harmonic Drive CSF 엔지니어링 데이터 Table 43(감속비 80 이상, p.50)의 K2(중간 토크 구간), ZeroErr 표의 감속기 호칭
+    # (eRob70 14-100, eRob80 17-100, eRob90 20-100, eRob110 25-100)으로 고른다. RD60은 호칭이 데이터시트에 없지만 정격 39·최대 54 N·m가
+    # CSF-17-100의 평균 토크 한도 39·반복 최대 54 N·m(같은 카탈로그 Table 1)와 같아 17로 본다.
+    # 붙잡는 토크 상한은 연속 정격의 1.5배(브레이크 유지 토크 값이 제조사 표에 없어 가정, 견적 때 확인)
+    BRAKE_K = np.array([5.0e4, 1.4e4, 5.0e4, 1.4e4, 1.4e4, 0.61e4])
+
+    def _brake_gain(self, tau_b) -> np.ndarray:
+        """동적 제동 계수 K_d = M_jj / τ_b + 서보 속도 감쇠 kv (구동 관절 6칸, 평행사변형 종속 관절 포함 관성).
+        v1.5까지는 서보가 감쇠 kv를 그대로 낸 채 M_jj/τ_b를 더했으므로, 같은 제동 세기를 한 토크로 묶어 상한을 건다."""
+        M = np.zeros((self.m.nv, self.m.nv))
+        mujoco.mj_fullM(self.m, self.d, M)
+        return np.diag(A.JC.T @ M @ A.JC) / np.asarray(tau_b) + self.kv
 
     def brake_on(self, q_lock):
         m, d = self.m, self.d
@@ -138,7 +268,8 @@ class Sim:
         mujoco.mj_fullM(m, d, M)
         Mj = np.diag(A.JC.T @ M @ A.JC)
         for i in range(6):
-            kp, kv = self.BRAKE_K, 2.0 * math.sqrt(self.BRAKE_K * Mj[i])
+            kp = float(self.BRAKE_K[i])
+            kv = 2.0 * math.sqrt(kp * Mj[i])
             m.actuator_gainprm[i, 0] = kp
             m.actuator_biasprm[i, 1:3] = [-kp, -kv]
             m.actuator_forcerange[i] = [-1.5 * A.RATED[i], 1.5 * A.RATED[i]]
@@ -237,7 +368,7 @@ class Sim:
     def run(self, name: str, traj: Traj, cam: dict, title: str, extra: float = 1.0,
             user_switch: str | None = None, tof_watch=True, torque_watch=True,
             retract_mm: float = 15.0, stop_at: float | None = None, brake: dict | None = None,
-            fast: dict | str | None = "default") -> Result:
+            fast: dict | str | None = "default", t_stop: float | None = None, snap_every: float | None = None) -> Result:
         """brake: 정지 버튼 제동 설정 {"tau_b": 관절별 제동 시정수, "lock_qd": 체결 속도}.
         fast: 코봇 관절 토크 감지 {"hz": 샘플링, "n": 연속 확인 횟수, "noise": 토크 잡음 N·m}. 주면 토크 이상 감시를
         50 Hz 대신 물리 스텝마다(= hz) 하고, 정지 판정(속도 0)도 같은 주기로 잰다."""
@@ -250,11 +381,14 @@ class Sim:
         spt = int(round(DT_CTRL / m.opt.timestep))  # 50 Hz 감시 한 번에 물리 스텝 수
         qv_fast = d.qvel.copy()
         fstreak = 0
-        reflex_damp0 = None  # 감지 직후 동적 제동 중이면 원래 감쇠
         t_below = None  # 모니터 모든 점이 5 mm/s 아래로 들어온 시각
         fwin = []  # 접촉력 20 ms 창
         braked = False  # 반사 정지 뒤 브레이크 체결 여부
         d.qfrc_applied[:] = 0
+        self._cush_prev = {}
+        tau_brake = np.zeros(6)  # 제동 토크(정지 버튼·반사 정지, 구동 관절 6칸)
+        e_int = np.zeros(6)  # 위치 서보 적분
+        kd_reflex = None
         es = None  # 정지 버튼 제동 상태와 500 Hz 기록
         res = Result(name)
         mode = "track"
@@ -266,7 +400,8 @@ class Sim:
         t_cross = None
         t_contact = None
         stop_reason = None
-        t_end = traj.duration + extra
+        t_end = traj.duration + extra if t_stop is None else t_stop
+        snaps, t_snap = [], -1.0
         step = 0
         tick = 0
         p_stop = None
@@ -277,37 +412,44 @@ class Sim:
         last = {"tof_bottom": math.inf, "tof_rear": math.inf, "F": 0.0}
         while d.time < t_end - 1e-9:
             t = d.time
+            if snap_every and mode == "track" and t - t_snap >= snap_every - 1e-9 and t < traj.duration:
+                import copy as _copy
+                snaps.append(_copy.copy(d))
+                t_snap = t
             # 정지 버튼은 하드웨어 입력으로 500 Hz 서보 루프에서 바로 읽는다(지연 ≤ 2 ms)
             if brake is not None and mode == "track" and stop_at is not None and t >= stop_at and es is None:
                 mode, t_mode, stop_reason = "estop", t, "stop_btn"
-                M = np.zeros((m.nv, m.nv))
-                mujoco.mj_fullM(m, d, M)
-                tb = np.empty(m.nv)  # 관절별 제동 시정수(종속 관절은 J3 값)
-                tb[A.ACT_DOF] = brake["tau_b"]
-                tb[A.FOLLOW_DOF] = tb[A.LIFT_DOF]
-                kd = np.diag(M) / tb
-                es = {"t0": t, "t_press": stop_at, "kd": kd, "damp0": m.dof_damping.copy(),
+                kd = self._brake_gain(brake["tau_b"])
+                es = {"t0": t, "t_press": stop_at, "kd": kd, "cap": self.brake_cap.copy(),
                       "lock_qd": brake.get("lock_qd", 0.005), "q_lock": None, "t_lock": None,
                       "qd0": d.qvel.copy(), "series": []}
-                m.dof_damping[:] = es["damp0"] + kd
                 res.metrics["estop"] = es
                 res.events.append({"t": t, "reason": "stop_btn", "tof_b": math.inf, "tof_r": math.inf, "F": 0.0})
             # 500 Hz 서보 명령
             if mode == "track":
                 q_ref, qd_ref = traj.at(t)
-                d.ctrl[:] = q_ref + self.ff * qd_ref
+                # v1.6: 위치 서보 PI. 적분은 기준이 멈춘 뒤(궤적 끝)에만 쌓는다(적분 시간 0.3 s, ±0.02 rad 제한).
+                # 이동 중 속도를 넘기지 않으면서, 스프링 조정 오차 같은 정지 부하가 남아도 도착 자세 오차가 0으로 간다
+                if t >= traj.duration:
+                    e_int = np.clip(e_int + (q_ref - A.q6(d.qpos)) * m.opt.timestep, -0.006, 0.006)
+                d.ctrl[:] = q_ref + self.ff * qd_ref + e_int / 0.3
             elif mode == "halt":
                 d.ctrl[:] = q_hold
             elif mode == "estop":
                 # 동적 제동: 관절마다 감쇠 K_d = M_jj / tau_b (모터 단락·역기전력 제동, 적분기가 암시적으로 처리)
                 # 서보는 위치를 붙잡지 않고(ctrl = 현재 자세) 감쇠만 남긴다. 모든 관절이 거의 서면 브레이크 체결
                 if es["q_lock"] is None:
-                    d.ctrl[:] = A.q6(d.qpos)
                     if np.max(np.abs(d.qvel)) < es["lock_qd"]:
                         es["q_lock"] = A.q6(d.qpos)
+                        tau_brake[:] = 0.0
                         self.brake_on(es["q_lock"])  # 무여자 브레이크 체결(강한 비틀림 스프링 모델)
                         es["t_lock"] = t
-                else:
+                    else:
+                        # v1.6: 동적 제동 토크 = −K_d·q̇, 관절마다 min(R-11 한도, 연속 정격) − 정지 부하로 묶는다. 서보 힘은 0
+                        qd6 = d.qvel[A.ACT_DOF]
+                        tau_brake[:] = np.clip(-es["kd"] * qd6, -es["cap"], es["cap"])
+                        d.ctrl[:] = A.q6(d.qpos) + self.kv / self.kp * qd6
+                if es["q_lock"] is not None:
                     d.ctrl[:] = es["q_lock"]
             elif mode == "retract":
                 s = min(1.0, (t - t_mode) / 0.30)
@@ -317,12 +459,37 @@ class Sim:
                     mode, t_mode = "brake", t
             elif mode == "brake":
                 d.ctrl[:] = q_back
+            # v1.6: 스프링 조정 오차 보상. 제어기는 멈춰 있을 때 J3 토크 잔차로 오차 K_err를 한 번 찾아(설치 보정) K_err·cos(q3)를 늘 보탠다.
+            # 서보 모드는 위치 명령에, 제동 중에는 제동 토크에 더한다(정지 부하 몫 5.6 N·m 안)
+            comp = self.spring_comp * math.cos(d.qpos[A.LIFT_DOF])
+            if comp:
+                if mode in ("estop",) and es is not None and es["q_lock"] is None or (kd_reflex is not None and not braked):
+                    tau_brake[2] += comp
+                elif getattr(self, "_gain0", None) is None:
+                    d.ctrl[2] += comp / self.kp[2]
+            # 외부 토크: 제동 + 쿠션 접촉력
+            d.qfrc_applied[:] = 0
+            d.qfrc_applied[A.ACT_DOF] = tau_brake
+            if self.spring_err:
+                d.qfrc_applied[A.LIFT_DOF] += -self.spring_err * A.SPRING_K_PER_KG * math.cos(d.qpos[A.LIFT_DOF])
+            qb = d.qfrc_applied.copy()
+            fcush, ncush, strain, cnames = self.cushion_apply(d)
+            qfrc_cush = d.qfrc_applied - qb
+            if ncush:
+                res.metrics["cush_strain"] = max(res.metrics.get("cush_strain", 0.0), strain)
+                for nm in cnames:
+                    res.metrics.setdefault("con_pairs", {}).setdefault(nm + "(쿠션)", round(d.time, 3))
             mujoco.mj_step(m, d)
             step += 1
             # R-11: 실제 관절 토크(구동기) 최대와 팔·모니터 접촉력(법선, 접촉점 합) 최대·20 ms 평균 최대
-            tau_now = np.abs(d.actuator_force)
+            if getattr(self, "_gain0", None) is not None:
+                # 무여자 브레이크가 잡고 있는 동안 구동기 자리 힘은 브레이크 유지 토크다(모터 구동 토크가 아님). 따로 적어 브레이크 용량과 본다
+                res.metrics["brake_hold_peak"] = np.maximum(res.metrics.get("brake_hold_peak", np.zeros(6)), np.abs(d.actuator_force))
+                tau_now = np.abs(tau_brake)
+            else:
+                tau_now = np.abs(d.actuator_force + tau_brake)  # 모터 구동 토크 = 서보 + 제동(장면 값, 정지 부하는 따로 더함)
             res.metrics["tau_peak"] = np.maximum(res.metrics.get("tau_peak", np.zeros(6)), tau_now)
-            fc = 0.0
+            fc = fcush
             if d.ncon:
                 f6 = np.zeros(6)
                 for ci in range(d.ncon):
@@ -343,19 +510,19 @@ class Sim:
                 jp_e = np.zeros((3, m.nv))
                 mujoco.mj_jacSite(m, d, jp_e, None, m.site("monitor_center").id)
                 v_vec = jp_e @ d.qvel
-                motor = np.abs(d.actuator_force + A.JC.T @ (d.qfrc_damper + es["damp0"] * d.qvel))  # 서보 + 제동 감쇠 토크
+                motor = np.abs(tau_brake) if getattr(self, "_gain0", None) is not None else np.abs(d.actuator_force + tau_brake)  # 서보 + 제동(브레이크 유지는 뺌)
                 # 모니터 모든 점 속도: 패널 꼭짓점 8개를 직접 잰다(v1.4, 이전은 중심 + 각속도 × 0.354 근사)
                 es["series"].append((d.time, A.screen_max_speed(m, d), v_vec.copy(),
-                                     float(np.max(motor / A.TORQUE_LIMITS)), motor, int(d.ncon)))
-            if t_contact is None and d.ncon > 0:
+                                     float(np.max(motor / es["cap"])), motor, int(d.ncon) + ncush))
+            if t_contact is None and (d.ncon > 0 or ncush > 0):
                 t_contact = d.time
             # 실제 외력 문턱 넘은 순간 (판정 기준 시각, 2 ms 해상도)
-            if torque_watch and t_cross is None and np.any(d.qfrc_constraint != 0):
+            if torque_watch and t_cross is None and (np.any(d.qfrc_constraint != 0) or ncush):
                 jp = np.zeros((3, m.nv))
                 mujoco.mj_jacSite(m, d, jp, None, m.site("monitor_center").id)
-                tc = A.JC.T @ d.qfrc_constraint  # 평행사변형 구속력은 여기서 상쇄된다
+                tc = A.JC.T @ (d.qfrc_constraint + qfrc_cush)  # 평행사변형 구속력은 여기서 상쇄된다
                 Ft = np.linalg.lstsq((jp @ A.JC).T, tc, rcond=None)[0]
-                if self.over(tc, Ft):
+                if self.over(tc, Ft) or fc >= 20.0:  # v1.6: 실제 접촉력(쿠션 + 강체) 20 N도 문턱으로 본다
                     t_cross = d.time
             if fast:
                 # 관절 토크 센서(또는 전류-토크 추정)를 물리 스텝마다 읽어 잔차를 본다
@@ -371,32 +538,27 @@ class Sim:
                         res.events.append({"t": d.time, "reason": stop_reason, "tof_b": math.inf, "tof_r": math.inf,
                                            "F": float(np.linalg.norm(F_f))})
                         if fast.get("reflex"):
-                            # 반사 정지: 서보로 감지 자리를 붙잡지 않고 정지 버튼과 같은 동적 제동(M_jj/τ_b)으로 세운다
-                            M = np.zeros((m.nv, m.nv))
-                            mujoco.mj_fullM(m, d, M)
-                            tb = np.empty(m.nv)
-                            tb[A.ACT_DOF] = fast.get("tau_b", BRAKE["tau_b"])
-                            tb[A.FOLLOW_DOF] = tb[A.LIFT_DOF]
-                            reflex_damp0 = m.dof_damping.copy()
-                            reflex_add = np.diag(M) / tb
-                            t_reflex = d.time
-                            ramp = fast.get("ramp", 0.0)
-                            m.dof_damping[:] = reflex_damp0 + (reflex_add if ramp <= 0 else 0.0)
+                            # 반사 정지: 정지 버튼과 같은 동적 제동(−K_d·q̇, 토크 상한으로 묶음)으로 세운다
+                            kd_reflex = self._brake_gain(fast.get("tau_b", BRAKE["tau_b"]))
+                            q_det = A.q6(d.qpos)
                 elif mode == "halt" and stop_reason == "torque_residual" and p_stop is None:
                     # R-16 정지 판정 = R-09와 같은 기준: 모니터 모든 점(꼭짓점) 5 mm/s 이하가 20 ms 이어짐. 되돌림은 그 뒤
                     sp = A.screen_max_speed(m, d)
-                    if reflex_damp0 is not None and not braked and fast.get("ramp", 0.0) > 0:
-                        # v1.5: 동적 제동을 ramp 동안 0 → 최대로 올린다(충돌 순간 감쇠가 계단처럼 들어가 접촉력이 튀지 않게)
-                        m.dof_damping[:] = reflex_damp0 + reflex_add * min(1.0, (d.time - t_reflex) / fast["ramp"])
-                    if reflex_damp0 is not None and not braked:
-                        # 제동 중에는 지금 자리를 따라가고(밀지 않음), 모니터 모든 점이 lock_v 아래면 무여자 브레이크 체결.
-                        # 브레이크는 관절을 거의 붙잡는 큰 감쇠(M_jj / 2 ms)로 모델링한다. 되돌림을 시작할 때 푼다
-                        # v1.5: hold_detect면 서보 목표를 감지 순간 자리에 둔다(밀고 들어가지 않게 감지 자리로 당김 + 동적 제동)
-                        if not fast.get("hold_detect"):
-                            q_hold = A.q6(d.qpos)
+                    if kd_reflex is not None and not braked:
+                        # 제동 중: 서보 힘 0, 제동 토크만. 모니터 모든 점이 lock_v 아래면 무여자 브레이크 체결. 되돌림을 시작할 때 푼다
+                        qd6 = d.qvel[A.ACT_DOF]
+                        if fast.get("hold_detect", True):
+                            # v1.6: 반사 정지 토크 = 감지 순간 자리(쿠션이 막 닿은 자리)로 당기는 위치 항 + 동적 제동, 합을 제동 상한으로 묶는다.
+                            # 서보 힘은 0으로 두고 이 토크 하나만 건다(합이 넘치지 않게)
+                            q6 = A.q6(d.qpos)
+                            tau_brake[:] = np.clip(fast.get("pull", 1.0) * self.kp * (q_det - q6) - kd_reflex * qd6, -self.brake_cap, self.brake_cap)
+                            q_hold = q6 + self.kv / self.kp * qd6
+                        else:
+                            tau_brake[:] = np.clip(-kd_reflex * qd6, -self.brake_cap, self.brake_cap)
+                            q_hold = A.q6(d.qpos) + self.kv / self.kp * qd6
                         if sp < fast.get("lock_v", 0.0):
-                            m.dof_damping[:] = reflex_damp0
-                            reflex_damp0 = None
+                            tau_brake[:] = 0.0
+                            kd_reflex = None
                             q_hold = A.q6(d.qpos)
                             self.brake_on(q_hold)
                             braked = True
@@ -410,9 +572,8 @@ class Sim:
                             q_back = self._back_along(traj, p_stop, retract_mm / 1000.0)
                             mode, t_mode = "retract", d.time
                             q_hold = A.q6(d.qpos)
-                            if reflex_damp0 is not None:
-                                m.dof_damping[:] = reflex_damp0
-                                reflex_damp0 = None
+                            tau_brake[:] = 0.0
+                            kd_reflex = None
                             if braked:
                                 self.brake_off()
                                 braked = False
@@ -473,19 +634,18 @@ class Sim:
                 "v": float(np.linalg.norm(jp @ d.qvel)), "vz": float((jp @ d.qvel)[2]),
                 "qd_max": float(np.max(np.abs(d.qvel))), "tau": d.actuator_force.copy(),
                 "desk_mm": cl["desk_mm"], "wall_mm": cl["wall_mm"], "max_z": cl["max_z"],
-                "ncon": int(d.ncon), "tof_b": tof_b, "tof_r": tof_r, "F": float(np.linalg.norm(F)),
+                "ncon": int(d.ncon) + ncush, "tof_b": tof_b, "tof_r": tof_r, "F": float(np.linalg.norm(F)),
                 "pose_ok": A.pose_ok(pm), "pm": pm,
             }
             res.log.append(rec)
             last.update(tof_bottom=tof_b, tof_rear=tof_r, F=rec["F"])
             if self.video and tick % (50 // FPS) == 0:
                 res.frames.append(self._frame(cam, title, rec, res.events))
-        if es is not None:
-            m.dof_damping[:] = es["damp0"]  # 다음 시나리오를 위해 원래 감쇠로
         m.opt.timestep = dt0
         self.brake_off()
-        if reflex_damp0 is not None:
-            m.dof_damping[:] = reflex_damp0
+        d.qfrc_applied[:] = 0
+        res.metrics["reserve"] = self.reserve.copy()
+        res.metrics["snaps"] = snaps
         res.metrics["t_cross"] = t_cross
         res.metrics["t_contact"] = t_contact
         res.metrics["p_stop"] = p_stop
@@ -505,7 +665,7 @@ class Sim:
     def _back_along(self, traj: Traj, p_stop: np.ndarray, dist: float) -> np.ndarray:
         """계획 경로에서 정지점에 가장 가까운 점부터 dist만큼 거꾸로 간 자세."""
         i = int(np.argmin(np.linalg.norm(traj.P - p_stop, axis=1)))
-        acc = float(np.linalg.norm(traj.P[i] - p_stop))
+        acc = 0.0  # v1.6: 경로 옆으로 밀린 거리(쿠션 눌림)는 빼고 경로를 따라 dist만큼
         while i > 0 and acc < dist:
             acc += float(np.linalg.norm(traj.P[i] - traj.P[i - 1]))
             i -= 1
@@ -569,16 +729,16 @@ def common_metrics(res: Result, until: float | None = None) -> dict:
         "ncon_max": max(r["ncon"] for r in log),
         "F_max": max(r["F"] for r in log),
         "max_z": max(r["max_z"] for r in log),
-        "tau_ratio": max(float(np.max(np.abs(r["tau"]) / (A.PEAK - A.STATIC_RESERVE))) for r in log),  # 평소 이동: 가감속 최대 기준
-        # R-11 관절 토크 = 구동기 토크 최대(물리 스텝마다) + 남는 정지 부하(스프링 오차·틸트 중력). D03 한도와 비교
-        "tau_joint": res.metrics.get("tau_peak", np.zeros(6)) + A.STATIC_RESERVE,
+        "tau_ratio": max(float(np.max(np.abs(r["tau"]) / (A.PEAK - res.metrics.get("reserve", A.STATIC_RESERVE)))) for r in log),
+        # R-11 관절 토크 = 모터 토크 최대(서보 + 제동, 물리 스텝마다) + 그 하중의 남는 정지 부하. D03 한도와 비교
+        "tau_joint": res.metrics.get("tau_peak", np.zeros(6)) + res.metrics.get("reserve", A.STATIC_RESERVE),
         "fc_peak": res.metrics.get("fc_peak", 0.0),
         "fc_20ms": res.metrics.get("fc_20ms", 0.0),
     }
 
 
-R11_TAU = np.array([45.0, 45.0, 60.0, 20.0, 20.0, 20.0])  # D03 R-11: 베이스·팔꿈치 45, 어깨(데스커형 J3 들어올림) 60, 손목 3축(J4~J6) 20 N·m
-R11_FORCE = 80.0  # D03 R-11 말단 접촉력 N
+R11_TAU = A.R11_TAU
+R11_FORCE = A.R11_FORCE
 
 
 def r11_rows(label: str, cm: dict) -> list:
@@ -588,7 +748,7 @@ def r11_rows(label: str, cm: dict) -> list:
     return [
         ("R-11", f"{label}: 화면 중심 속도 최대 {cm['v_max'] * 1000:.0f} mm/s(기준 150) · 관절 {cm['qd_max']:.2f} rad/s(기준 0.5)",
          cm["v_max"] <= A.V_LIN and cm["qd_max"] <= A.W_ANG),
-        ("R-11", f"{label}: 관절 토크 최대(구동기 + 남는 정지 부하) {np.round(tj, 1).tolist()} N·m · D03 한도 {R11_TAU.astype(int).tolist()}"
+        ("R-11", f"{label}: 관절 토크 최대(서보 + 제동 + 남는 정지 부하) {np.round(tj, 1).tolist()} N·m · D03 한도 {R11_TAU.astype(int).tolist()}"
                  + (f" 초과: {', '.join(over)}" if over else ""), not over),
         ("R-11", f"{label}: 팔·모니터 접촉력 최대 {cm['fc_peak']:.1f} N · 20 ms 평균 최대 {cm['fc_20ms']:.1f} N (기준 80 N)",
          cm["fc_peak"] <= R11_FORCE),
@@ -811,16 +971,40 @@ def sc_rear(sim: Sim):
     return res, rows, dy
 
 
-def _torque_case(sim: Sim, fast):
-    # v1.3: 앉기는 팔이 접혀 옆으로 20 mm밖에 못 가서(자기 여유·가상 벽), 팔을 편 기대 눕기에서 화면을 왼쪽으로 옮긴다.
-    # 머리 끝판(x -0.36)이 앞장서 40 mm 뒤 책 더미에 걸린다. 컵·스피커는 오른쪽으로 치워 둔다
-    sim.setup("reclined", items={"test_obstacle": [-0.50, -0.095, A.DESK_Z], "item_mug": [0.42, -0.10, A.DESK_Z],
-                                 "item_speaker": [0.52, -0.15, A.DESK_Z]})
-    q0 = A.q6(sim.m.key_qpos[sim.m.key("reclined").id])
+# 충돌 접점(v1.6, R-11·R-16): 쿠션을 넣은 두 하우징이 앞장서는 움직임에 책 더미(상자)를 둔다
+COLLISION_CASES = {
+    # 기대 눕기에서 화면을 왼쪽으로 150 mm: J3 끝판 하우징(쿠션) 옆면이 앞장서 책 더미에 걸린다. 컵·스피커는 오른쪽으로 치움
+    "j3": {"label": "J3 끝판 하우징", "start": "reclined", "move": [-0.15, 0.0, 0.0], "obstacle": [-0.52, -0.095, 0.0],
+           "size": None, "lookat": [-0.40, -0.10, 1.0]},
+    # 서기에서 화면을 100 mm 올림: 팔꿈치 하우징(쿠션)이 −x로 124 mm 움직인다. 막대·아래팔에 안 닿게 낮고 좁은 상자를 팔꿈치 앞 25 mm에
+    "j2": {"label": "팔꿈치 하우징", "start": "standing", "move": [0.0, 0.0, 0.10], "obstacle": "elbow",
+           "size": [0.020, 0.035, 0.050], "lookat": [0.0, 0.10, 0.9]},
+}
+
+
+def _torque_case(sim: Sim, fast, case: str = "j3"):
+    cs = COLLISION_CASES[case]
+    m = sim.m
+    gid = m.geom("obstacle_geom").id
+    size0, pos0 = m.geom_size[gid].copy(), m.geom_pos[gid].copy()
+    if cs["size"] is not None:
+        m.geom_size[gid] = cs["size"]
+        m.geom_pos[gid] = [0, 0, cs["size"][2]]
+    q0 = A.q6(m.key_qpos[m.key(cs["start"]).id])
+    if cs["obstacle"] == "elbow":
+        A.fk(m, sim.d_ik, q0)
+        e = sim.d_ik.xpos[m.body("j2_link").id]
+        r_c = float(m.geom_size[m.geom("cush_j2").id][0])
+        obs = [e[0] - r_c - 0.025 - cs["size"][0], e[1], A.DESK_Z]
+    else:
+        obs = [cs["obstacle"][0], cs["obstacle"][1], A.DESK_Z]
+    sim.setup(cs["start"], items={"test_obstacle": obs, "item_mug": [0.42, -0.10, A.DESK_Z],
+                                  "item_speaker": [0.52, -0.15, A.DESK_Z]})
     p0, R0 = sim.pose_of(q0)
-    traj = concat([sim.line(q0, p0 + np.array([-0.15, 0, 0]), R0, "move", clip=True)])
-    res = sim.run("torque", traj, dict(lookat=[-0.40, -0.10, 1.0], dist=1.6, az=150, el=-12),
-                  "⑤ 옆으로 옮기다 머리 끝판이 책 더미에 걸림 → 토크 이상 정지·15 mm 되돌림 (R-16)", extra=1.2, fast=fast)
+    traj = concat([sim.line(q0, p0 + np.array(cs["move"]), R0, "move", clip=True)])
+    res = sim.run("torque" if case == "j3" else f"torque_{case}", traj, dict(lookat=cs["lookat"], dist=1.6, az=150, el=-12),
+                  f"⑤ 옮기다 {cs['label']}(쿠션)이 책 더미에 걸림 → 토크 이상 정지·15 mm 되돌림 (R-16, R-11)", extra=1.2, fast=fast)
+    m.geom_size[gid], m.geom_pos[gid] = size0, pos0
     ev = res.events[0] if res.events else None
     m = sim.m
     # 첫 접촉 시각 (2 ms 해상도)
@@ -829,6 +1013,8 @@ def _torque_case(sim: Sim, fast):
     t_v0 = res.metrics.get("t_v0")
     p_stop, p_fin = res.metrics["p_stop"], res.metrics["p_final"]
     back = float(np.linalg.norm(p_fin - p_stop) * 1000) if p_stop is not None else 0.0
+    if t_cross is None and ev is not None and ev["reason"] == "torque_residual":
+        t_cross = ev["t"]  # v1.6: 실제 접촉력이 20 N에 닿기 전에 감지(그때부터 잰다, 감지 지연 0)
     ok_det = bool(ev) and ev["reason"] == "torque_residual" and t_cross is not None
     det = (ev["t"] - t_cross) * 1000 if ok_det else float("nan")
     stop = (t_v0 - ev["t"]) * 1000 if ok_det and t_v0 else float("nan")
@@ -843,9 +1029,14 @@ def _torque_case(sim: Sim, fast):
         ("R-16", f"되돌린 거리 {back:.1f} mm (기준 15 mm ± 3) · 되돌린 뒤 접촉 {ncon_end}건", 12.0 <= back <= 18.0 and ncon_end == 0),
         ("R-16", f"접촉 전 정상 이동 토크 잔차 최대 {max(pre['F_max'], res.metrics.get('F_fast_pre', 0.0)):.1f} N (기준 20 N 미만)",
          max(pre["F_max"], res.metrics.get("F_fast_pre", 0.0)) < 20.0),
-        ("R-11", f"책 더미 충돌 접촉력 최대 {res.metrics.get('fc_peak', 0.0):.1f} N · 20 ms 평균 최대 {res.metrics.get('fc_20ms', 0.0):.1f} N (기준 80 N, 접촉점은 머리 끝판)",
+        ("R-11", f"책 더미 충돌({cs['label']}) 접촉력 최대 {res.metrics.get('fc_peak', 0.0):.1f} N · 20 ms 평균 최대 {res.metrics.get('fc_20ms', 0.0):.1f} N (기준 80 N) · "
+                 f"쿠션 최대 변형률 {res.metrics.get('cush_strain', 0.0) * 100:.0f}% · 접점 {', '.join(res.metrics.get('con_pairs', {}).keys())}",
          res.metrics.get("fc_peak", 0.0) <= R11_FORCE),
     ]
+    tj = res.metrics.get("tau_peak", np.zeros(6)) + res.metrics.get("reserve", A.STATIC_RESERVE)
+    over = [f"J{i + 1} {tj[i]:.1f}>{R11_TAU[i]:.0f}" for i in range(6) if tj[i] > R11_TAU[i] + 1e-6]
+    rows.append(("R-11", f"책 더미 충돌({cs['label']}) 관절 토크 최대(서보 + 반사 제동 + 정지 부하) {np.round(tj, 1).tolist()} N·m · 한도 {R11_TAU.astype(int).tolist()}"
+                         + (f" 초과: {', '.join(over)}" if over else ""), not over))
     return res, rows
 
 
@@ -856,8 +1047,12 @@ def sc_torque(sim: Sim):
     _, rows50 = _torque_case(sim, None)
     sim.video = video
     res, rows = _torque_case(sim, "default")
-    rows = [(r[0], "1 kHz 토크 감지: " + r[1], r[2]) for r in rows]
-    rows += [("참고", "이전 50 Hz 감시: " + r[1] + (" (FAIL)" if not r[2] else ""), True) for r in rows50[:2]]
+    rows = [(r[0], "1 kHz 토크 감지(J3 끝판): " + r[1], r[2]) for r in rows]
+    sim.video = False
+    _, rows2 = _torque_case(sim, "default", "j2")
+    sim.video = video
+    rows += [(r[0], "1 kHz 토크 감지(팔꿈치): " + r[1], r[2]) for r in rows2]
+    rows += [("참고", "이전 50 Hz 감시: " + r[1] + (" (판정 밖)" if not r[2] else ""), True) for r in rows50[:2]]
     return res, rows
 
 
@@ -975,7 +1170,7 @@ def sc_stop(sim: Sim):
         rows.append(("R-09", f"{label}: 누름 → 감지 {em['lag_ms']:.0f} ms → 모니터 가장 빠른 점 {em['v0']:.0f} mm/s에서 5 mm/s 아래까지 "
                              f"{em['stop_ms']:.0f} ms (기준 100 ms), 브레이크 체결 {em['lock_ms']:.0f} ms",
                      em["stop_ms"] <= 100.0))
-        rows.append(("R-09", f"{label}: 제동 토크 최대 {np.round(em['motor'], 1).tolist()} N·m = 상한의 {em['ratio'] * 100:.0f}% · "
+        rows.append(("R-09", f"{label}: 모터 토크(서보 + 제동) + 정지 부하 최대 {np.round(em['motor'] + sim.reserve, 1).tolist()} N·m = 제동 상한(연속 정격 ∧ R-11)의 {em['ratio'] * 100:.0f}% · "
                              f"접촉 {em['ncon']} · 체결 뒤 {hold_s:.1f} s 흐름 {drift:.2f} mm (기준 1 mm)",
                      em["ratio"] <= 1.0 and em["ncon"] == 0 and drift <= 1.0))
         rows.append(("참고", f"{label}: 모니터 중심 가속도 최대 {em['acc']:.1f} m/s² ({em['acc'] / 9.81:.2f} g)", True))

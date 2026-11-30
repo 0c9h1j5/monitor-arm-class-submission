@@ -20,19 +20,20 @@ import armlib as A
 
 ALPHA = 2.0  # rad/s², 가감속 가정
 # sim_safety.py ⑧ 정지 버튼 세 경우 중 관절별 최대 (D07 R-09)
-BRAKE_PEAK = np.array([26.8, 29.1, 50.8, 12.5, 3.4, 7.9])  # 모니터 6 kg 기준 sim_safety ⑧ 세 경우 최대(v1.5 장면, τ_b J1 35·J2~J5 28·J6 55 ms)
+BRAKE_PEAK = np.array([26.8, 29.6, 53.7, 12.5, 3.6, 7.9])  # 모니터 6 kg sim_safety ⑧ 세 경우 모터(서보 + 제동) 최대(v1.6, 정지 부하 뺌, 제동 상한 = 연속 정격 ∧ R-11 − 정지 부하)
 
 MOTORS = [
     # 관절, 모델, 정격, 가감속 최대, 순간 최대, 최고 속도 rpm, 전압, 무게 kg, 외형, 브레이크, 값(추정), 출처
-    ("J1", "ZeroErr eRob80 I (1:100)", 31, 70, 143, 30, "48 V", 1.03, "OD 80", "내장(마찰식)", 1900,
-     "https://en.zeroerr.cn/rotary_actuators/erob80i"),
+    # eRob는 ZeroErr 파라미터표(https://www.zeroerr.cn/download/eRob.html)의 브레이크 포함 구성 한 가지로 고정(v1.6)
+    ("J1", "ZeroErr eRob110I V6 1:100 브레이크 포함", 87, 204, 369, 30, "48 V", 2.68, "Φ110 x 80.2", "내장(마찰식)", 2137,
+     "https://rcdrone.top/products/zeroerr-erob-110-i-motor"),
     ("J2", "Rozum RDrive 60 (1:100)", 39, 54, 54, 55, "48 V", 0.9, "Φ63 x 89", "사양 없음 → 무여자 브레이크 Φ56 x 25(추정) 추가", 2799,
      "https://rozum.com/robotic-joints-by-rozum/"),
-    ("J3", "ZeroErr eRob110 I (1:100)", 87, 204, 369, 0, "48 V", 2.68, "Φ110 x 80.2", "내장(마찰식)", 2137,
-     "https://www.zeroerr.com/preview/erob110i_en.html"),
-    ("J4", "ZeroErr eRob80 I (1:100)", 31, 70, 143, 30, "48 V", 1.03, "OD 80", "내장(마찰식)", 1900, "https://en.zeroerr.cn/rotary_actuators/erob80i"),
-    ("J5", "ZeroErr eRob80 I (1:100)", 31, 70, 143, 30, "48 V", 1.03, "OD 80", "내장(마찰식)", 1900, "https://en.zeroerr.cn/rotary_actuators/erob80i"),
-    ("J6", "ZeroErr eRob70 I (1:100)", 10, 36, 70, 30, "48 V", 0.88, "Φ70 x 71", "내장(마찰식)", 1670,
+    ("J3", "ZeroErr eRob110I V6 1:100 브레이크 포함", 87, 204, 369, 30, "48 V", 2.68, "Φ110 x 80.2", "내장(마찰식)", 2137,
+     "https://rcdrone.top/products/zeroerr-erob-110-i-motor"),
+    ("J4", "ZeroErr eRob80I V6 1:100 브레이크 포함", 31, 70, 143, 30, "48 V", 1.09, "Φ80 x 64.2", "내장(마찰식)", 1900, "https://www.zeroerr.cn/download/eRob.html"),
+    ("J5", "ZeroErr eRob80I V6 1:100 브레이크 포함", 31, 70, 143, 30, "48 V", 1.09, "Φ80 x 64.2", "내장(마찰식)", 1900, "https://www.zeroerr.cn/download/eRob.html"),
+    ("J6", "ZeroErr eRob70I V5 1:100 브레이크 포함", 10, 36, 70, 30, "48 V", 0.88, "Φ70 x 71", "내장(마찰식)", 1670,
      "https://rcdrone.top/products/zeroerr-erob-70-i-motor"),
 ]
 
@@ -102,7 +103,7 @@ def main() -> None:
               f"{mo[2]} / {mo[3]} / {mo[4]} | {mo[4] / need:.1f}배 |")
     print(f"\n스프링을 6 kg에 둔 채 10 kg을 걸면 J3에 {untuned:.1f} N·m이 남는다(eRob110 I 연속 정격 87 안이라 버티지만 설치 때 장력 나사로 맞춘다)")
     total = sum(mo[10] for mo in MOTORS)
-    print(f"\n모듈 값 합계 약 ${total:,} (eRob80 값은 eRob70 리셀러 값 $1,670에서 추정, eRob110 I는 리셀러 $2,137, RDrive 60은 리셀러 $2,799, 견적 필요) "
+    print(f"\n모듈 값 합계 약 ${total:,} (eRob80 값은 리셀러 표시가가 없어 추정, eRob110 I $2,137·eRob70 I $1,670·RDrive 60 $2,799는 리셀러 표시가(구성 미상), 견적 필요) "
           f"+ J2 소형 브레이크·드라이버·케이블·하우징 별도")
     print(f"필요 관절 속도 {A.W_ANG:.2f} rad/s = {A.W_ANG * 60 / (2 * math.pi):.1f} rpm (eRob는 30 rpm, RDrive 60 출력 속도는 확인 필요)")
 

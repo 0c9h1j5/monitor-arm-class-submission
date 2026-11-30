@@ -35,18 +35,20 @@ MODULES = [
     (10, "ZeroErr eRob70 I 1:100", 10, 70, 70, 71, 0.88, "마찰식 내장", "전류 기반(가상 토크 센서)", "$1,670",
      "https://rcdrone.top/products/zeroerr-erob-70-i-motor"),
     (10, "Rozum RDrive 50", 11, 28, 50, "추정 80", "추정 0.5", "확인 필요", "전류 기반", "$2,399(리셀러)", "https://rozum.com/tpl/pdf/RDrive_50-85.pdf"),
-    (30, "ZeroErr eRob80 I 1:100", 31, 143, 80, 84.2, 1.03, "마찰식 내장", "전류 기반(가상 토크 센서)", "약 $1,900(추정)",
+    (30, "ZeroErr eRob80 I 1:100", 31, 143, 80, 64.2, 1.09, "마찰식 내장", "전류 기반(가상 토크 센서)", "약 $1,900(추정)",
      "https://en.zeroerr.cn/rotary_actuators/erob80i"),
     (30, "ZeroErr eRob90 T 1:50", 33, 127, 90, "약 99(추정, I형 99)", 2.6, "마찰식 내장", "관절 토크 센서 선택", "견적",
      "https://rcdrone.top/products/zeroerr-erob-90-t-motor"),
-    (50, "ZeroErr eRob90 I 1:100", 52, 191, 90, 98.9, 1.87, "마찰식 내장", "전류 기반(가상 토크 센서)", "견적",
+    (50, "ZeroErr eRob90 I 1:100", 52, 191, 90, 75.9, 1.639, "마찰식 내장", "전류 기반(가상 토크 센서)", "견적",
      "https://en.zeroerr.cn/rotary_actuators/erob90i"),
     (50, "Rozum RDrive 70", 49, 82, 70, "추정 110", "추정 1.5", "확인 필요", "전류 기반", "견적", "https://rozum.com/servomotors"),
+    (80, "ZeroErr eRob110 I 1:100", 87, 369, 110, 80.2, 2.68, "마찰식 내장", "전류 기반(가상 토크 센서)", "$2,137(리셀러)",
+     "https://www.zeroerr.cn/download/eRob.html"),
     (80, "ZeroErr eRob110 T 1:100", 87, 408, 116, "추정 120", 4.64, "마찰식 내장", "관절 토크 센서 선택", "견적",
      "https://rcdrone.top/sv/products/zeroerr-erob-110-t-motor"),
     (80, "Rozum RDrive 85", 108, 157, 85, "추정 130", "추정 2.5", "확인 필요", "전류 기반", "$3,399(리셀러)", "https://rozum.com/tpl/pdf/RDrive_50-85.pdf"),
 ]
-PICK = ["ZeroErr eRob70 I 1:100", "ZeroErr eRob80 I 1:100", "ZeroErr eRob90 I 1:100", "ZeroErr eRob110 T 1:100"]  # 등급별 기본 추천
+PICK = ["ZeroErr eRob70 I 1:100", "ZeroErr eRob80 I 1:100", "ZeroErr eRob90 I 1:100", "ZeroErr eRob110 I 1:100"]  # 등급별 기본 추천
 
 
 def desker_xml() -> str:
