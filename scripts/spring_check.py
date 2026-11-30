@@ -3,7 +3,7 @@
 다른 시험은 장면이 gravcomp로 모니터 무게를 정확히 빼는 '이상 보상'이고, 스프링 오차 1 kg(5.6 N·m)은 토크에 숫자로만 더한다.
 여기서는 J3에 ∓오차 × 5.6 N·m/kg × cos(q3)를 실제 힘으로 건다. 제어기는 멈춘 상태의 J3 토크 잔차로 오차를 한 번 찾아
 (설치 보정) K_err·cos(q3)를 보탠다(동역학 모델 자체는 오차를 모른다), 모니터 2·10 kg × 오차 ±1 kg에서
-R-09(세 누름 시점, 정지·제동 토크·체결 뒤 흐름), R-16·R-11(J3 끝판 쿠션 충돌), R-05, R-06을 다시 돌린다. 실패가 있으면 종료 코드 1.
+R-09(세 누름 시점, 정지·제동 토크·체결 뒤 흐름), R-16·R-11(J3 끝판 쿠션 충돌, 정지 기준 2 kg 100 ms·10 kg 110 ms, v1.8), R-05, R-06을 다시 돌린다. 실패가 있으면 종료 코드 1.
 
 실행 예:
     uv run --with mujoco==4.0.1 --with numpy --with pillow python scripts/spring_check.py
@@ -39,7 +39,7 @@ def main():
             t06 = [r[1].split("피벗 전체 ")[1].split(" s")[0] for r in out["R-06"][1] if r[0] == "R-06" and "피벗 전체 " in r[1]][0]
             ok_all = all(v[0] for v in out.values())
             print(f"| {kg:.0f} kg | {err:+.0f} kg | 정지 {'·'.join(st)} ms, 흐름 {'·'.join(drift)} mm {'PASS' if out['R-09'][0] else 'FAIL'} | "
-                  f"{r16[1][1].split('(')[0].strip()} · {r16[5][1].split('·')[0].split(') ')[-1].strip()} {'PASS' if out['R-16'][0] else 'FAIL'} | "
+                  f"정지 {r16[1][1].split('확인(정지) ')[1].split(' ms')[0]} ms(기준 ≤ {S.r16_stop_limit(kg):.0f}) · {r16[5][1].split('·')[0].split(') ')[-1].strip()} {'PASS' if out['R-16'][0] else 'FAIL'} | "
                   f"{t05} s {'PASS' if out['R-05'][0] else 'FAIL'} | {t06} s {'PASS' if out['R-06'][0] else 'FAIL'} | {'PASS' if ok_all else 'FAIL'} |", flush=True)
     for kg, err, r in fails:
         print(f"  FAIL {kg:.0f} kg {err:+.0f} kg {r[0]}: {r[1]}")

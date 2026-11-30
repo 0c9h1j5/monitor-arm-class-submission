@@ -1008,6 +1008,11 @@ COLLISION_CASES = {
 }
 
 
+def r16_stop_limit(kg: float) -> float:
+    """R-16 감지 → 정지(20 ms 확인 포함) 기준 ms. v1.8 주인 결정: 모니터 8~10 kg은 110 ms, 2~7 kg은 100 ms(D03 R-16)."""
+    return 110.0 if kg >= 8.0 - 1e-9 else 100.0
+
+
 def _torque_case(sim: Sim, fast, case: str = "j3"):
     cs = COLLISION_CASES[case]
     m = sim.m
@@ -1054,11 +1059,12 @@ def _torque_case(sim: Sim, fast, case: str = "j3"):
     det_lbl = (f"감지가 문턱보다 {-det:.0f} ms 먼저(문턱 전 감지)" if det < 0 else f"문턱 뒤 감지 지연 {det:.0f} ms") if ok_det else "감지 없음"
     if ok_det and res.metrics["t_cross"] is None:
         det_lbl = "실제 접촉력이 20 N에 닿기 전 감지(문턱 없음)"
+    r16_lim = r16_stop_limit(sim.monitor_kg)
     rows = [
         ("R-16", f"접촉 {t_contact:.3f} s → 외력 문턱(20 N/25%) {t_cross:.3f} s → 감지 {ev['t']:.3f} s: {det_lbl} (기준 ≤ 40)",
          ok_det and det <= 40.0 + 0.5),
-        ("R-16", f"감지 → 5 mm/s 아래 시작 {stop_s:.0f} ms → 20 ms 확인(정지) {stop:.0f} ms (기준 ≤ 100), 문턱 → 정지 합계 {tot:.0f} ms (기준 ≤ 140)",
-         ok_det and stop <= 100.0 + 0.5 and tot <= 140.0 + 0.5),
+        ("R-16", f"감지 → 5 mm/s 아래 시작 {stop_s:.0f} ms → 20 ms 확인(정지) {stop:.0f} ms (기준 ≤ {r16_lim:.0f}, 모니터 {sim.monitor_kg:.0f} kg), 문턱 → 정지 합계 {tot:.0f} ms (기준 ≤ 140)",
+         ok_det and stop <= r16_lim + 0.5 and tot <= 140.0 + 0.5),
         ("R-16", f"되돌린 거리 {back:.1f} mm (기준 15 mm ± 3) · 되돌린 뒤 접촉 {ncon_end}건", 12.0 <= back <= 18.0 and ncon_end == 0),
         ("R-16", f"되돌린 뒤 무여자 브레이크 유지 {hold_s:.2f} s · 흐름 {hold_drift:.2f} mm (기준 1 mm, 브레이크는 하모닉 강성 모델)",
          hold_s >= 0.5 and hold_drift <= 1.0),
