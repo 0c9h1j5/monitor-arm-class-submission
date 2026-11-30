@@ -245,7 +245,10 @@ def warn_banner(frame: np.ndarray, on: bool, fwd_mm: float) -> np.ndarray:
     return np.asarray(im)
 
 
-def run_turtle(sim: S.Sim) -> tuple[Recorder, dict]:
+REALERT_S = 30.0  # 경고가 켜져 있는 동안 알림음을 다시 내는 간격
+
+
+def run_turtle(sim: S.Sim, hold: float = 6.0, record: bool = True) -> tuple[Recorder, dict]:
     """앉기 → 고개를 앞으로(숙이기) → 5초 유지 → 되돌림. 팔은 숙이기 목표 쪽으로 따라가다 한계(lean_forward 키프레임)에서 멈추고,
     머리 전방 이동이 50 mm 이상 3초 이어지면 경고, 30 mm 안으로 1초 돌아오면 해제·앉기 위치로 복귀."""
     m, d = sim.m, sim.d
@@ -256,7 +259,7 @@ def run_turtle(sim: S.Sim) -> tuple[Recorder, dict]:
     q_seat = A.q6(m.key_qpos[ks])
     p_hold, R_hold = sim.key_pose("lean_forward")
     p_seat, R_seat = sim.key_pose("seated")
-    T0, T_IN, T_HOLD, T_OUT, DELAY = 0.4, 1.5, 6.0, 1.5, 0.5
+    T0, T_IN, T_HOLD, T_OUT, DELAY = 0.4, 1.5, hold, 1.5, 0.5
     t_back_start = T0 + T_IN + T_HOLD
     t_end = t_back_start + T_OUT + 5.0
     rng = np.random.default_rng(5)
@@ -265,7 +268,8 @@ def run_turtle(sim: S.Sim) -> tuple[Recorder, dict]:
     traj, t_traj, mode = None, 0.0, "seated"
     warn, t_warn_on, t_warn_off, t_cond, t_rel, t_back_ok = False, None, None, None, None, None
     rec = Recorder(m, {"front": ("demo_cam", False), "rear": ("rear_cam", True)})
-    log = {"ncon": 0, "wall": 1e9, "self": 1e9, "desk": 1e9, "fwd_max": 0.0}
+    log = {"ncon": 0, "wall": 1e9, "self": 1e9, "desk": 1e9, "fwd_max": 0.0, "events": [], "t_reached": None}
+    t_beep = 0.0
     step = 0
     fwd_avg = 0.0
     while d.time < t_end:
@@ -297,12 +301,20 @@ def run_turtle(sim: S.Sim) -> tuple[Recorder, dict]:
         if mode == "seated" and fwd_avg >= 20.0 and t > T0 + DELAY:
             traj = S.concat([sim.line(A.q6(d.qpos), p_hold, R_hold, "follow")])  # 숙이기 목표 쪽으로, 한계(정지 자세)까지만
             t_traj, mode = t, "follow"
-        at_limit = mode == "follow" and traj is not None and t - t_traj >= traj.duration
+        # 한계 도달 = 실제로 정지 자세에 닿아 섰을 때(화면 중심이 정지 자세에서 2 mm 안, 모니터 모든 점 5 mm/s 이하)
+        c_now = d.site_xpos[m.site("monitor_center").id]
+        at_limit = (mode == "follow" and float(np.linalg.norm(c_now - p_hold)) <= 0.002
+                    and A.screen_max_speed(m, d) <= A.STOP_V)
+        if at_limit and log.get("t_reached") is None:
+            log["t_reached"] = t
         if not warn:
             if at_limit and fwd_avg >= WARN_ON_MM:
                 t_cond = t_cond if t_cond is not None else t
                 if t - t_cond >= WARN_ON_S:
                     warn, t_warn_on = True, t
+                    log["events"].append(("경고 켜짐(화면 알림)", t))
+                    log["events"].append(("알림음", t))
+                    t_beep = t
             else:
                 t_cond = None
         else:
@@ -310,10 +322,14 @@ def run_turtle(sim: S.Sim) -> tuple[Recorder, dict]:
                 t_rel = t_rel if t_rel is not None else t
                 if t - t_rel >= WARN_OFF_S:
                     warn, t_warn_off = False, t
+                    log["events"].append(("경고 꺼짐", t))
                     traj = S.concat([sim.line(A.q6(d.qpos), p_seat, R_seat, "back")])
                     t_traj, mode = t, "back"
             else:
                 t_rel = None
+            if warn and t - t_beep >= REALERT_S:
+                t_beep = t
+                log["events"].append(("알림음(다시)", t))
         cl = A.clearances(m, d)
         pm = A.pose_metrics(m, d)
         log["ncon"] = max(log["ncon"], d.ncon)
@@ -324,7 +340,7 @@ def run_turtle(sim: S.Sim) -> tuple[Recorder, dict]:
             t_back_ok = t
         if at_limit and "hold_pm" not in log:
             log["hold_pm"] = pm
-        if step % (500 // FPS) == 0:
+        if record and step % (500 // FPS) == 0:
             phase = {"seated": "앉아 있음", "follow": "고개를 내밂 → 따라가다 벽·자기 여유 한계에서 멈춤", "back": "고개를 되돌림 → 정상 추종 복귀"}[mode]
             rec.grab(d, "숙이기(거북목) → 한계에서 멈추고 경고 → 되돌리면 복귀 (R-18)", [
                 f"t {t:4.1f} s · {phase}",
@@ -437,14 +453,23 @@ def main():
     sim3 = S.Sim(video=False)
     rec3, log3 = run_turtle(sim3)
     hp = log3.get("hold_pm", {})
-    ok3 = (log3["wall"] >= 80 and log3["self"] >= 5 - 0.5 and log3["ncon"] == 0 and log3["t_warn_on"] is not None
-           and log3["t_warn_off"] is not None and log3["t_back_ok"] is not None)
+    ok3 = (log3["wall"] >= 80 and log3["self"] >= 5.0 and log3["ncon"] == 0 and log3["t_reached"] is not None
+           and log3["t_warn_on"] is not None and log3["t_warn_off"] is not None and log3["t_back_ok"] is not None)
     print(f"[거북목 경고] {'PASS' if ok3 else 'FAIL'} | 고개 내밂 {log3['t_lean']:.1f}~{log3['t_lean_done']:.1f} s(최대 {log3['fwd_max']:.0f} mm) · "
           f"경고 켜짐 {log3['t_warn_on'] or float('nan'):.2f} s(내밀기 끝나고 {(log3['t_warn_on'] or float('nan')) - log3['t_lean_done']:.2f} s) · "
           f"되돌림 {log3['t_back']:.1f} s → 경고 꺼짐 {log3['t_warn_off'] or float('nan'):.2f} s → 앉기 맞춤 {log3['t_back_ok'] or float('nan'):.2f} s")
     print(f"  정지 자세 눈–화면 {hp.get('dist_m', float('nan')):.3f} m · 높이 오차 {hp.get('height_err_mm', float('nan')):.1f} mm · "
           f"각도 {hp.get('angle_deg', float('nan')):.1f}° | 전 구간 가상벽 최소 {log3['wall']:.0f} mm · 팔–모니터 최소 {log3['self']:.1f} mm · "
           f"책상 최소 {log3['desk']:.0f} mm · 접촉 {log3['ncon']}")
+    print("  판정 나눔: 입력 = 눈 사이트 위치 + 잡음 σ 10 mm(웹캠 영상 인식은 아직 없음) · "
+          f"한계 도달 {log3['t_reached'] if log3['t_reached'] is None else round(log3['t_reached'], 2)} s(정지 자세 2 mm 안·5 mm/s 이하) · "
+          f"자기 여유 하한 5.0 mm · 이벤트 {[(e, round(t, 2)) for e, t in log3['events']]}")
+    sim4 = S.Sim(video=False)
+    _, log4 = run_turtle(sim4, hold=35.0, record=False)
+    beeps = [round(t, 1) for e, t in log4["events"] if e.startswith("알림음")]
+    ok4 = len(beeps) >= 2 and abs((beeps[1] - beeps[0]) - REALERT_S) <= 0.05
+    print(f"[거북목 다시 알림] {'PASS' if ok4 else 'FAIL'} | 35초 유지: 알림음 {beeps} s (간격 {REALERT_S:.0f} s 기대)")
+    ok3 = ok3 and ok4
     save(rec3.frames["front"], OUT_MEDIA / "turtle_warn_front.mp4", gif=OUT_MEDIA / "turtle_warn_front.gif", gif_step=3, gif_w=560)
     save(rec3.frames["rear"], OUT_MEDIA / "turtle_warn_rear.mp4")
     if log3["t_warn_on"]:

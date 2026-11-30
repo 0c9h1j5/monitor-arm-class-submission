@@ -140,6 +140,52 @@ def r18(m, d, shift_mm, trials=100):
     return np.array(vals), hits / trials * 100
 
 
+def face_valid(m, d, ipd_assumed=IPD) -> tuple[bool, str]:
+    """R-08 유효 판정(웹캠 하나): 두 눈·두 귀가 화면 안, 눈 간격 ≥ 40 px, 두 단서 1초(10 표본) 평균 차 ≤ 50 mm."""
+    pts = {s: A.project(m, d, "webcam", d.site_xpos[m.site(s).id]) for s in ("eye_left_site", "eye_right_site", "ear_left", "ear_right")}
+    if not all(A.in_frame(p) for p in pts.values()):
+        return False, "얼굴이 웹캠 밖"
+    if np.linalg.norm(pts["eye_left_site"] - pts["eye_right_site"]) < 40.0:
+        return False, "눈 간격 40 px 미만"
+    center = d.site_xpos[m.site("monitor_center").id]
+    da = np.mean([np.linalg.norm(mono_eye(m, d, ipd_assumed) - center) for _ in range(10)])
+    db = np.mean([np.linalg.norm(mono_eye_from_ears(m, d) - center) for _ in range(10)])
+    if abs(da - db) > 0.050:
+        return False, f"두 단서 차 {abs(da - db) * 1000:.0f} mm"
+    return True, "유효"
+
+
+def r08_hold(m, shift, ipd_assumed=IPD, seconds=2.0) -> tuple[bool, str, float, float]:
+    """R-08 경로 시험: 앉기에서 사용자 머리를 shift만큼 옮긴 뒤 자동 맞춤을 요청한다.
+    유효면 화면을 머리 쪽으로 50 mm 옮기는 목표(역기구학)를 서보에 주고, 아니면 지금 자리를 그대로 유지한다.
+    seconds초 물리를 돌려 화면 중심이 움직인 거리를 잰다. 반환: 유효, 사유, 이동 mm, 요청 이동 mm."""
+    d = mujoco.MjData(m)
+    d_ik = mujoco.MjData(m)
+    A.reset_to_key(m, d, "seated")
+    hid = m.body("user_head").id
+    mid = m.body_mocapid[hid]
+    d.mocap_pos[mid] = d.mocap_pos[mid] + np.asarray(shift)
+    mujoco.mj_forward(m, d)
+    ok, why = face_valid(m, d, ipd_assumed)
+    q0 = A.q6(d.qpos)
+    p0, R0 = A.site_pose(m, d)
+    req = 0.0
+    if ok:
+        eye = d.site_xpos[m.site("eye_center").id]
+        v = eye - p0
+        v[2] = 0.0
+        p1 = p0 + 0.050 * v / np.linalg.norm(v)
+        q1, e = A.ik(m, d_ik, q0, p1, R0)
+        d.ctrl[:] = q1
+        req = 50.0
+    else:
+        d.ctrl[:] = q0  # 현재 위치 유지
+    for _ in range(int(seconds / m.opt.timestep)):
+        mujoco.mj_step(m, d)
+    p_end = d.site_xpos[m.site("monitor_center").id]
+    return ok, why, float(np.linalg.norm(p_end - p0)) * 1000, req
+
+
 def main():
     m = A.load_model()
     d = mujoco.MjData(m)
@@ -158,6 +204,17 @@ def main():
     rows.append(("R-08 불일치 감지", ok))
     print(f"  {'PASS' if ok else 'FAIL'} seated, 실제 IPD 64 mm인데 70 mm로 가정: 두 단서 차 95% {win95:.0f} mm, 불일치로 잡힌 시행 {trip:.0f}%")
 
+    print("\n[R-08 경로] 앉기에서 머리를 옮기고 자동 맞춤 요청 → 유효면 이동, 무효면 현재 위치 유지(2초 물리, 서보 유지)")
+    for label, shift, ipd, expect_ok in (("머리 옆으로 0.05 m(얼굴 화면 안)", [0.05, 0, 0], IPD, True),
+                                        ("머리 옆으로 0.80 m(얼굴이 화면 가장자리)", [0.80, 0, 0], IPD, False),
+                                        ("머리 옆으로 1.00 m(얼굴 웹캠 밖)", [1.00, 0, 0], IPD, False),
+                                        ("머리 위로 0.90 m(얼굴 웹캠 밖)", [0, 0, 0.90], IPD, False),
+                                        ("눈 간격 가정 70 mm(두 단서 불일치)", [0, 0, 0], 0.070, False)):
+        ok, why, moved, req = r08_hold(m, shift, ipd)
+        good = (ok == expect_ok) and ((moved >= 40.0) if ok else (moved <= 1.0))
+        rows.append(("R-08 시야 이탈·불일치 유지", good))
+        print(f"  {'PASS' if good else 'FAIL'} {label}: 판정 {why} → {'이동 요청 ' + str(int(req)) + ' mm' if ok else '이동 안 함, 현재 위치 유지'} · 2초 뒤 화면 중심 이동 {moved:.1f} mm")
+
     print("\n[R-18 참고·대체됨] 베이스 카메라가 귀·어깨를 볼 때만 보조. 머리만 앞으로 옮긴 대역: 1초 이동 평균이 기준 + 30 mm 이상으로 10초 내내 유지되면 감지, 100회")
     A.reset_to_key(m, d, "seated")
     vis = A.clamp_visibility(m, d)
@@ -165,12 +222,7 @@ def main():
     for shift in (0, 25, 30, 35, 40, 50):
         vals, rate = r18(m, d, shift)
         print(f"  +{shift:2d} mm: 1초 평균 {np.mean(vals):5.1f} ± {np.std(vals):3.1f} mm · 감지 {rate:5.1f}%")
-        if shift == 0:
-            rows.append(("R-18 보조 오경보(참고)", rate == 0.0))
-        if shift == 50:
-            rows.append(("R-18 보조 50 mm(참고)", rate == 100.0))
-        if shift == 30:
-            rows.append(("R-18 보조 30 mm(참고)", rate >= 95.0))
+    # R-18 v1.2(베이스 카메라 귀–어깨 30 mm·10초)는 v1.3에서 웹캠 거북목 경고로 대체됐다. 판정에 넣지 않고 이력 참고로만 출력한다
     print("\n요구사항별")
     for rid in dict.fromkeys(r for r, _ in rows):
         rs = [ok for r, ok in rows if r == rid]
