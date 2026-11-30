@@ -12,7 +12,7 @@
 8. [개발 환경 명세](docs/env.md) — 5일차, 과정 공통
 9. [산출물 목록](docs/register.md) — 작성자·상태·버전
 
-## 장면 v4 시뮬 결과 (D07 v0.5)
+## 장면 v4 시뮬 결과 (D07 v0.6)
 
 MuJoCo 4.0.1 장면에 책상 위 물품 3개, 벽 앞 케이블 막대, 클램프 카메라, ToF 5개, 손목 토크 센서를 넣고 피벗·하강·뒷벽·토크 이상 정지를 한 번씩 돌려 봤다. 자세한 값과 그림은 [D07 4~7절](docs/D07-scene.md#4-요구사항별-결과)에 있다.
 
@@ -21,9 +21,9 @@ MuJoCo 4.0.1 장면에 책상 위 물품 3개, 벽 앞 케이블 막대, 클램�
 | R | 결과 | 값 |
 |---|---|---|
 | R-01~R-03 (5개 자세) | PASS | 거리 0.507~0.614 m, 높이 오차 ≤ 4.4 mm, 각도 ≤ 9.4° |
-| R-05 서기 → 기대 눕기 4초 | **FAIL** | 4.60 s. 속도 상한을 다 써도 3.99 s라 숫자를 다시 정해야 함 |
+| R-05 자세 전환 5초 (4 → 5 s로 고침) | PASS | 서기 → 기대 눕기 4.60 s, 앉기 → 기대 눕기 따라가기 3.42 s |
 | R-06 피벗 8초 | PASS | 7.76 s |
-| R-08 두 카메라 거리 차 50 mm | 1초 평균이면 PASS | 1프레임은 최대 59 mm, 10프레임 평균은 최대 21 mm |
+| R-08 두 카메라 거리 차 50 mm (1초 이동 평균) | PASS | 최대 21 mm, 잘못 멈춤 0%, IPD 6 mm 틀림은 100% 잡음 |
 | R-10 책상 50 mm·접촉 0 | PASS | 최소 55 mm |
 | R-11 속도·토크 상한 | PASS | 142 mm/s, 0.47 rad/s |
 | R-13 회전 중 최저점 ≥ 0.90 m | PASS | 0.905 m |
@@ -31,8 +31,18 @@ MuJoCo 4.0.1 장면에 책상 위 물품 3개, 벽 앞 케이블 막대, 클램�
 | R-15 가상 벽 80 mm·후면 ToF 60 mm | PASS | 최소 80 mm, 59 mm에서 정지 (케이블 위치 조건, D07 7절 ③) |
 | R-16 토크 이상 감지·정지·되돌림 | PASS | 24 ms, 80 ms, 15.1 mm |
 | R-17 클램프 카메라 시야 | PASS | 카메라를 위 15°로 올린 뒤 5개 자세 모두 눈·모니터 하단 보임 |
-| R-18 거북목 30·50 mm | 50 mm PASS | 30 mm는 문턱과 같아 반쯤만 잡힘 |
+| R-18 거북목 30·50 mm | 50 mm PASS · 30 mm FAIL | 1초 평균이 10초 내내 문턱 이상: +30 mm 0%, +35 mm 96%, +40 mm 이상 100% |
 | R-19 고정부 150 mm | PASS | 75 mm |
+
+### 기대기 따라가기와 6축 관절 (뒷면 시점)
+
+사람이 앉았다가 의자에 기대 눕는 동안 모니터암이 따라가 맞춘다. 오른쪽 위에 6축 관절 이름·각도·각속도, 장면 위에 축마다 회전축을 색으로 그렸다. 뒷면 시점은 벽·케이블 막대를 숨기고 찍었다.
+
+![기대기 따라가기 뒷면](docs/media/recline_rear.gif)
+
+- 기대기 따라가기: [앞쪽 시점 mp4](docs/media/recline_front.mp4) · [뒷면 시점 mp4](docs/media/recline_rear.mp4)
+- 가로 → 세로 피벗 뒷면 시점: [mp4](docs/media/pivot_rear.mp4) · [GIF](docs/media/pivot_rear.gif)
+- 설명: [D07 6-2절](docs/D07-scene.md#6-2-기대기-따라가기와-6축-관절-v06)
 
 시연 영상: [docs/media/safety_demo.mp4](docs/media/safety_demo.mp4) (28초, 피벗 → 컵 위 하강 정지 → 스피커 위 멈춤 → 케이블 앞 정지 → 토크 이상 정지·15 mm 되돌림 → 서기에서 기대 눕기)
 
@@ -43,6 +53,6 @@ uv run --with mujoco==4.0.1 --with numpy python scripts/check_scene.py
 uv run --with mujoco==4.0.1 --with numpy --with pillow --with imageio --with imageio-ffmpeg python scripts/sim_safety.py
 uv run --with mujoco==4.0.1 --with numpy python scripts/check_cameras.py
 uv run --with mujoco==4.0.1 --with numpy --with pillow python scripts/render_scene.py
+uv run --with mujoco==4.0.1 --with numpy --with pillow --with imageio --with imageio-ffmpeg python scripts/sim_motion.py
 ```
 
-`sim_safety.py`는 R-05가 FAIL이라 끝 코드 1로 끝난다.

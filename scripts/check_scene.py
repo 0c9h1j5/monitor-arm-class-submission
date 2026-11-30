@@ -132,7 +132,7 @@ def main() -> None:
     print(f"ToF {len(rf)}개 {rf}")
     print(f"관절 토크 센서 {len(tq)}개 {tq}")
     assert m.njnt == 6 and m.nu == 6, "6축(관절 6, 액추에이터 6) 구성이 아님"
-    ok = record("센서", f"카메라 {m.ncam} · ToF {len(rf)} · 토크 {len(tq)}", m.ncam == 2 and len(rf) == 5 and len(tq) == 6)
+    ok = record("센서", f"카메라 {m.ncam} · ToF {len(rf)} · 토크 {len(tq)}", {"webcam", "clamp_cam"} <= {m.camera(i).name for i in range(m.ncam)} and len(rf) == 5 and len(tq) == 6)
 
     seg_r = mujoco.Renderer(m, 720, 1280)
     seg_r.enable_segmentation_rendering()

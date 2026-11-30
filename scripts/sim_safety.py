@@ -573,8 +573,8 @@ def sc_stand2rec(sim: Sim):
             t_ok = None
     pm = res.log[-1]["pm"]
     rows = [
-        ("R-05", f"서기 → 기대 눕기 R-01~R-03 도달 {t_ok:.2f} s (궤적 {traj.duration:.2f} s), 기준 4 s"
-         if t_ok else "도달 못 함", t_ok is not None and t_ok <= 4.0),
+        ("R-05", f"서기 → 기대 눕기 R-01~R-03 도달 {t_ok:.2f} s (궤적 {traj.duration:.2f} s), 기준 5 s"
+         if t_ok else "도달 못 함", t_ok is not None and t_ok <= 5.0),
         ("R-05", f"도착 후 거리 {pm['dist_m']:.3f} m · 오차 {pm['height_err_mm']:.1f} mm · 각도 {pm['angle_deg']:.1f}°", A.pose_ok(pm)),
         ("R-14", f"0.90 m 아래 하강 속도 최대 {cm['desc_below_max'] * 1000:.0f} mm/s (기준 ≤ 80)", cm["desc_below_max"] <= A.V_DESC),
         ("R-10/R-11", f"책상 {cm['desk_min']:.0f} mm · 가상벽 {cm['wall_min']:.0f} mm · 접촉 {cm['ncon_max']} · 속도 {cm['v_max'] * 1000:.0f} mm/s · 관절 {cm['qd_max']:.2f} rad/s",

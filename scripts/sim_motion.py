@@ -1,0 +1,291 @@
+"""움직임 영상: 앉기 → 기대 눕기를 모니터암이 따라가 맞추는 장면, 가로 → 세로 피벗 뒷면 시점.
+
+- 사람 대역(머리·상체·허벅지·정강이·의자·등받이 mocap 6개)을 seated → reclined 키프레임 사이로
+  3초 동안 실제로 기울인다. 카메라 판단 지연 0.5 s 뒤 팔이 기대 눕기 화면 자세로 따라간다.
+- 화면에 6축 관절 이름·각도·각속도와 각 관절의 회전축(색 선)을 그려 어느 축이 도는지 보이게 한다.
+- 앞쪽 대각선(demo_cam)과 모니터 뒤(rear_cam, 사용자 반대편) 두 시점을 같은 시뮬에서 같이 찍는다.
+  뒷면 시점은 벽·가상 벽 표시·케이블 막대(group 2)를 숨기고 찍는다.
+
+실행 예:
+    uv run --with mujoco==4.0.1 --with numpy --with pillow --with imageio --with imageio-ffmpeg \\
+        python scripts/sim_motion.py
+"""
+from __future__ import annotations
+
+import math
+import sys
+
+import mujoco
+import numpy as np
+from PIL import Image, ImageDraw
+
+import armlib as A
+import sim_safety as S
+from render_scene import draw_tag, load_font
+
+W, H = 1280, 720
+FPS = 25
+OUT_IMG = A.ROOT / "docs" / "img"
+OUT_MEDIA = A.ROOT / "docs" / "media"
+
+JOINTS = [
+    ("base_yaw", "1축 베이스 선회", (230, 70, 60)),
+    ("shoulder_pitch", "2축 어깨 상하", (245, 150, 30)),
+    ("elbow_pitch", "3축 팔꿈치 상하", (225, 200, 40)),
+    ("wrist_yaw", "4축 손목 좌우", (60, 185, 90)),
+    ("wrist_pitch", "5축 손목 기울기", (60, 140, 235)),
+    ("wrist_roll", "6축 손목 피벗", (165, 90, 220)),
+]
+
+
+def smoothstep(x: float) -> float:
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def slerp_q(q0, q1, s):
+    q0 = np.asarray(q0, float)
+    q1 = np.asarray(q1, float)
+    if q0 @ q1 < 0:
+        q1 = -q1
+    ang = math.acos(min(1.0, float(q0 @ q1)))
+    if ang < 1e-9:
+        return q0
+    q = (math.sin((1 - s) * ang) * q0 + math.sin(s * ang) * q1) / math.sin(ang)
+    return q / np.linalg.norm(q)
+
+
+class Recorder:
+    def __init__(self, m: mujoco.MjModel, views: dict):
+        self.m = m
+        self.r = mujoco.Renderer(m, H, W)
+        self.views = views  # 이름 → (카메라, 벽 숨김 여부)
+        self.frames = {k: [] for k in views}
+        self.f_title = load_font(24)
+        self.f = load_font(18)
+        self.f_small = load_font(15)
+
+    def opt(self, hide_wall: bool):
+        o = mujoco.MjvOption()
+        o.sitegroup[:] = 1
+        o.flags[mujoco.mjtVisFlag.mjVIS_RANGEFINDER] = 0
+        if hide_wall:
+            o.geomgroup[2] = 0
+            o.sitegroup[2] = 0
+        return o
+
+    def grab(self, d: mujoco.MjData, title: str, lines: list[str]):
+        m = self.m
+        for name, (cam, hide) in self.views.items():
+            self.r.update_scene(d, cam, self.opt(hide))
+            im = Image.fromarray(self.r.render())
+            dr = ImageDraw.Draw(im, "RGBA")
+            self._axes(dr, d, cam)
+            self._panel(dr, d)
+            view_ko = "모니터 뒤(사용자 반대편) 시점 · 벽·케이블 막대 숨김" if hide else "앞쪽 대각선 시점"
+            draw_tag(dr, (16, 14), title, self.f_title)
+            draw_tag(dr, (16, 56), view_ko, self.f_small)
+            y = 92
+            for ln in lines:
+                draw_tag(dr, (16, y), ln, self.f)
+                y += 34
+            self.frames[name].append(np.asarray(im))
+
+    def _axes(self, dr, d, cam):
+        """관절마다 회전축을 ±축 길이 선으로, 관절 위치를 색 원으로 그린다. 손목 3축은 같은 점이라 고리 크기를 다르게."""
+        m = self.m
+        for k, (jn, _, col) in enumerate(JOINTS):
+            j = m.joint(jn).id
+            anchor = d.xanchor[j].copy()
+            axis = d.xaxis[j].copy()
+            L = 0.13 if k < 3 else 0.10
+            p0 = A.project(m, d, cam, anchor - axis * L, res=(W, H))
+            p1 = A.project(m, d, cam, anchor + axis * L, res=(W, H))
+            pc = A.project(m, d, cam, anchor, res=(W, H))
+            if p0 is None or p1 is None or pc is None:
+                continue
+            dr.line([tuple(p0), tuple(p1)], fill=col + (255,), width=5)
+            r = 9 if k < 3 else 9 + 6 * (k - 3)
+            dr.ellipse((pc[0] - r, pc[1] - r, pc[0] + r, pc[1] + r), outline=col + (255,), width=4)
+            # 축 끝 화살촉 (회전 방향 기준인 +축 쪽)
+            v = p1 - p0
+            n = np.linalg.norm(v)
+            if n > 1:
+                v /= n
+                q = np.array([-v[1], v[0]])
+                tip = p1
+                dr.polygon([tuple(tip), tuple(tip - 14 * v + 7 * q), tuple(tip - 14 * v - 7 * q)], fill=col + (255,))
+
+    def _panel(self, dr, d):
+        """오른쪽 위: 6축 이름·각도·각속도와 관절 범위 안 위치 막대."""
+        m = self.m
+        x0, y0, w = W - 372, 14, 358
+        h = 40 + 46 * len(JOINTS)
+        dr.rounded_rectangle((x0, y0, x0 + w, y0 + h), radius=10, fill=(18, 22, 28, 200))
+        dr.text((x0 + 14, y0 + 10), "6축 관절 (각도 · 각속도)", font=self.f, fill=(255, 255, 255))
+        for k, (jn, ko, col) in enumerate(JOINTS):
+            j = m.joint(jn).id
+            q = float(d.qpos[m.jnt_qposadr[j]])
+            qd = float(d.qvel[m.jnt_dofadr[j]])
+            y = y0 + 44 + 46 * k
+            active = abs(qd) > 0.03
+            dr.ellipse((x0 + 14, y + 4, x0 + 30, y + 20), fill=col + (255,))
+            dr.text((x0 + 40, y), f"{ko}", font=self.f_small, fill=(255, 255, 255) if active else (175, 180, 188))
+            dr.text((x0 + 40, y + 19), jn, font=self.f_small, fill=(150, 156, 166))
+            dr.text((x0 + 200, y), f"{math.degrees(q):+7.1f}°", font=self.f, fill=(255, 255, 255))
+            dr.text((x0 + 280, y + 2), f"{math.degrees(qd):+5.0f}°/s", font=self.f_small,
+                    fill=col + (255,) if active else (150, 156, 166))
+            lo, hi = m.jnt_range[j]
+            bx0, bx1, by = x0 + 200, x0 + w - 14, y + 34
+            dr.line([(bx0, by), (bx1, by)], fill=(90, 96, 106), width=3)
+            px = bx0 + (q - lo) / (hi - lo) * (bx1 - bx0)
+            dr.ellipse((px - 4, by - 4, px + 4, by + 4), fill=col + (255,))
+
+
+def run_recline(sim: S.Sim) -> tuple[Recorder, dict]:
+    m, d = sim.m, sim.d
+    sim.setup("seated")
+    ks, kr = m.key("seated").id, m.key("reclined").id
+    mp0, mq0 = m.key_mpos[ks].reshape(-1, 3), m.key_mquat[ks].reshape(-1, 4)
+    mp1, mq1 = m.key_mpos[kr].reshape(-1, 3), m.key_mquat[kr].reshape(-1, 4)
+    q0 = m.key_qpos[ks].copy()
+    p1, R1 = sim.key_pose("reclined")
+    traj = S.concat([sim.line(q0, p1, R1, "move")])
+    T_START, T_HUMAN, T_DELAY = 0.4, 3.0, 0.5  # 사람 움직임 시작, 걸리는 시간, 카메라 판단 지연
+    t_arm = T_START + T_DELAY
+    t_end = t_arm + traj.duration + 1.2
+    rec = Recorder(m, {"front": ("demo_cam", False), "rear": ("rear_cam", True)})
+    log = {"ncon": 0, "desk": 1e9, "wall": 1e9, "t_ok": None}
+    step = 0
+    while d.time < t_end:
+        t = d.time
+        s = smoothstep((t - T_START) / T_HUMAN)
+        d.mocap_pos[:] = (1 - s) * mp0 + s * mp1
+        for i in range(m.nmocap):
+            d.mocap_quat[i] = slerp_q(mq0[i], mq1[i], s)
+        q_ref, qd_ref = traj.at(t - t_arm)
+        if t < t_arm:
+            q_ref, qd_ref = q0, np.zeros(6)
+        d.ctrl[:] = q_ref + sim.ff * qd_ref
+        mujoco.mj_step(m, d)
+        step += 1
+        if step % 10:
+            continue
+        cl = A.clearances(m, d)
+        pm = A.pose_metrics(m, d)
+        log["ncon"] = max(log["ncon"], d.ncon)
+        log["desk"] = min(log["desk"], cl["desk_mm"])
+        log["wall"] = min(log["wall"], cl["wall_mm"])
+        ok = A.pose_ok(pm) and s >= 1.0
+        if ok and log["t_ok"] is None:
+            log["t_ok"] = d.time
+        elif not ok:
+            log["t_ok"] = None
+        if step % (500 // FPS) == 0:
+            if t < T_START:
+                phase = "앉아 있음"
+            elif t < t_arm:
+                phase = "사람이 기대기 시작 → 카메라 판단 중"
+            elif t < t_arm + traj.duration:
+                phase = "모니터암이 따라가는 중" if s < 1 else "사람은 다 기댐 · 모니터암 따라가는 중"
+            else:
+                phase = "맞춤 끝"
+            rec.grab(d, "앉기 → 의자에 기대 눕기: 모니터암 따라가기", [
+                f"t {t:4.1f} s · {phase}",
+                f"사람 기울기 {s * 100:3.0f}% · 눈–화면 {pm['dist_m'] * 100:4.1f} cm · 각도차 {pm['angle_deg']:4.1f}°",
+                f"높이 오차 {pm['height_err_mm']:5.1f} mm · 책상 여유 {cl['desk_mm']:3.0f} mm · 접촉 {d.ncon}",
+            ])
+    pm = A.pose_metrics(m, d)
+    log.update(final=pm, t_start=T_START, t_human=T_HUMAN, t_arm=t_arm, traj=traj.duration)
+    return rec, log
+
+
+def run_pivot_rear(sim: S.Sim) -> tuple[Recorder, dict]:
+    m, d = sim.m, sim.d
+    sim.setup("seated")
+    q0 = m.key_qpos[m.key("seated").id].copy()
+    p0, R0 = sim.pose_of(q0)
+    p_por, R_por = sim.key_pose("portrait")
+    p_lift = np.array([p0[0], p0[1], A.PIVOT_CENTER_Z + 0.006])
+    seg1 = sim.line(q0, p_lift, R0, "lift")
+    seg2 = sim.line(seg1[1][-1], p_lift, R_por, "rotate")
+    seg3 = sim.line(seg2[1][-1], p_por, R_por, "descend")
+    traj = S.concat([seg1, seg2, seg3])
+    rec = Recorder(m, {"rear": ("rear_cam", True)})
+    t_end = traj.duration + 1.0
+    ko = {"lift": "① 상승", "rotate": "② 회전", "descend": "③ 하강"}
+    log = {"ncon": 0, "min_mid": 1e9}
+    step = 0
+    while d.time < t_end:
+        t = d.time
+        q_ref, qd_ref = traj.at(t)
+        d.ctrl[:] = q_ref + sim.ff * qd_ref
+        mujoco.mj_step(m, d)
+        step += 1
+        if step % 10:
+            continue
+        roll = A.monitor_world_roll_deg(m, d)
+        zmin = A.monitor_min_z(m, d)
+        log["ncon"] = max(log["ncon"], d.ncon)
+        if 1 < roll < 89:
+            log["min_mid"] = min(log["min_mid"], zmin)
+        if step % (500 // FPS) == 0:
+            phase = ko.get(traj.phase(t), "") if t <= traj.duration else "끝"
+            rec.grab(d, "가로 → 세로 피벗 (뒷면 시점)", [
+                f"t {t:4.1f} s · 단계 {phase}",
+                f"화면 롤 {roll:4.0f}° · 모니터 최저 z {zmin:.3f} m (회전 중 ≥ 0.900)",
+            ])
+    log["duration"] = traj.duration
+    return rec, log
+
+
+def save(frames, path, gif=None, gif_step=2, gif_w=640):
+    import imageio.v2 as iio
+
+    iio.mimwrite(path, frames, fps=FPS, codec="libx264", quality=7, macro_block_size=2, pixelformat="yuv420p")
+    if gif:
+        ims = [Image.fromarray(f).resize((gif_w, gif_w * H // W), Image.LANCZOS)
+               .convert("P", palette=Image.ADAPTIVE, colors=128) for f in frames[::gif_step]]
+        ims[0].save(gif, save_all=True, append_images=ims[1:], duration=int(1000 * gif_step / FPS), loop=0, optimize=True)
+
+
+def strip(frames, times, path):
+    tiles = [Image.fromarray(frames[min(len(frames) - 1, int(t * FPS))]).resize((640, 360), Image.LANCZOS) for t in times]
+    out = Image.new("RGB", (1280, 360 * ((len(tiles) + 1) // 2)), (255, 255, 255))
+    for k, tl in enumerate(tiles):
+        out.paste(tl, ((k % 2) * 640, (k // 2) * 360))
+    out.save(path)
+
+
+def main():
+    OUT_MEDIA.mkdir(parents=True, exist_ok=True)
+    sim = S.Sim(video=False)
+    rec, log = run_recline(sim)
+    pm = log["final"]
+    ok = A.pose_ok(pm) and log["ncon"] == 0 and log["desk"] >= 50 and log["wall"] >= 80
+    print(f"[기대기 따라가기] {'PASS' if ok else 'FAIL'} | 사람 {log['t_start']:.1f}~{log['t_start'] + log['t_human']:.1f} s 기울임 · "
+          f"팔 시작 {log['t_arm']:.1f} s · 궤적 {log['traj']:.2f} s · R-01~R-03 맞춤 {log['t_ok']:.2f} s")
+    print(f"  끝 자세 거리 {pm['dist_m']:.3f} m · 높이 오차 {pm['height_err_mm']:.1f} mm · 각도 {pm['angle_deg']:.1f}° · "
+          f"책상 최소 {log['desk']:.0f} mm · 가상벽 최소 {log['wall']:.0f} mm · 접촉 최대 {log['ncon']}")
+    save(rec.frames["front"], OUT_MEDIA / "recline_front.mp4")
+    save(rec.frames["rear"], OUT_MEDIA / "recline_rear.mp4", gif=OUT_MEDIA / "recline_rear.gif", gif_step=3, gif_w=560)
+    t_mid = log["t_arm"] + 0.5 * log["traj"]
+    Image.fromarray(rec.frames["front"][int(t_mid * FPS)]).save(OUT_IMG / "motion_recline_front.png")
+    Image.fromarray(rec.frames["rear"][int(t_mid * FPS)]).save(OUT_IMG / "motion_recline_rear.png")
+    strip(rec.frames["rear"], [0.2, log["t_arm"] + 0.2, t_mid, log["t_arm"] + log["traj"] + 0.6],
+          OUT_IMG / "motion_recline_steps.png")
+
+    sim2 = S.Sim(video=False)
+    rec2, log2 = run_pivot_rear(sim2)
+    ok2 = log2["ncon"] == 0 and log2["min_mid"] >= A.SAFE_LOW_Z
+    print(f"[피벗 뒷면] {'PASS' if ok2 else 'FAIL'} | 궤적 {log2['duration']:.2f} s · 회전 중 최저 z {log2['min_mid']:.3f} m · 접촉 {log2['ncon']}")
+    save(rec2.frames["rear"], OUT_MEDIA / "pivot_rear.mp4", gif=OUT_MEDIA / "pivot_rear.gif", gif_step=3, gif_w=560)
+    n = len(rec2.frames["rear"])
+    Image.fromarray(rec2.frames["rear"][int(n * 0.45)]).save(OUT_IMG / "motion_pivot_rear.png")
+    print("영상:", *(f"docs/media/{n}" for n in ("recline_front.mp4", "recline_rear.mp4", "recline_rear.gif", "pivot_rear.mp4", "pivot_rear.gif")))
+    if not (ok and ok2):
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

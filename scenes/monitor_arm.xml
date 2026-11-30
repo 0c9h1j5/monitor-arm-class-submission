@@ -43,18 +43,22 @@
 
     <!-- 뒷벽 (책상 뒷면 y = 0.35 m 기준 8 cm 뒤, 앞면 y = 0.43 m) -->
     <body name="wall" pos="0 0.44 1.0">
-      <geom name="wall_geom" type="box" size="1.20 0.01 1.00" material="mat_wall"/>
+      <geom name="wall_geom" type="box" size="1.20 0.01 1.00" material="mat_wall" group="2"/>
       <site name="wall_front" pos="0 -0.01 0" size="0.008" rgba="0.6 0.6 0.6 0.5"/>
     </body>
 
     <!-- 가상 벽 경계 표시 (R-15: 실제 벽 앞면 y = 0.43 m에서 80 mm 앞, y = 0.35 m). 그림 표시용, 충돌 없음 -->
-    <site name="virtual_wall_80" type="box" pos="0 0.35 1.10" size="0.60 0.0005 0.38" rgba="0.95 0.35 0.20 0.18"/>
+    <site name="virtual_wall_80" type="box" pos="0 0.35 1.10" size="0.60 0.0005 0.38" rgba="0.95 0.35 0.20 0.18" group="2"/>
+
+    <!-- 영상용 카메라 (센서 아님). 벽·가상 벽·케이블 막대는 group 2라 뒷면 시점에서는 숨겨서 찍는다 -->
+    <camera name="demo_cam" pos="1.30 -1.05 1.55" xyaxes="0.6402 0.7682 0 -0.2633 0.2195 0.9394" fovy="50"/>
+    <camera name="rear_cam" pos="-0.30 1.40 1.62" xyaxes="-0.9341 -0.3569 0 0.1439 -0.3766 0.9152" fovy="50"/>
 
     <!-- 벽 앞 케이블·조명 대역 (R-15): 벽 앞면에서 30 mm 앞(앞면 y = 0.40 m), 팔꿈치 바로 뒤(x = 0.316 m)에
          늘어진 케이블. 가상 벽 입력에는 없는 물체. 모니터 뒤(x = 0)에 두면 자가 충돌·도달 한계 때문에
          모니터가 거기까지 못 가서 시험이 안 된다 -->
     <body name="cable_rod" pos="0.316 0.408 0">
-      <geom name="cable_rod_geom" type="cylinder" fromto="0 0 0.80 0 0 1.55" size="0.008" material="mat_cable"/>
+      <geom name="cable_rod_geom" type="cylinder" fromto="0 0 0.80 0 0 1.55" size="0.008" material="mat_cable" group="2"/>
     </body>
 
     <!-- 일반 사무 책상 (1.20 x 0.70 x 0.72 m, 상판 윗면 z = 0.72 m) -->
