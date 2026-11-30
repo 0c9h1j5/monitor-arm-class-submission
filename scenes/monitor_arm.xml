@@ -88,12 +88,19 @@
     <body name="test_obstacle" pos="-0.43 0.12 -1.0">
       <geom name="obstacle_geom" type="box" pos="0 0 0.15" size="0.05 0.10 0.15" material="mat_obstacle"/>
     </body>
+    <!-- R-14 시험용 상자(D03 확인 방법: 높이 100·200 mm). 평소엔 바닥 아래 -->
+    <body name="item_box100" pos="0.30 0.00 -1.0">
+      <geom name="box100_geom" type="box" pos="0 0 0.05" size="0.06 0.06 0.05" material="mat_obstacle"/>
+    </body>
+    <body name="item_box200" pos="0.45 0.00 -1.0">
+      <geom name="box200_geom" type="box" pos="0 0 0.10" size="0.06 0.06 0.10" material="mat_obstacle"/>
+    </body>
 
     <!-- 데스커형 전동 6관절 모니터암 C-클램프 베이스 (책상 뒤 가운데 x = 0, y = 0.32, z = 0.72 m) -->
     <body name="arm_base" pos="0 0.32 0.72">
       <geom name="arm_clamp" type="box" pos="0 0.03 0.015" size="0.06 0.065 0.015"
             contype="0" conaffinity="0" material="mat_arm"/>
-      <!-- 고정 기둥 OD 96 x 높이 90 mm: 안에 J1 모터(eRob80, OD 80, 브레이크·엔코더 내장)가 서 있다. 출력 플랜지가 기둥 위 -->
+      <!-- 고정 기둥 OD 96 x 높이 90 mm: 안에 J1 eRob80I-50-100(Φ80 x 84.2 mm V5, 브레이크·이중 엔코더 내장) + 바닥판 3 mm. 출력 플랜지가 기둥 위 -->
       <geom name="base_pedestal" type="cylinder" pos="0 0 0.045" size="0.048 0.045"
             contype="0" conaffinity="0" material="mat_metal"/>
 
@@ -118,53 +125,61 @@
         <joint name="j1_base_yaw" type="hinge" axis="0 0 1" range="-3.05 3.05" damping="2.0"/>
         <!-- 회전 칼라 OD 96 x 30 mm: J1 출력 플랜지에 아래팔 뿌리를 문다 (책상 위 90~120 mm) -->
         <geom name="j1_hub" type="cylinder" pos="0 0 -0.070" size="0.048 0.015" contype="0" conaffinity="0" mass="0.30" material="mat_joint"/>
+        <!-- 팔 겉면(아래팔·팔꿈치·평행사변형 막대·끝판·머리 팔)은 TPU 쿠션 외피(두께 약 10 mm, 가정)로 덮는다. 접촉 시정수 0.08 s로 모델링(R-11 접촉력 80 N, D07 v1.4) -->
         <!-- 아래팔 (수평, La = 0.21 m). 들어올림 축보다 70 mm 아래(팔꿈치 허브가 두 층: 아래 아래팔, 위 평행사변형)라
              172도까지 접혀도 막대와 안 겹친다. 단면 44 x 24 mm 알루미늄 압출, 케이블은 안으로 -->
-        <geom name="lower_arm" type="box" pos="0.105 0 -0.070" size="0.065 0.022 0.012" mass="0.55" material="mat_arm"/>
+        <geom name="lower_arm" solref="0.08 1" type="box" pos="0.105 0 -0.070" size="0.065 0.022 0.012" mass="0.55" material="mat_arm"/>
 
         <!-- J2 팔꿈치 선회(yaw): 아래팔 끝 허브. 모터는 허브 안 직결 -->
         <body name="j2_link" pos="0.21 0 0" gravcomp="1">
           <joint name="j2_elbow_yaw" type="hinge" axis="0 0 1" range="-3.05 3.05" damping="2.0"/>
-          <!-- 팔꿈치 하우징 OD 72 x 110 mm: J2 Rozum RDrive 60(하모닉 1:100, OD 약 60 추정, 길이 88) + 소형 무여자 브레이크. eRob80(OD 92 하우징)은 세로 피벗 내려올 때 모니터에 닿아서 더 얇은 것으로 -->
-          <geom name="j2_hub" type="cylinder" pos="0 0 -0.0350" size="0.036 0.0550" mass="1.10" material="mat_joint"/>
+          <!-- 팔꿈치 하우징 OD 72 x 120 mm(책상 위 75~195 mm): J2 Rozum RDrive 60(Φ63 x 89 mm, 0.9 kg, 제조사 데이터시트) + 무여자 브레이크(Φ56 x 25 mm, 추정) + 플랜지 6 mm.
+               eRob80(OD 92 하우징)은 세로 피벗 내려올 때 모니터에 닿아서 더 얇은 것으로 -->
+          <geom name="j2_hub" solref="0.08 1" type="cylinder" pos="0 0 -0.0400" size="0.036 0.0600" mass="1.30" material="mat_joint"/>
 
           <!-- J3 평행사변형 들어올림(pitch): 두 평행 막대 + 가스 스프링. 모터는 먼 쪽 핀(head_post). 등가 회전 관절 하나로 둔다 -->
           <body name="j3_lift" pos="0 0 0" gravcomp="1">
             <joint name="j3_lift_pitch" type="hinge" axis="0 -1 0" range="-0.35 1.40" damping="3.0"/>
-            <geom name="lift_bar_top" type="capsule" fromto="0.05 0 0.020 0.540 0 0.020" size="0.012" mass="0.30" material="mat_arm"/>
-            <geom name="lift_bar_bottom" type="capsule" fromto="0.05 0 -0.020 0.540 0 -0.020" size="0.012" mass="0.30" material="mat_arm"/>
+            <geom name="lift_bar_top" solref="0.08 1" type="capsule" fromto="0.05 0 0.020 0.540 0 0.020" size="0.012" mass="0.30" material="mat_arm"/>
+            <geom name="lift_bar_bottom" solref="0.08 1" type="capsule" fromto="0.05 0 -0.020 0.540 0 -0.020" size="0.012" mass="0.30" material="mat_arm"/>
             <!-- 가스 스프링(기계식, 모니터 6 kg 상쇄). 두 막대 사이에 숨는다 -->
-            <geom name="lift_actuator" type="capsule" fromto="0.07 0 0 0.330 0 0" size="0.009" contype="0" conaffinity="0" mass="0.25" material="mat_metal"/>
+            <geom name="lift_actuator" type="capsule" fromto="0.07 0 0 0.330 0 0" size="0.009" mass="0.25" material="mat_metal"/>
 
             <!-- 평행사변형 끝판: 들어올림 각과 반대로 돌아 머리를 늘 수평으로 둔다(등가 종속 관절, equality로 -J3) -->
             <body name="head_post" pos="0.57 0 0" gravcomp="1">
               <joint name="j3b_follow" type="hinge" axis="0 -1 0" range="-1.40 0.35" damping="0.5"/>
-              <!-- 끝판 피벗 핀 하우징(가로 원통 OD 100 x 60 mm): J3 eRob90(OD 90). 평행사변형 먼 쪽 핀을 돌린다 -->
-              <geom name="j3_housing" type="cylinder" pos="0 0 0" euler="1.5708 0 0" size="0.050 0.030" mass="2.10" material="mat_joint"/>
-              <!-- 끝판 위 캡 OD 92 x 80 mm: J4 eRob80(세로 축), 출력은 아래 머리 팔로 -->
-              <geom name="head_post_geom" type="cylinder" pos="0 0 0.090" size="0.046 0.040" mass="1.25" material="mat_joint"/>
+              <!-- 끝판 피벗 핀 하우징(가로 원통 OD 100 x 105 mm): J3 eRob90I 1:100(Φ90 x 98.9 mm, 브레이크 포함 1.87 kg) + 덮개. 평행사변형 먼 쪽 핀을 돌린다 -->
+              <geom name="j3_housing" solref="0.08 1" type="cylinder" pos="0 0 0" euler="1.5708 0 0" size="0.050 0.0525" mass="2.17" material="mat_joint"/>
+              <!-- 끝판 위 캡 OD 92 x 90 mm: J4 eRob80I(Φ80 x 84.2 mm, 세로 축). v1.4: 머리 팔 위에 얹는다(끝판 축 위 103~193 mm).
+                   고정자는 J3 하우징에서 머리 팔 허브를 지나 올라오는 고정 기둥에 물리고, 출력 플랜지가 아래로 머리 팔 허브를 돌린다 -->
+              <geom name="head_post_geom" solref="0.08 1" type="cylinder" pos="0 0 0.148" size="0.046 0.045" mass="1.28" material="mat_joint"/>
               <!-- J4 머리 스위블(yaw): 모터 eRob80은 끝판 위 캡(head_post_geom) -->
               <!-- 머리 0점은 평행사변형 방향과 반대(180도)로 둔다: 이 자리에서 5개 자세가 -27~+14도라 데스커 ±90도로 충분 -->
-              <body name="j4_swivel" pos="0 0 0" euler="0 0 3.14159265" gravcomp="1">
+              <!-- v1.4: 머리 팔은 끝판 축 위 85 mm(J3 하우징 윗면과 21 mm, J4 모터 캡 아래). 전에는 들어올림 축 높이(0 mm)라 머리 팔·J5 하우징이
+                   평행사변형 막대를 파고들었다(앉기 37 mm, 숙이기 45 mm, Blender 렌더 겹침 검사 8cad62e).
+                   높이 고른 값: 156 mm(모터 위)는 기대기에서 J3 하우징이 머그에 닿고 책상 45 mm, 90 mm는 머그와 1 mm,
+                   80 mm는 숙이기 따라가기 16%로 줄어 85 mm(머그 6 mm, 숙이기 30%, 막대–J5 하우징 앉기 15 mm·숙이기 8 mm) -->
+              <body name="j4_swivel" pos="0 0 0.085" euler="0 0 3.14159265" gravcomp="1">
                 <joint name="j4_swivel_yaw" type="hinge" axis="0 0 1" range="-1.5708 1.5708" damping="1.5"/>
                 <!-- 머리 옆 오프셋 c = 0.36 m (화면 가로 방향, 틸트 축과 같은 선): 베이스가 화면 바로 뒤라도 팔이 접힐 자리를 만든다 -->
                 <!-- ToF #4: 머리 끝판 뒤, 벽 쪽(스위블 좌표 +Y)을 본다. 데스커형에서 벽에 가장 가까운 점이 머리 끝판이라 여기 둔다. 정지 60 mm (R-15) -->
                 <site name="tof_head_rear" pos="0 0.052 0" zaxis="0 1 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
-                <geom name="head_arm" type="box" pos="0.140 0 0" size="0.094 0.016 0.014" mass="0.25" material="mat_arm"/>
-                <!-- 틸트 모터 하우징 OD 92 x 80 mm: J5 eRob80. 머리 팔 끝에 틸트 축과 같은 축, 출력축이 피벗 쪽 요크를 돌린다 -->
-                <geom name="j5_housing" type="cylinder" pos="0.280 0 0" euler="0 1.5708 0" size="0.046 0.040" contype="0" conaffinity="0" mass="1.25" material="mat_joint"/>
+                <geom name="head_arm" solref="0.08 1" type="box" pos="0.135 0 0" size="0.089 0.016 0.014" mass="0.25" material="mat_arm"/>
+                <!-- 틸트 모터 하우징 OD 92 x 90 mm: J5 eRob80I(Φ80 x 84.2 mm). 머리 팔 끝에 틸트 축과 같은 축, 출력축이 피벗 쪽 요크를 돌린다 -->
+                <geom name="j5_housing" solref="0.08 1" type="cylinder" pos="0.260 0 0" euler="0 1.5708 0" size="0.046 0.045" mass="1.28" material="mat_joint"/>
                 <!-- J5 틸트(pitch): 머리 팔 끝, 화면 가로축. 모터는 옆의 j5_housing(eRob80) -->
                 <body name="j5_tilt" pos="0.36 -0.0 0" gravcomp="1">
                   <joint name="j5_tilt_pitch" type="hinge" axis="1 0 0" range="-1.22 1.22" damping="1.5"/>
                   <!-- 틸트 요크(출력 쪽): OD 44 x 40 mm, 안으로 케이블이 지난다 -->
-                  <geom name="j5_hub" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="0.022 0.020" contype="0" conaffinity="0" mass="0.20" material="mat_joint"/>
+                  <geom name="j5_hub" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="0.022 0.020" mass="0.20" material="mat_joint"/>
 
-                    <body name="monitor_mount" pos="0 -0.065 0" gravcomp="1">
+                    <body name="monitor_mount" pos="0 -0.095 0" gravcomp="1">
                       <!-- J6 피벗(roll): 화면 법선 축, 360도. 모터는 VESA 판 뒤 납작한 하우징 -->
                       <joint name="j6_pivot_roll" type="hinge" axis="0 1 0" range="-3.1416 3.1416" damping="1.5"/>
-                      <!-- 피벗 하우징 OD 80 x 60 mm: J6 eRob70. VESA 판 바로 뒤, 틸트 축까지 5 mm -->
-                      <geom name="j6_housing" type="cylinder" pos="0 0.030 0" euler="1.5708 0 0" size="0.040 0.030"
-                            contype="0" conaffinity="0" mass="0.92" material="mat_joint"/>
+                      <!-- 피벗 하우징 OD 80 x 77 mm: J6 eRob70I 1:100(Φ70 x 71 mm, 브레이크 포함 0.88 kg) + 덮개. VESA 판 바로 뒤.
+                           틸트 축은 VESA 판에서 95 mm(하우징 뒤 18 mm), 요크가 하우징 뒤를 감싼다 -->
+                      <geom name="j6_housing" type="cylinder" pos="0 0.0385 0" euler="1.5708 0 0" size="0.040 0.0385"
+                            mass="1.03" material="mat_joint"/>
                       <geom name="vesa_plate" type="box" pos="0 -0.012 0" size="0.055 0.008 0.055"
                             contype="0" conaffinity="0" mass="0.3" material="mat_metal"/>
                       <geom name="monitor_panel" type="box" pos="0 -0.032 0" size="0.305 0.015 0.18"
@@ -278,9 +293,8 @@
   </worldbody>
 
   <contact>
-    <exclude body1="j3_lift" body2="j4_swivel"/>
-    <exclude body1="head_post" body2="j5_tilt"/>
-    <exclude body1="j4_swivel" body2="monitor_mount"/>
+    <!-- v1.4: 머리 팔·J5·J6 하우징 자기 충돌을 판정에 넣는다(전에는 j3_lift–j4_swivel, head_post–j5_tilt, j4_swivel–monitor_mount를 빼 두어
+         머리 팔·J5 하우징이 막대를 파고드는 것을 못 봤다) -->
   </contact>
 
   <!-- 평행사변형: 끝판 관절은 들어올림 관절의 -1배 (등가 종속 관절) -->
@@ -338,36 +352,36 @@
 
     <!-- 1. 똑바로 앉기 (화면 중심 y=0.10 m, 상단 1.20 m, 기울기 -11.5도, 가로형 0도) -->
     <key name="seated"
-         qpos="-0.3291 -2.7438 0.1872 -0.1872 -0.0687 -0.2000 0.0000"
-         ctrl="-0.3291 -2.7438 0.1872 -0.0687 -0.2000 0.0000"
+         qpos="-0.1427 -2.9162 0.0265 -0.0265 -0.0826 -0.2000 0.0000"
+         ctrl="-0.1427 -2.9162 0.0265 -0.0826 -0.2000 0.0000"
          mpos="0 -0.58 1.20  0 -0.58 0.54  0 -0.58 0.50  0 -0.17 0.49  0 -0.58 0.00  0 -0.78 0.45"
          mquat="1 0 0 0  1 0 0 0  0.7071 0.7071 0 0  1 0 0 0  1 0 0 0  1 0 0 0"/>
 
     <!-- 2. 앞으로 숙이기 (화면 뒤로 물러남 y=0.19 m, 상단 1.15 m, 거리 유지) -->
     <key name="lean_forward"
-         qpos="-0.2524 -2.8604 0.1504 -0.1504 -0.0287 -0.2084 -0.0000"
-         ctrl="-0.2524 -2.8604 0.1504 -0.0287 -0.2084 -0.0000"
+         qpos="-0.0898 -2.9970 0.0003 -0.0003 -0.0547 -0.2060 -0.0000"
+         ctrl="-0.0898 -2.9970 0.0003 -0.0547 -0.2060 -0.0000"
          mpos="0 -0.376 1.168  0 -0.58 0.54  0 -0.58 0.50  0 -0.17 0.49  0 -0.58 0.00  0 -0.78 0.45"
          mquat="0.9962 -0.0872 0 0  0.9877 -0.1564 0 0  0.7071 0.7071 0 0  1 0 0 0  1 0 0 0  1 0 0 0"/>
 
     <!-- 3. 의자에 기대 눕기 (팔이 앞으로 뻗고 내려오며 +5도 아래로 기울임) -->
     <key name="reclined"
-         qpos="-0.8295 -1.8334 0.1281 -0.1281 -0.4786 0.0900 0.0000"
-         ctrl="-0.8295 -1.8334 0.1281 -0.4786 0.0900 0.0000"
+         qpos="-0.7397 -1.9598 -0.0166 0.0166 -0.4421 0.0900 0.0000"
+         ctrl="-0.7397 -1.9598 -0.0166 -0.4421 0.0900 0.0000"
          mpos="0 -0.84 0.975  0 -0.47 0.46  0 -0.47 0.46  0 -0.06 0.49  0 -0.54 0.00  0 -0.62 0.45"
          mquat="0.9925 0.1219 0 0  0.9455 0.3256 0 0  0.7071 0.7071 0 0  0.9945 0.1045 0 0  1 0 0 0  0.9455 0.3256 0 0"/>
 
     <!-- 4. 서기 (윗팔을 55도 들어 eye_z=1.56 m 도달, 발바닥 z=0 접지) -->
     <key name="standing"
-         qpos="-1.7705 -1.6158 0.9574 -0.9574 0.2447 -0.2000 -0.0000"
-         ctrl="-1.7705 -1.6158 0.9574 0.2447 -0.2000 -0.0000"
+         qpos="-1.3009 -2.0890 0.7183 -0.7183 0.2483 -0.2000 -0.0000"
+         ctrl="-1.3009 -2.0890 0.7183 0.2483 -0.2000 -0.0000"
          mpos="0 -0.60 1.56  0 -0.60 0.90  0 -0.60 0.90  0 -0.60 0.49  -0.68 -0.86 0.00  -0.82 -1.00 0.45"
          mquat="1 0 0 0  1 0 0 0  1 0 0 0  1 0 0 0  0.9239 0 0 -0.3827  0.9239 0 0 -0.3827"/>
 
     <!-- 5. 세로형 피벗 (앉은 자세, 화면 90도 회전, 책상 여유 확보 위해 들어 올림) -->
     <key name="portrait"
-         qpos="-0.5722 -2.5847 0.3439 -0.3439 0.0154 -0.1199 1.5707"
-         ctrl="-0.5722 -2.5847 0.3439 0.0154 -0.1199 1.5707"
+         qpos="-0.3043 -2.8144 0.1828 -0.1828 -0.0228 -0.1199 1.5707"
+         ctrl="-0.3043 -2.8144 0.1828 -0.0228 -0.1199 1.5707"
          mpos="0 -0.58 1.20  0 -0.58 0.54  0 -0.58 0.50  0 -0.17 0.49  0 -0.58 0.00  0 -0.78 0.45"
          mquat="1 0 0 0  1 0 0 0  0.7071 0.7071 0 0  1 0 0 0  1 0 0 0  1 0 0 0"/>
   </keyframe>

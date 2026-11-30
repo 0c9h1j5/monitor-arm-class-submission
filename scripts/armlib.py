@@ -80,8 +80,18 @@ SPRING_K = 69.7
 SPRING_K_PER_KG = 5.6
 
 
-def load_model() -> mujoco.MjModel:
-    return mujoco.MjModel.from_xml_path(str(SCENE))
+MONITOR_KG = 6.0  # 기준 모니터(패널 5.7 + VESA 판 0.3 kg). 지원 범위 2~10 kg
+
+
+def load_model(monitor_kg: float | None = None) -> mujoco.MjModel:
+    """monitor_kg를 주면 모니터 패널 질량을 바꾼 장면(610 x 360 x 30 mm 균일판, 관성도 같이 바뀐다)."""
+    if monitor_kg is None or abs(monitor_kg - MONITOR_KG) < 1e-9:
+        return mujoco.MjModel.from_xml_path(str(SCENE))
+    s = SCENE.read_text(encoding="utf-8")
+    a = 'size="0.305 0.015 0.18"\n                            mass="5.7"'
+    assert s.count(a) == 1
+    s = s.replace(a, f'size="0.305 0.015 0.18"\n                            mass="{monitor_kg - 0.3:.3f}"')
+    return mujoco.MjModel.from_xml_string(s.replace('file="', f'file="{SCENE.parent}/'))
 
 
 def reset_to_key(m: mujoco.MjModel, d: mujoco.MjData, key: str) -> None:
@@ -131,6 +141,21 @@ def monitor_corners(m: mujoco.MjModel, d: mujoco.MjData) -> np.ndarray:
     hx, hy, hz = m.geom_size[gid]
     c = np.array([[sx * hx, sy * hy, sz * hz] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)])
     return pos + c @ rot.T
+
+
+def screen_max_speed(m, d) -> float:
+    """모니터 모든 점 중 가장 빠른 점의 속도(m/s). 강체라 최대는 패널 꼭짓점 8개 중 하나에서 난다(R-09·R-16 정지 판정)."""
+    bid = m.body("monitor_mount").id
+    jp = np.zeros((3, m.nv))
+    best = 0.0
+    for P in monitor_corners(m, d):
+        mujoco.mj_jac(m, d, jp, None, P, bid)
+        best = max(best, float(np.linalg.norm(jp @ d.qvel)))
+    return best
+
+
+STOP_V = 0.005  # R-09·R-16 정지 판정: 모니터 모든 점 5 mm/s 이하
+STOP_HOLD = 0.020  # 그 상태가 20 ms 이어지면 멈춘 것으로 본다(되돌림은 그 뒤에 시작)
 
 
 def monitor_min_z(m, d) -> float:
@@ -241,13 +266,30 @@ def tof_cone(m: mujoco.MjModel, d: mujoco.MjData, site: str, self_bodies: set[in
     return best
 
 
-def self_clearance(m: mujoco.MjModel, d: mujoco.MjData) -> float:
-    """팔 링크(아래팔·팔꿈치 허브·평행사변형 막대·액추에이터)와 모니터·웹캠 사이 최소 거리(m)."""
-    a_ids = [m.geom(n).id for n in ("lower_arm", "j2_hub", "lift_bar_top", "lift_bar_bottom", "lift_actuator")]
-    b_bodies = {m.body("monitor_mount").id, m.body("webcam_unit").id}
-    b_ids = [g for g in range(m.ngeom) if m.geom_bodyid[g] in b_bodies]
+SELF_LINK = ("lower_arm", "j2_hub", "lift_bar_top", "lift_bar_bottom", "lift_actuator")
+SELF_HEAD = ("head_arm", "j5_housing", "j5_hub")
+
+
+def self_pairs(m: mujoco.MjModel) -> list[tuple[int, int]]:
+    """자기 여유를 재는 짝(v1.4): ① 팔 링크 ↔ 모니터·웹캠, ② 팔 링크 ↔ 머리 팔·J5 하우징·틸트 요크,
+    ③ 머리 팔·J5 하우징 ↔ 모니터 쪽(J6 하우징·VESA 판·패널·웹캠)."""
+    link = [m.geom(n).id for n in SELF_LINK]
+    head = [m.geom(n).id for n in SELF_HEAD]
+    mon_bodies = {m.body("monitor_mount").id, m.body("webcam_unit").id}
+    mon = [g for g in range(m.ngeom) if m.geom_bodyid[g] in mon_bodies]
+    return ([(a, b) for a in link for b in mon] + [(a, b) for a in link for b in head]
+            + [(a, b) for a in head[:2] for b in mon])
+
+
+def self_clearance(m: mujoco.MjModel, d: mujoco.MjData, detail: bool = False):
+    """팔 자기 여유(m): self_pairs 짝의 최소 거리. detail=True면 (거리, 짝 이름)."""
     ft = np.zeros(6)
-    return min(mujoco.mj_geomDistance(m, d, a, b, 0.3, ft) for a in a_ids for b in b_ids)
+    best, nm = 1e9, ""
+    for a, b in self_pairs(m):
+        r = mujoco.mj_geomDistance(m, d, a, b, 0.3, ft)
+        if r < best:
+            best, nm = r, f"{m.geom(a).name}–{m.geom(b).name}"
+    return (best, nm) if detail else best
 
 
 def arm_body_ids(m) -> set[int]:
@@ -345,8 +387,18 @@ def cartesian_path(m, d, q_start, p0, R0, p1, R1, n=240):
     return np.array(qs), worst
 
 
+# v1.4 무게별 J3(들어올림) 각속도 상한 rad/s. 무거운 모니터에서 비상 정지 제동 토크 + 스프링 오차 몫이
+# J3 연속 정격 52 N·m 안에 들도록(D07 4-1절). 제어기는 설치 때 맞춘 스프링 설정값으로 모니터 무게를 안다. 6 kg 이하는 제한 없음
+J3_CAP_KG = [(6.0, W_ANG * 0.96), (7.0, 0.22), (8.0, 0.20), (10.0, 0.17)]
+
+
+def j3_cap(kg: float) -> float:
+    xs, ys = zip(*J3_CAP_KG)
+    return float(np.interp(kg, xs, ys)) if kg > xs[0] else W_ANG * 0.96
+
+
 def time_parameterize(m, d, Q: np.ndarray, slow_z=SAFE_LOW_Z + 0.006, band=0.030, t_acc=0.25,
-                      v=V_LIN * 0.85, w=W_ANG * 0.96, vd=V_DESC * 0.90):
+                      v=V_LIN * 0.85, w=W_ANG * 0.96, vd=V_DESC * 0.90, kg: float | None = None):
     """관절 경로 Q(n×6)에 시간을 붙인다. 화면 직선·각속도, 관절 각속도, 0.90 m 아래 하강 속도 상한 + 가감속.
 
     여유: 직선 속도 85%(서보 추종 넘침 약 11% 몫), 각속도 96%, 하강 90%. 0.90 m 위 30 mm 구간에서
@@ -367,7 +419,7 @@ def time_parameterize(m, d, Q: np.ndarray, slow_z=SAFE_LOW_Z + 0.006, band=0.030
         dp = np.linalg.norm(P[i] - P[i - 1])
         dth = np.linalg.norm(rot_err(Rs[i], Rs[i - 1]))
         dq = np.max(np.abs(Q[i] - Q[i - 1]))
-        cand = [dp / v, dth / w, dq / w]
+        cand = [dp / v, dth / w, dq / w, abs(Q[i][2] - Q[i - 1][2]) / min(w, j3_cap(MONITOR_KG if kg is None else kg))]
         if Z[i] < Z[i - 1]:
             zm = 0.5 * (Z[i] + Z[i - 1])
             k = min(1.0, max(0.0, (zm - slow_z) / band))

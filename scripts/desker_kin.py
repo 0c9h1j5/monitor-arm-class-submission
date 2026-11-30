@@ -22,6 +22,7 @@ def geometry(m: mujoco.MjModel) -> dict:
         "B": np.array([base[0], base[1], base[2] + m.body_pos[m.body("j1_link").id][2]]),  # J1 축 위 아래팔 높이 점
         "La": float(m.body_pos[m.body("j2_link").id][0]),
         "Lp": float(m.body_pos[m.body("head_post").id][0]),
+        "h": float(m.body_pos[m.body("j4_swivel").id][2]),  # 끝판 축 → 머리 팔(J4 출력 플랜지 위) 높이(v1.4)
         "c": float(m.body_pos[m.body("j5_tilt").id][0]),
         "a5": float(-m.body_pos[m.body("j5_tilt").id][1]),
         "b": float(-m.body_pos[m.body("monitor_mount").id][1]),
@@ -57,7 +58,7 @@ def dh_table(g: dict) -> list[tuple]:
         ("J2 팔꿈치 yaw", "q2", 0.0, 0.0, math.pi / 2, 0.0),
         ("J3 평행사변형 pitch", "q3", 0.0, g["Lp"], 0.0, 0.0),
         ("J3' 끝판(종속, = −q3)", "−q3", 0.0, 0.0, -math.pi / 2, 0.0),
-        ("J4 스위블 yaw", "q4", 0.0, 0.0, math.pi / 2, -math.pi / 2),
+        ("J4 스위블 yaw", "q4", g["h"], 0.0, math.pi / 2, -math.pi / 2),
         ("J5 틸트 pitch", "q5", g["c"], 0.0, math.pi / 2, math.pi / 2),
         ("J6 피벗 roll", "q6", -g["b"], 0.0, 0.0, 0.0),
     ]
@@ -85,7 +86,7 @@ def ik(g: dict, p: np.ndarray, R: np.ndarray):
     r = math.atan2(Ryr[0, 2], Ryr[0, 0])
     O = p - R @ np.array([0, -g["e"], 0])
     T5 = O - Rz(psi) @ Rx(t) @ np.array([0, -g["b"], 0])
-    H = T5 - Rz(psi) @ np.array([g["c"], -g["a5"], 0])
+    H = T5 - Rz(psi) @ np.array([g["c"], -g["a5"], 0]) - np.array([0.0, 0.0, g["h"]])  # 평행사변형 끝 핀
     dz = H[2] - g["B"][2]
     if abs(dz) > g["Lp"]:
         return [], H

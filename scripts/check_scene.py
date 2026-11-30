@@ -65,15 +65,17 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
     elbow = d.xpos[m.body("j2_link").id]
     lean = key == "lean_forward"  # v1.3: 숙이기는 거북목 경고 정지 자세(R-18). R-01~R-04 대상이 아니다
     ok = (ok_pose or lean) and ok_r10 and tof_ok
+    lean = key == "lean_forward"
+    tag = "참고, R-01~R-03 적용 제외: R-18 거북목 정지 자세" if lean else None
     print(
-        f"[{key:12s}] {'PASS' if ok else 'FAIL'} | 거리 {pm['dist_m']:.3f} m (R-01) | "
-        f"{pm['ref_label']} {pm['meas_z']:.3f}/목표 {pm['target_z']:.3f} m (오차 {pm['height_err_mm']:.1f} mm, R-02) | "
-        f"각도차 {pm['angle_deg']:.1f}도 (R-03) | 피벗 {pm['roll_deg']:.0f}도"
+        f"[{key:12s}] {'PASS' if ok else 'FAIL'}{' (R-18 판정)' if lean else ''} | 거리 {pm['dist_m']:.3f} m ({tag or 'R-01'}) | "
+        f"{pm['ref_label']} {pm['meas_z']:.3f}/목표 {pm['target_z']:.3f} m (오차 {pm['height_err_mm']:.1f} mm, {'참고' if lean else 'R-02'}) | "
+        f"각도차 {pm['angle_deg']:.1f}도 ({'참고' if lean else 'R-03'}) | 피벗 {pm['roll_deg']:.0f}도"
     )
     print(
         f"{'':15s}책상여유 {cl['desk_mm']:.0f} mm · 가상벽 여유 {cl['wall_mm']:.0f} mm({cl['wall_geom']}) · "
         f"접촉 {d.ncon}건 (R-10, R-15) | 팔꿈치 (x {elbow[0]:.3f}, y {elbow[1]:.3f}) · "
-        f"하부링크–모니터 {A.self_clearance(m, d) * 1000:.0f} mm"
+        f"자기 여유 {A.self_clearance(m, d) * 1000:.0f} mm(링크·머리·모니터)"
     )
     tof_txt = " ".join(
         f"{s.replace('tof_', '')} {tof[s] * 1000:.0f}" if np.isfinite(tof[s]) else f"{s.replace('tof_', '')} -"
@@ -90,7 +92,7 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
         sc = A.self_clearance(m, d) * 1000
         record("R-18", f"{key}: 거북목 경고 정지 자세 벽 {cl['wall_mm']:.0f} mm · 자기 {sc:.0f} mm · 접촉 {d.ncon} "
                        f"(참고 거리 {pm['dist_m']:.3f} m · 높이 오차 {pm['height_err_mm']:.1f} mm · 각도 {pm['angle_deg']:.1f}°)",
-               cl["wall_mm"] >= 80.0 and sc >= 5.0 - 0.5 and d.ncon == 0)
+               cl["wall_mm"] >= 80.0 and sc >= 5.0 and d.ncon == 0)
     else:
         record("R-01", f"{key}: {pm['dist_m']:.3f} m", 0.50 <= pm["dist_m"] <= 0.70)
         record("R-02", f"{key}: {pm['height_err_mm']:.1f} mm", pm["height_err_mm"] <= 15.0)
