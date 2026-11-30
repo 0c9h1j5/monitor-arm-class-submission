@@ -20,7 +20,7 @@ import armlib as A
 
 ALPHA = 2.0  # rad/s², 가감속 가정
 # sim_safety.py ⑧ 정지 버튼 세 경우 중 관절별 최대 (D07 R-09)
-BRAKE_PEAK = np.array([29.5, 27.3, 44.1, 13.8, 3.6, 8.7])  # 모니터 6 kg 기준(v1.3 확정 모듈, τ_b J1 32·J2~J5 28·J6 40 ms)
+BRAKE_PEAK = np.array([25.6, 26.0, 44.1, 12.2, 3.2, 7.9])  # 모니터 6 kg 기준 sim_safety ⑧ 세 경우 최대(v1.4 장면, τ_b J1 32·J2~J5 28·J6 55 ms)
 
 MOTORS = [
     # 관절, 모델, 정격, 가감속 최대, 순간 최대, 최고 속도 rpm, 전압, 무게 kg, 외형, 브레이크, 값(추정), 출처

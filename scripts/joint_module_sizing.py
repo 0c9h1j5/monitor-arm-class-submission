@@ -1,5 +1,9 @@
 """코봇 관절 모듈 기준 관절별 필요 토크를 두 팔 길이로 다시 계산하고 등급별 후보에서 추천을 고른다 (D06 1-5절).
 
+v1.4 주의: 이 스크립트는 v0.10 모듈 고르기 단계의 **어림 계산**이다(관절 하나씩 대각 관성 × 속도 ÷ 제동 시정수, 임의 자세 2,000개).
+관절끼리의 관성 결합·코리올리·동시 제동을 넣지 않아 실제 상한을 보장하지 않는다. D06 1-5절 표는 v0.10 이력으로 고정했고,
+지금 모듈 판정은 scripts/load_sweep.py(전 관절이 함께 움직이는 장면에서 정지 버튼 동적 제동을 그대로 돌린 값, 2~10 kg)를 쓴다.
+
 - 경우 A: 지금 장면(아래팔 0.21 + 윗팔 0.57 + 머리 팔 0.36 = 1.14 m)
 - 경우 B: 데스커 길이(아래팔 0.20 + 윗팔 0.18 + 머리 팔 0.063 = 0.443 m) + 서기 때 모션데스크 210 mm 상승.
   모션데스크는 책상과 팔을 같이 올리므로 관절 토크에는 영향이 없다. 링크·모터 질량은 A와 같게 두었다(보수적).
@@ -28,10 +32,10 @@ SIM_BRAKE_A = np.array([29.5, 27.3, 44.1, 13.8, 3.6, 8.7])  # sim_safety.py ⑧ 
 # 등급별 코봇 관절 모듈 후보: (등급, 모델, 정격, 순간 최대, 외경 mm, 길이 mm, 무게 kg, 브레이크, 토크 감지, 값, 출처)
 # 길이·무게·값의 "추정"은 데이터시트에서 못 찾은 값이다.
 MODULES = [
-    (10, "ZeroErr eRob70 I 1:100", 10, 70, 70, "약 60(추정)", 0.8, "마찰식 내장", "전류 기반(가상 토크 센서)", "$1,670",
+    (10, "ZeroErr eRob70 I 1:100", 10, 70, 70, 71, 0.88, "마찰식 내장", "전류 기반(가상 토크 센서)", "$1,670",
      "https://rcdrone.top/products/zeroerr-erob-70-i-motor"),
     (10, "Rozum RDrive 50", 11, 28, 50, "추정 80", "추정 0.5", "확인 필요", "전류 기반", "$2,399(리셀러)", "https://rozum.com/tpl/pdf/RDrive_50-85.pdf"),
-    (30, "ZeroErr eRob80 I 1:100", 31, 143, 80, "약 75(추정)", 1.03, "마찰식 내장", "전류 기반(가상 토크 센서)", "약 $1,900(추정)",
+    (30, "ZeroErr eRob80 I 1:100", 31, 143, 80, 84.2, 1.03, "마찰식 내장", "전류 기반(가상 토크 센서)", "약 $1,900(추정)",
      "https://en.zeroerr.cn/rotary_actuators/erob80i"),
     (30, "ZeroErr eRob90 T 1:50", 33, 127, 90, "약 99(추정, I형 99)", 2.6, "마찰식 내장", "관절 토크 센서 선택", "견적",
      "https://rcdrone.top/products/zeroerr-erob-90-t-motor"),
@@ -105,10 +109,11 @@ def need(m: mujoco.MjModel, n: int = 2000) -> dict:
             "K6": out[6.0]["K"], "per_kg": per_kg}
 
 
-def pick(tq: float) -> tuple:
+def pick(tq: float, tq_max: float) -> tuple:
+    """정격 ≥ 정격 필요, 순간 최대 ≥ 순간 필요를 둘 다 만족하는 가장 작은 등급(v1.4: 순간 필요도 본다)."""
     for name in PICK:
         mo = next(x for x in MODULES if x[1] == name)
-        if mo[2] >= tq:
+        if mo[2] >= tq and mo[3] >= tq_max:
             return mo
     return MODULES[-1]
 
@@ -133,7 +138,7 @@ def main() -> None:
             pb = path[key][j]
             nr = r["static"][j] + max(r["acc"][j], pb)
             nm = r["need"][j]
-            mo = pick(nr)
+            mo = pick(nr, nm)
             est = "(추정)" if key == "B" else ""
             print(f"| {names[j]} | {r['static'][j]:.1f} | {r['acc'][j]:.1f} | {pb:.1f}{est} | {r['brk'][j]:.1f} | {nr:.1f} | {mo[1]} | "
                   f"{mo[2]} / {mo[3]} | {mo[2] / nr:.1f}배 | {mo[3] / nm:.1f}배 |")
