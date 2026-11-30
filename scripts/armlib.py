@@ -36,10 +36,10 @@ FIXED_ROTATING_GEOMS = ("j1_hub",)
 BOTTOM_TOFS = ("tof_bottom_l", "tof_bottom_r", "tof_bottom_portrait")
 REAR_TOFS = ("tof_head_rear", "tof_monitor_rear")
 JOINT_NAMES = ("j1_base_yaw", "j2_elbow_yaw", "j3_lift_pitch", "j4_swivel_yaw", "j5_tilt_pitch", "j6_pivot_roll")
-# 관절 모터 (확정 v1.3, D06 1-3절): J1·J4·J5 ZeroErr eRob80 1:100, J2 Rozum RDrive 60, J3 eRob90 1:100, J6 eRob70 1:100
-RATED = np.array([31.0, 39.0, 52.0, 31.0, 31.0, 10.0])  # 연속 정격
-PEAK = np.array([70.0, 54.0, 107.0, 70.0, 70.0, 36.0])  # 가감속(시작·정지) 최대. 평소 이동 판정, R-16 잔차 문턱(25%) 기준
-MOMENTARY = np.array([143.0, 54.0, 191.0, 143.0, 143.0, 70.0])  # 순간 최대(비상 정지). R-09 제동 판정 기준
+# 관절 모터 (확정 v1.3, D06 1-3절): J1·J4·J5 ZeroErr eRob80 1:100, J2 Rozum RDrive 60, J3 eRob110 I 1:100(v1.5, 주인 결정 2~10 kg), J6 eRob70 1:100
+RATED = np.array([31.0, 39.0, 87.0, 31.0, 31.0, 10.0])  # 연속 정격
+PEAK = np.array([70.0, 54.0, 204.0, 70.0, 70.0, 36.0])  # 가감속(시작·정지) 최대. 평소 이동 판정, R-16 잔차 문턱(25%) 기준
+MOMENTARY = np.array([143.0, 54.0, 369.0, 143.0, 143.0, 70.0])  # 순간 최대(비상 정지). R-09 제동 판정 기준
 # 장면은 gravcomp로 무게를 빼고 돌리므로, 남는 정지 부하(J3 스프링 조정 오차 1 kg = 5.6 N·m, J5 틸트 10 kg = 9.5 N·m)를 미리 뺀다
 STATIC_RESERVE = np.array([0.0, 0.0, 5.6, 0.0, 9.5, 0.2])
 TORQUE_LIMITS = MOMENTARY - STATIC_RESERVE  # 구동기 forcerange
@@ -389,7 +389,7 @@ def cartesian_path(m, d, q_start, p0, R0, p1, R1, n=240):
 
 # v1.4 무게별 J3(들어올림) 각속도 상한 rad/s. 무거운 모니터에서 비상 정지 제동 토크 + 스프링 오차 몫이
 # J3 연속 정격 52 N·m 안에 들도록(D07 4-1절). 제어기는 설치 때 맞춘 스프링 설정값으로 모니터 무게를 안다. 6 kg 이하는 제한 없음
-J3_CAP_KG = [(6.0, W_ANG * 0.96), (7.0, 0.22), (8.0, 0.20), (10.0, 0.17)]
+J3_CAP_KG = [(6.0, W_ANG * 0.96), (10.0, W_ANG * 0.96)]  # v1.5: J3 eRob110 I(연속 87 N·m)라 2~10 kg 모두 제한 없음(v1.4 eRob90 때 7 kg 0.22·8 kg 0.20·10 kg 0.17)
 
 
 def j3_cap(kg: float) -> float:

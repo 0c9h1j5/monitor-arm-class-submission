@@ -25,7 +25,7 @@ BODIES = ("arm_base",) + A.ARM_BODIES + ("desk",)
 MODULE = {  # 하우징 geom → 들어 있는 관절 모듈
     "base_pedestal": "J1 ZeroErr eRob80 I 1:100 (OD 80)",
     "j2_hub": "J2 Rozum RDrive 60 (OD 약 60 추정, 길이 88) + 소형 무여자 브레이크",
-    "j3_housing": "J3 ZeroErr eRob90 I 1:100 (OD 90)",
+    "j3_housing": "J3 ZeroErr eRob110 I 1:100 (OD 110)",
     "head_post_geom": "J4 ZeroErr eRob80 I 1:100 (OD 80)",
     "j5_housing": "J5 ZeroErr eRob80 I 1:100 (OD 80)",
     "j6_housing": "J6 ZeroErr eRob70 I 1:100 (OD 70)",
