@@ -8,14 +8,14 @@ register · 작성 1인 팀 · 상태 작성 · v0.1 · 5일차 기준
 |---|---|---|---|---|---|---|---|---|
 | D01 | 팀 차터 | [D01-charter.md](D01-charter.md) | 01 | 1인 팀 | 1인 팀 | 승인 | 머리말 없음 | — |
 | D02 | 문제 정의서 | [D02-problem.md](D02-problem.md) | 01 | 1인 팀 | 1인 팀 | 검토 | 머리말 없음 | 충돌 장면 추가(이번 PR) |
-| D03 | 요구사항 명세 | [D03-requirements.md](D03-requirements.md) | 02 | 1인 팀 | 1인 팀 | 검토 | 머리말 없음 | 확인 칸 T 번호, 시험 목록은 9일차 |
+| D03 | 요구사항 명세 | [D03-requirements.md](D03-requirements.md) | 02 | 1인 팀 | 1인 팀 | 검토 | 머리말 없음 | R-19(고정부 높이) 추가함. 확인 칸 T 번호, 시험 목록은 9일차 |
 | D04 | 요구사항 추적표 | 아직 없음 (R → F 표는 [functions.md](functions.md) 3절) | 02 | 1인 팀 | 1인 팀 | — | — | 9일차 시험 목록과 같이 |
 | D05 | 계획·WBS·위험 목록 | 아직 없음 (형태 선택 위험은 [concept.md](concept.md) 4절) | 02 | 1인 팀 | 1인 팀 | — | — | 9일차 상세 WBS |
 | D06 | 시스템 구조 | [D06-architecture.md](D06-architecture.md) 1~4절 | 03 | 1인 팀 | 1인 팀 | 초안 | v0.5 | 9일차 인터페이스 |
 | D07 | 장면 구성표 | [D07-scene.md](D07-scene.md), `scenes/monitor_arm.xml` | 03 | 1인 팀 | 1인 팀 | 초안 | v0.4 (장면 v3) | 6일차 기구, 7일차 센서 |
 | D08 | 안전 개념 | [D06-architecture.md](D06-architecture.md) 5절 | 03 | 1인 팀 | 1인 팀 | 초안 | v0.5 | 8일차 위험성 평가 |
 | — | 기능 분해서 | [functions.md](functions.md) | 03 ① | 1인 팀 | 1인 팀 | 작성 | v0.1 | 8일차 상태 기계 입력 |
-| — | 개념 설계서 | [concept.md](concept.md) | 03 ② | 1인 팀 | 1인 팀 | 작성 | v0.1 | 6일차 기구 설계 입력 |
+| — | 개념 설계서 | [concept.md](concept.md) | 03 ② | 1인 팀 | 1인 팀 | 검토 | v0.2 | ① 수직 다관절 6축 확정(R-19). 6일차 기구 설계 입력 |
 | — | 개발 환경 명세 | [env.md](env.md) | 03 | 과정 공통 | 1인 팀 | 작성 | v0.1 | MuJoCo 3.17.0으로 재확인 |
 | — | 산출물 목록 | register.md (이 문서) | 01 | 1인 팀 | 1인 팀 | 작성 | v0.1 | 날마다 갱신 |
 
