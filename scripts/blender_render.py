@@ -174,6 +174,8 @@ M = {
     "chair": mat("chair", (0.30, 0.31, 0.33), rough=0.6),
     "ghost": mat("ghost_shell", (0.95, 0.95, 0.96), rough=0.3, alpha=0.16),
     "ghost_bar": mat("ghost_bar", (0.75, 0.80, 0.86), rough=0.3, metal=0.3, alpha=0.30),
+    "cushion": mat("poron_cushion", (0.70, 0.71, 0.72), rough=0.95),
+    "ghost_cush": mat("ghost_cushion", (0.55, 0.35, 0.80), rough=0.9, alpha=0.22),
     "motor": mat("module_motor", (0.78, 0.45, 0.18), rough=0.35, metal=0.8),
     "reducer": mat("module_harmonic", (0.20, 0.52, 0.68), rough=0.35, metal=0.6),
     "brake": mat("module_brake", (0.70, 0.10, 0.12), rough=0.45),
@@ -187,7 +189,10 @@ def part_material(name):
         return M["desk_leg"]
     if name == "desk_top":
         return M["desk"]
-    if name in ("lower_arm", "head_arm", "lift_bar_top", "lift_bar_bottom", "arm_clamp"):
+    if name.startswith("cush_"):
+        return M["cushion"]
+    if name in ("lower_arm", "head_arm", "lift_bar_top", "lift_bar_top_a", "lift_bar_top_b",
+                "lift_bar_bottom", "arm_clamp"):
         return M["alu"]
     if name == "lift_actuator":
         return M["alu_dark"]
@@ -813,7 +818,7 @@ def clear(c):
 # ---------------------------------------------------------------- 내부(모듈·케이블)
 C_IN = coll("internals")
 MODULE_SPEC = {  # 하우징 → (관절, 모듈 OD mm)
-    "base_pedestal": ("J1", 80), "j2_hub": ("J2", 63), "j3_housing": ("J3", 110),
+    "base_pedestal": ("J1", 110), "j2_hub": ("J2", 63), "j3_housing": ("J3", 110),
     "head_post_geom": ("J4", 80), "j5_housing": ("J5", 80), "j6_housing": ("J6", 70),
 }
 
@@ -870,13 +875,26 @@ def build_internals():
 
 
 SHELL_PARTS = ["base_pedestal", "base_housing", "j1_hub", "lower_arm", "j2_hub", "j3_housing",
-               "head_post_geom", "head_arm", "j5_housing", "j5_hub", "j6_housing"]
+               "j4_post", "head_hub", "head_post_geom", "head_arm", "j5_housing", "j5_hub", "j6_housing"]
+CUSHIONS = [n for n in PARTS if n.startswith("cush_")]
+TOP_BARS = [n for n in PARTS if n.startswith("lift_bar")]
+# 관절 라벨에 쓰는 모듈 이름(geometry.json module 문자열을 사람이 읽기 좋게)
+MOD_LABEL = {
+    "base_pedestal": ("ZeroErr eRob110 I · 1:100 · 브레이크 포함", "eRob110 I"),
+    "j2_hub": ("Rozum RDrive 60 + 무여자 브레이크", "RDrive 60 + 브레이크"),
+    "j3_housing": ("ZeroErr eRob110 I · 1:100 · 브레이크 포함", "eRob110 I"),
+    "head_post_geom": ("ZeroErr eRob80 I · 1:100 · 브레이크 포함", "eRob80 I"),
+    "j5_housing": ("ZeroErr eRob80 I · 1:100 · 브레이크 포함", "eRob80 I"),
+    "j6_housing": ("ZeroErr eRob70 I · 1:100 · 브레이크 포함", "eRob70 I"),
+}
 
 
 def set_ghost(on):
     for n in SHELL_PARTS:
         PART_OBJ[n].data.materials[0] = M["ghost"] if on else part_material(n)
-    for n in ("lift_bar_top", "lift_bar_bottom"):
+    for n in CUSHIONS:
+        PART_OBJ[n].data.materials[0] = M["ghost_cush"] if on else part_material(n)
+    for n in TOP_BARS:
         PART_OBJ[n].data.materials[0] = M["ghost_bar"] if on else part_material(n)
     PART_OBJ["lift_actuator"].data.materials[0] = M["spring"] if on else part_material("lift_actuator")
 
@@ -953,9 +971,7 @@ if "joints" in JOBS:
     axis_arrows(loc)
     items = []
     for (jk, label, hous), col in zip(JOINTS, JOINT_COL):
-        mod = PARTS[hous]["module"].split(" (")[0].split(" ", 1)[1]
-        if hous == "j2_hub":
-            mod = "Rozum RDrive 60 + 무여자 브레이크"
+        mod = MOD_LABEL[hous][0]
         it = (label, mod, PART_OBJ[hous].matrix_world.translation, col)
         items.append(it + ("L",) if hous == "j5_housing" else it)
     callouts(items, label_w=0.24)
@@ -974,16 +990,15 @@ if "internal" in JOBS:
     set_camera(loc, tgt, 42)
     items = []
     for (jk, label, hous), col in zip(JOINTS, JOINT_COL):
-        items.append((label,
-                      PARTS[hous]["module"].split(" (")[0].split(" ", 1)[1].split(" 1:")[0].replace("ZeroErr ", "").split("(")[0] +
-                      (" + 브레이크" if hous == "j2_hub" else ""),
-                      PART_OBJ[hous].matrix_world.translation, col))
-    items.append(("스프링 평행사변형", "Ø24 막대 둘 · 40 mm 간격 · 가스 스프링", PART_OBJ["lift_actuator"].matrix_world.translation, (0.20, 0.62, 0.32)))
+        items.append((label, MOD_LABEL[hous][1], PART_OBJ[hous].matrix_world.translation, col))
+    items.append(("스프링 평행사변형", "Ø24 막대 둘(위 막대 3토막 굽음) · 가스 스프링", PART_OBJ["lift_actuator"].matrix_world.translation, (0.20, 0.62, 0.32)))
+    cm = PART_OBJ["cush_j3"].matrix_world
+    items.append(("충돌 쿠션 PORON 4.8 mm", "J3·팔꿈치(J2) 하우징 겉", cm @ Vector((0, -PARTS["cush_j3"]["size_m"][0], 0)), (0.55, 0.35, 0.80)))
     callouts(items, label_w=0.22)
     hud_title("내부 — 하우징 반투명", "모듈 = 모터 + 하모닉 감속기 + 무여자 브레이크(속빈 축으로 케이블 통과)")
-    legend([("케이블 경로", (0.98, 0.55, 0.05)), ("가스 스프링", (0.20, 0.72, 0.35)),
+    legend([("케이블 경로", (0.98, 0.55, 0.05)), ("PORON 쿠션 층", (0.55, 0.35, 0.80)), ("가스 스프링", (0.20, 0.72, 0.35)),
             ("무여자 브레이크", (0.70, 0.10, 0.12)), ("하모닉 감속기", (0.20, 0.52, 0.68)),
-            ("프레임리스 모터", (0.78, 0.45, 0.18))], u=0.80, v=0.05)
+            ("프레임리스 모터", (0.78, 0.45, 0.18))], u=0.47, v=0.03)
     render(os.path.join(OUT, "internal_cutaway.png"))
     hud_clear()
     clear(C_IN)
