@@ -1,23 +1,7 @@
 {
- "seated": [
-  "lift_bar_top(j3_lift)–head_arm(j4_swivel)",
-  "lift_bar_top(j3_lift)–j5_housing(j4_swivel)",
-  "lift_actuator(j3_lift)–j5_housing(j4_swivel)"
- ],
- "lean_forward": [
-  "lift_bar_top(j3_lift)–head_arm(j4_swivel)",
-  "lift_bar_top(j3_lift)–j5_housing(j4_swivel)",
-  "lift_bar_top(j3_lift)–j5_hub(j5_tilt)",
-  "lift_bar_bottom(j3_lift)–j5_housing(j4_swivel)",
-  "lift_actuator(j3_lift)–j5_housing(j4_swivel)"
- ],
- "reclined": [
-  "lift_bar_top(j3_lift)–head_arm(j4_swivel)",
-  "j5_housing(j4_swivel)–j6_housing(monitor_mount)"
- ],
+ "seated": [],
+ "lean_forward": [],
+ "reclined": [],
  "standing": [],
- "portrait": [
-  "lift_bar_top(j3_lift)–head_arm(j4_swivel)",
-  "j5_housing(j4_swivel)–j6_housing(monitor_mount)"
- ]
+ "portrait": []
 }

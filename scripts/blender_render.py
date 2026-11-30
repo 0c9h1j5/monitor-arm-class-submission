@@ -159,8 +159,8 @@ def flat(name, color, alpha=1.0):
 
 
 M = {
-    "white": mat("matte_white", (0.86, 0.86, 0.85), rough=0.55, coat=0.05),
-    "alu": mat("aluminum", (0.80, 0.81, 0.83), rough=0.30, metal=1.0),
+    "white": mat("matte_white", (0.88, 0.88, 0.87), rough=0.72),
+    "alu": mat("aluminum", (0.80, 0.81, 0.82), rough=0.36, metal=1.0),
     "alu_dark": mat("aluminum_dark", (0.42, 0.43, 0.45), rough=0.35, metal=1.0),
     "black": mat("black_panel", (0.03, 0.03, 0.035), rough=0.35),
     "monitor": mat("monitor_back", (0.07, 0.07, 0.075), rough=0.45),
@@ -224,14 +224,14 @@ def mesh_obj(name, verts, faces, material=None, c=None, smooth=False):
     return link(o, c)
 
 
-def box_mesh(name, hx, hy, hz, material=None, c=None, bevel=0.0):
+def box_mesh(name, hx, hy, hz, material=None, c=None, bevel=0.0, cap=0.45, seg=4):
     v = [(sx * hx, sy * hy, sz * hz) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
     f = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
     o = mesh_obj(name, v, f, material, c)
     if bevel > 0:
         b = o.modifiers.new("bevel", "BEVEL")
-        b.width = min(bevel, 0.45 * min(hx, hy, hz))
-        b.segments = 4
+        b.width = min(bevel, cap * min(hx, hy, hz))
+        b.segments = seg
         b.limit_method = "NONE"
         o.data.shade_smooth()
         o.modifiers.new("wn", "WEIGHTED_NORMAL").keep_sharp = True
@@ -252,7 +252,7 @@ def cyl_mesh(name, r, hz, material=None, c=None, n=48, bevel=0.0, z0=None, z1=No
     if bevel > 0:
         b = o.modifiers.new("bevel", "BEVEL")
         b.width = min(bevel, 0.45 * r, 0.45 * (z1 - z0))
-        b.segments = 4
+        b.segments = 6
         b.limit_method = "ANGLE"
         b.angle_limit = math.radians(50)
     o.data.shade_smooth()
@@ -346,9 +346,14 @@ for name, p in PARTS.items():
         bev = 0.0015 if name.startswith("desk") else min(0.006, 0.4 * min(s))
         if name in ("monitor_screen", "base_cam_panel"):
             bev = 0.0
-        o = box_mesh(name, s[0], s[1], s[2], m, C_ARM, bevel=bev)
+        if name in ("lower_arm", "head_arm"):  # 데스커식 납작한 알루미늄 압출: 긴 모서리를 크게 굴림
+            o = box_mesh(name, s[0], s[1], s[2], m, C_ARM, bevel=0.6 * min(s), cap=0.95, seg=8)
+        elif name == "base_housing":
+            o = box_mesh(name, s[0], s[1], s[2], m, C_ARM, bevel=0.012, seg=6)
+        else:
+            o = box_mesh(name, s[0], s[1], s[2], m, C_ARM, bevel=bev)
     elif p["type"] == "cylinder":
-        bev = 0.0 if name in ("clamp_cam_lens", "webcam_lens_geom") else min(0.006, 0.3 * s[1])
+        bev = 0.0 if name in ("clamp_cam_lens", "webcam_lens_geom") else min(0.014, 0.3 * s[0], 0.35 * s[1])
         o = cyl_mesh(name, s[0], s[1], m, C_ARM, bevel=bev)
     else:
         o = capsule_mesh(name, s[0], s[1], m, C_ARM)
@@ -414,18 +419,24 @@ def interp_frames(p0, p1, s, info):
 
 
 # ---------------------------------------------------------------- 화면 글자(경고)
-SCREEN_TXT = text_obj("screen_warning", "거북목 경고\n화면에서 조금 물러나세요", 0.045, (1, 1, 1), C_ARM, align="CENTER")
+# 숙이기: 화면 위쪽에 주황 경고 배너(모니터 화면 좌표, 화면은 −Y를 봄)
+BANNER = box_mesh("warn_banner", 0.285, 0.0005, 0.062, flat("banner", (0.98, 0.55, 0.08)), C_ARM)
+BANNER.parent = PART_OBJ["monitor_screen"]
+BANNER.matrix_parent_inverse = Matrix.Identity(4)
+BANNER.location = (0, -0.0016, 0.098)
+BANNER.visible_shadow = False
+SCREEN_TXT = text_obj("screen_warning", "거북목 경고\n조금 물러나 앉으세요", 0.046, (0.12, 0.06, 0.0), C_ARM, align="CENTER")
 SCREEN_TXT.parent = PART_OBJ["monitor_screen"]
 SCREEN_TXT.matrix_parent_inverse = Matrix.Identity(4)
-SCREEN_TXT.location = (0, -0.0025, 0.0)
+SCREEN_TXT.location = (0, -0.0025, 0.104)
 SCREEN_TXT.rotation_euler = (math.radians(90), 0, 0)
 SCREEN_TXT.data.align_y = "CENTER"
 
 
 def set_screen(pose):
     warn = pose == "lean_forward"
-    PART_OBJ["monitor_screen"].data.materials[0] = M["screen_warn"] if warn else M["screen"]
     SCREEN_TXT.hide_render = not warn
+    BANNER.hide_render = not warn
 
 
 # ---------------------------------------------------------------- 스튜디오(배경·조명)
@@ -802,7 +813,7 @@ def clear(c):
 # ---------------------------------------------------------------- 내부(모듈·케이블)
 C_IN = coll("internals")
 MODULE_SPEC = {  # 하우징 → (관절, 모듈 OD mm)
-    "base_pedestal": ("J1", 80), "j2_hub": ("J2", 60), "j3_housing": ("J3", 90),
+    "base_pedestal": ("J1", 80), "j2_hub": ("J2", 63), "j3_housing": ("J3", 110),
     "head_post_geom": ("J4", 80), "j5_housing": ("J5", 80), "j6_housing": ("J6", 70),
 }
 
@@ -899,11 +910,9 @@ if "check" in JOBS:
         dg = bpy.context.evaluated_depsgraph_get()
         trees = {}
         for n, o in PART_OBJ.items():
-            ev = o.evaluated_get(dg)
-            me = ev.to_mesh()
-            me.transform(o.matrix_world)
-            trees[n] = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
-            ev.to_mesh_clear()
+            me = o.data  # 모서리 라운드(모디파이어) 전 json 치수 그대로의 메시
+            mw = o.matrix_world
+            trees[n] = BVHTree.FromPolygons([mw @ v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
         hits = []
         names = list(PART_OBJ)
         for i, a in enumerate(names):
@@ -946,7 +955,7 @@ if "joints" in JOBS:
     for (jk, label, hous), col in zip(JOINTS, JOINT_COL):
         mod = PARTS[hous]["module"].split(" (")[0].split(" ", 1)[1]
         if hous == "j2_hub":
-            mod = "Rozum RDrive 60 + 소형 브레이크"
+            mod = "Rozum RDrive 60 + 무여자 브레이크"
         it = (label, mod, PART_OBJ[hous].matrix_world.translation, col)
         items.append(it + ("L",) if hous == "j5_housing" else it)
     callouts(items, label_w=0.24)
@@ -966,7 +975,7 @@ if "internal" in JOBS:
     items = []
     for (jk, label, hous), col in zip(JOINTS, JOINT_COL):
         items.append((label,
-                      PARTS[hous]["module"].split(" (")[0].split(" ", 1)[1].split(" I ")[0].replace("ZeroErr ", "") +
+                      PARTS[hous]["module"].split(" (")[0].split(" ", 1)[1].split(" 1:")[0].replace("ZeroErr ", "").split("(")[0] +
                       (" + 브레이크" if hous == "j2_hub" else ""),
                       PART_OBJ[hous].matrix_world.translation, col))
     items.append(("스프링 평행사변형", "Ø24 막대 둘 · 40 mm 간격 · 가스 스프링", PART_OBJ["lift_actuator"].matrix_world.translation, (0.20, 0.62, 0.32)))
