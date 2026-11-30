@@ -1,0 +1,648 @@
+{
+ "seated": {
+  "joints": {
+   "j1_base_yaw": {
+    "deg": -18.86,
+    "rad": -0.3291,
+    "axis_world": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "anchor_world": [
+     0.0,
+     0.32,
+     0.895
+    ],
+    "range_deg": [
+     -174.8,
+     174.8
+    ]
+   },
+   "j2_elbow_yaw": {
+    "deg": -157.21,
+    "rad": -2.7438,
+    "axis_world": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "anchor_world": [
+     0.19873,
+     0.25213,
+     0.895
+    ],
+    "range_deg": [
+     -174.8,
+     174.8
+    ]
+   },
+   "j3_lift_pitch": {
+    "deg": 10.73,
+    "rad": 0.1872,
+    "axis_world": [
+     -0.06864,
+     0.99764,
+     0.0
+    ],
+    "anchor_world": [
+     0.19873,
+     0.25213,
+     0.895
+    ],
+    "range_deg": [
+     -20.1,
+     80.2
+    ]
+   },
+   "j4_swivel_yaw": {
+    "deg": -3.94,
+    "rad": -0.0687,
+    "axis_world": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "anchor_world": [
+     -0.35999,
+     0.21369,
+     1.00108
+    ],
+    "range_deg": [
+     -90.0,
+     90.0
+    ]
+   },
+   "j5_tilt_pitch": {
+    "deg": -11.46,
+    "rad": -0.2,
+    "axis_world": [
+     1.0,
+     -1e-05,
+     -0.0
+    ],
+    "anchor_world": [
+     1e-05,
+     0.21369,
+     1.00108
+    ],
+    "range_deg": [
+     -69.9,
+     69.9
+    ]
+   },
+   "j6_pivot_roll": {
+    "deg": 0.0,
+    "rad": 0.0,
+    "axis_world": [
+     1e-05,
+     0.98007,
+     -0.19867
+    ],
+    "anchor_world": [
+     1e-05,
+     0.14998,
+     1.014
+    ],
+    "range_deg": [
+     -180.0,
+     180.0
+    ]
+   }
+  },
+  "follower_j3b_deg": -10.73,
+  "monitor_center": [
+   0.0,
+   0.102,
+   1.0237
+  ],
+  "screen_normal": [
+   -0.0,
+   -0.9801,
+   0.1987
+  ],
+  "eye_center": [
+   0.0,
+   -0.486,
+   1.2
+  ],
+  "obj": "poses/seated.obj"
+ },
+ "lean_forward": {
+  "joints": {
+   "j1_base_yaw": {
+    "deg": -14.46,
+    "rad": -0.2524,
+    "axis_world": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "anchor_world": [
+     0.0,
+     0.32,
+     0.895
+    ],
+    "range_deg": [
+     -174.8,
+     174.8
+    ]
+   },
+   "j2_elbow_yaw": {
+    "deg": -163.89,
+    "rad": -2.8604,
+    "axis_world": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "anchor_world": [
+     0.20335,
+     0.26756,
+     0.895
+    ],
+    "range_deg": [
+     -174.8,
+     174.8
+    ]
+   },
+   "j3_lift_pitch": {
+    "deg": 8.62,
+    "rad": 0.1504,
+    "axis_world": [
+     -0.02879,
+     0.99959,
+     0.0
+    ],
+    "anchor_world": [
+     0.20335,
+     0.26756,
+     0.895
+    ],
+    "range_deg": [
+     -20.1,
+     80.2
+    ]
+   },
+   "j4_swivel_yaw": {
+    "deg": -1.64,
+    "rad": -0.0287,
+    "axis_world": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "anchor_world": [
+     -0.35999,
+     0.25133,
+     0.98041
+    ],
+    "range_deg": [
+     -90.0,
+     90.0
+    ]
+   },
+   "j5_tilt_pitch": {
+    "deg": -11.94,
+    "rad": -0.2084,
+    "axis_world": [
+     1.0,
+     9e-05,
+     0.0
+    ],
+    "anchor_world": [
+     1e-05,
+     0.25137,
+     0.98041
+    ],
+    "range_deg": [
+     -69.9,
+     69.9
+    ]
+   },
+   "j6_pivot_roll": {
+    "deg": -0.0,
+    "rad": -0.0,
+    "axis_world": [
+     -9e-05,
+     0.97836,
+     -0.20689
+    ],
+    "anchor_world": [
+     2e-05,
+     0.18777,
+     0.99385
+    ],
+    "range_deg": [
+     -180.0,
+     180.0
+    ]
+   }
+  },
+  "follower_j3b_deg": -8.62,
+  "monitor_center": [
+   0.0,
+   0.1398,
+   1.004
+  ],
+  "screen_normal": [
+   0.0001,
+   -0.9784,
+   0.2069
+  ],
+  "eye_center": [
+   0.0,
+   -0.2834,
+   1.1517
+  ],
+  "obj": "poses/lean_forward.obj"
+ },
+ "reclined": {
+  "joints": {
+   "j1_base_yaw": {
+    "deg": -47.53,
+    "rad": -0.8295,
+    "axis_world": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "anchor_world": [
+     0.0,
+     0.32,
+     0.895
+    ],
+    "range_deg": [
+     -174.8,
+     174.8
+    ]
+   },
+   "j2_elbow_yaw": {
+    "deg": -105.05,
+    "rad": -1.8334,
+    "axis_world": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "anchor_world": [
+     0.1418,
+     0.16511,
+     0.895
+    ],
+    "range_deg": [
+     -174.8,
+     174.8
+    ]
+   },
+   "j3_lift_pitch": {
+    "deg": 7.34,
+    "rad": 0.1281,
+    "axis_world": [
+     -0.46062,
+     0.8876,
+     -0.0
+    ],
+    "anchor_world": [
+     0.1418,
+     0.16511,
+     0.895
+    ],
+    "range_deg": [
+     -20.1,
+     80.2
+    ]
+   },
+   "j4_swivel_yaw": {
+    "deg": -27.42,
+    "rad": -0.4786,
+    "axis_world": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "anchor_world": [
+     -0.35998,
+     -0.0953,
+     0.96782
+    ],
+    "range_deg": [
+     -90.0,
+     90.0
+    ]
+   },
+   "j5_tilt_pitch": {
+    "deg": 5.16,
+    "rad": 0.09,
+    "axis_world": [
+     1.0,
+     9e-05,
+     0.0
+    ],
+    "anchor_world": [
+     2e-05,
+     -0.09526,
+     0.96782
+    ],
+    "range_deg": [
+     -69.9,
+     69.9
+    ]
+   },
+   "j6_pivot_roll": {
+    "deg": 0.0,
+    "rad": 0.0,
+    "axis_world": [
+     -9e-05,
+     0.99595,
+     0.08988
+    ],
+    "anchor_world": [
+     2e-05,
+     -0.16,
+     0.96198
+    ],
+    "range_deg": [
+     -180.0,
+     180.0
+    ]
+   }
+  },
+  "follower_j3b_deg": -7.34,
+  "monitor_center": [
+   0.0,
+   -0.2088,
+   0.9576
+  ],
+  "screen_normal": [
+   0.0001,
+   -0.996,
+   -0.0899
+  ],
+  "eye_center": [
+   0.0,
+   -0.7488,
+   0.9977
+  ],
+  "obj": "poses/reclined.obj"
+ },
+ "standing": {
+  "joints": {
+   "j1_base_yaw": {
+    "deg": -101.44,
+    "rad": -1.7705,
+    "axis_world": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "anchor_world": [
+     0.0,
+     0.32,
+     0.895
+    ],
+    "range_deg": [
+     -174.8,
+     174.8
+    ]
+   },
+   "j2_elbow_yaw": {
+    "deg": -92.58,
+    "rad": -1.6158,
+    "axis_world": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "anchor_world": [
+     -0.04166,
+     0.11417,
+     0.895
+    ],
+    "range_deg": [
+     -174.8,
+     174.8
+    ]
+   },
+   "j3_lift_pitch": {
+    "deg": 54.85,
+    "rad": 0.9574,
+    "axis_world": [
+     0.24227,
+     0.97021,
+     0.0
+    ],
+    "anchor_world": [
+     -0.04166,
+     0.11417,
+     0.895
+    ],
+    "range_deg": [
+     -20.1,
+     80.2
+    ]
+   },
+   "j4_swivel_yaw": {
+    "deg": 14.02,
+    "rad": 0.2447,
+    "axis_world": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "anchor_world": [
+     -0.36,
+     0.19367,
+     1.36109
+    ],
+    "range_deg": [
+     -90.0,
+     90.0
+    ]
+   },
+   "j5_tilt_pitch": {
+    "deg": -11.46,
+    "rad": -0.2,
+    "axis_world": [
+     1.0,
+     -1e-05,
+     0.0
+    ],
+    "anchor_world": [
+     -0.0,
+     0.19367,
+     1.36109
+    ],
+    "range_deg": [
+     -69.9,
+     69.9
+    ]
+   },
+   "j6_pivot_roll": {
+    "deg": -0.0,
+    "rad": -0.0,
+    "axis_world": [
+     1e-05,
+     0.98007,
+     -0.19867
+    ],
+    "anchor_world": [
+     -0.0,
+     0.12996,
+     1.374
+    ],
+    "range_deg": [
+     -180.0,
+     180.0
+    ]
+   }
+  },
+  "follower_j3b_deg": -54.85,
+  "monitor_center": [
+   -0.0,
+   0.0819,
+   1.3837
+  ],
+  "screen_normal": [
+   -0.0,
+   -0.9801,
+   0.1987
+  ],
+  "eye_center": [
+   0.0,
+   -0.506,
+   1.56
+  ],
+  "obj": "poses/standing.obj"
+ },
+ "portrait": {
+  "joints": {
+   "j1_base_yaw": {
+    "deg": -32.78,
+    "rad": -0.5722,
+    "axis_world": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "anchor_world": [
+     0.0,
+     0.32,
+     0.895
+    ],
+    "range_deg": [
+     -174.8,
+     174.8
+    ]
+   },
+   "j2_elbow_yaw": {
+    "deg": -148.09,
+    "rad": -2.5847,
+    "axis_world": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "anchor_world": [
+     0.17655,
+     0.20629,
+     0.895
+    ],
+    "range_deg": [
+     -174.8,
+     174.8
+    ]
+   },
+   "j3_lift_pitch": {
+    "deg": 19.7,
+    "rad": 0.3439,
+    "axis_world": [
+     0.01531,
+     0.99988,
+     0.0
+    ],
+    "anchor_world": [
+     0.17655,
+     0.20629,
+     0.895
+    ],
+    "range_deg": [
+     -20.1,
+     80.2
+    ]
+   },
+   "j4_swivel_yaw": {
+    "deg": 0.88,
+    "rad": 0.0154,
+    "axis_world": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "anchor_world": [
+     -0.36001,
+     0.2145,
+     1.08718
+    ],
+    "range_deg": [
+     -90.0,
+     90.0
+    ]
+   },
+   "j5_tilt_pitch": {
+    "deg": -6.87,
+    "rad": -0.1199,
+    "axis_world": [
+     1.0,
+     9e-05,
+     0.0
+    ],
+    "anchor_world": [
+     -1e-05,
+     0.21454,
+     1.08718
+    ],
+    "range_deg": [
+     -69.9,
+     69.9
+    ]
+   },
+   "j6_pivot_roll": {
+    "deg": 89.99,
+    "rad": 1.5707,
+    "axis_world": [
+     -9e-05,
+     0.99282,
+     -0.11961
+    ],
+    "anchor_world": [
+     -1e-05,
+     0.15,
+     1.09496
+    ],
+    "range_deg": [
+     -180.0,
+     180.0
+    ]
+   }
+  },
+  "follower_j3b_deg": -19.7,
+  "monitor_center": [
+   -0.0,
+   0.1014,
+   1.1008
+  ],
+  "screen_normal": [
+   0.0001,
+   -0.9928,
+   0.1196
+  ],
+  "eye_center": [
+   0.0,
+   -0.486,
+   1.2
+  ],
+  "obj": "poses/portrait.obj"
+ },
+ "_note": "lean_forward는 숙이기(거북목) 목표까지 가지 않고 벽·자기 여유 한계에서 멈춘 자세다(R-18). J3' 끝판(j3b_follow)은 평행사변형 종속 관절로 항상 −J3다."
+}

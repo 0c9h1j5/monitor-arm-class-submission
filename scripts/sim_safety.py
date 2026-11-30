@@ -644,12 +644,14 @@ def sc_rear(sim: Sim):
 
 
 def _torque_case(sim: Sim, fast):
-    sim.setup("seated", items={"test_obstacle": [-0.49, 0.17, A.DESK_Z]})  # 데스커형: 왼쪽으로 옮기면 머리 끝판(x -0.36)이 앞장서 책 더미에 걸린다
-    q0 = A.q6(sim.m.key_qpos[sim.m.key("seated").id])
+    # v1.3: 앉기는 팔이 접혀 옆으로 20 mm밖에 못 가서(자기 여유·가상 벽), 팔을 편 기대 눕기에서 화면을 왼쪽으로 옮긴다.
+    # 머리 끝판(x -0.36)이 앞장서 40 mm 뒤 책 더미에 걸린다. 컵·스피커는 오른쪽으로 치워 둔다
+    sim.setup("reclined", items={"test_obstacle": [-0.50, -0.095, A.DESK_Z], "item_mug": [0.42, -0.10, A.DESK_Z],
+                                 "item_speaker": [0.52, -0.15, A.DESK_Z]})
+    q0 = A.q6(sim.m.key_qpos[sim.m.key("reclined").id])
     p0, R0 = sim.pose_of(q0)
-    # 계획은 평소처럼 자기 여유 5 mm·가상 벽에서 자른다(팔꿈치 하우징이 모니터 뒤에 닿기 전). 책 더미는 그 안에 있다
     traj = concat([sim.line(q0, p0 + np.array([-0.15, 0, 0]), R0, "move", clip=True)])
-    res = sim.run("torque", traj, dict(lookat=[-0.35, 0.05, 1.0], dist=1.6, az=150, el=-12),
+    res = sim.run("torque", traj, dict(lookat=[-0.40, -0.10, 1.0], dist=1.6, az=150, el=-12),
                   "⑤ 옆으로 옮기다 머리 끝판이 책 더미에 걸림 → 토크 이상 정지·15 mm 되돌림 (R-16)", extra=1.2, fast=fast)
     ev = res.events[0] if res.events else None
     m = sim.m
@@ -742,8 +744,9 @@ def sc_preset(sim: Sim):
     return res_all, rows
 
 
-# 동적 제동 시정수: J1~J5 20 ms, J6 30 ms(피벗 모터 XM540 순간 토크 10.6 N·m 안으로). 0.005 rad/s 아래에서 브레이크 체결
-BRAKE = {"tau_b": np.array([0.020, 0.020, 0.020, 0.020, 0.020, 0.030]), "lock_qd": 0.005}
+# 동적 제동 시정수(v1.3 확정 모듈): J1 32 ms, J2~J5 28 ms, J6 40 ms. 제동 토크가 각 모듈 연속 정격 안에 들도록 늦췄다
+# (J1 eRob80 31, J3 eRob90 52 - 스프링 오차 5.6, J6 eRob70 10 N·m). 0.005 rad/s 아래에서 브레이크 체결
+BRAKE = {"tau_b": np.array([0.032, 0.028, 0.028, 0.028, 0.028, 0.040]), "lock_qd": 0.005}
 
 
 def estop_metrics(es: dict) -> dict:

@@ -32,12 +32,42 @@ def margin(m, d, q, key):
     return mg, cl, sc
 
 
-def solutions(m, key):
-    """닫힌 해 역기구학(팔꿈치 두 해)을 장면에서 판정해 여유 순으로."""
+def slerp_target(a: str, b: str, s: float):
+    """두 화면 목표 사이: 중심은 직선, 자세는 쿼터니언 slerp."""
+    pa, pb = np.array(TARGETS[a]["center"]), np.array(TARGETS[b]["center"])
+    qa, qb = np.zeros(4), np.zeros(4)
+    mujoco.mju_mat2Quat(qa, np.array(TARGETS[a]["R"]).flatten())
+    mujoco.mju_mat2Quat(qb, np.array(TARGETS[b]["R"]).flatten())
+    if qa @ qb < 0:
+        qb = -qb
+    w = np.arccos(np.clip(qa @ qb, -1, 1))
+    q = qa if w < 1e-9 else (np.sin((1 - s) * w) * qa + np.sin(s * w) * qb) / np.sin(w)
+    Rm = np.zeros(9)
+    mujoco.mju_quat2Mat(Rm, q / np.linalg.norm(q))
+    return (1 - s) * pa + s * pb, Rm.reshape(3, 3)
+
+
+def lean_hold(m, sign: float, step: float = 0.01, keep: float = 3.0):
+    """숙이기(v1.3, 거북목 경고): 앉기 화면 목표에서 숙이기 목표 쪽으로 따라가다
+    벽 80 mm·책상 50 mm·자기 여유 5 mm·관절 한도를 (추종 오차 몫 keep mm를 더해) 처음 못 지키는 점 바로 앞에서 멈춘 자세. (s, q, 판정)"""
+    last = None
+    s = 0.0
+    while s <= 1.0 + 1e-9:
+        p, Rm = slerp_target("seated", "lean_forward", s)
+        out = [o for o in solutions(m, "lean_forward", p, Rm) if np.sign(o[0][1]) == sign and o[1] >= keep]  # 추종 오차 몫 3 mm 더
+        if not out:
+            break
+        last = (s, out[0])
+        s += step
+    return last
+
+
+def solutions(m, key, p=None, R=None):
+    """닫힌 해 역기구학(팔꿈치 두 해)을 장면에서 판정해 여유 순으로. p·R을 주면 그 화면 목표로."""
     d = mujoco.MjData(m)
     g = K.geometry(m)
-    p = np.array(TARGETS[key]["center"])
-    R = np.array(TARGETS[key]["R"])
+    p = np.array(TARGETS[key]["center"]) if p is None else p
+    R = np.array(TARGETS[key]["R"]) if R is None else R
     sols, H = K.ik(g, p, R)
     out = []
     lo, hi = A.act_range(m)[:, 0], A.act_range(m)[:, 1]
@@ -63,6 +93,13 @@ def main():
             same = [o for o in v if np.sign(o[0][1]) == sg]
             if same:
                 pick[k] = same[0][0]
+    # 숙이기: 목표까지 못 가면(벽·자기 충돌·한도) 갈 수 있는 끝에서 멈추고 거북목 경고(R-18)
+    if "seated" in pick:
+        hold = lean_hold(m, np.sign(pick["seated"][1]))
+        if hold and (hold[0] < 1.0 - 1e-9 or "lean_forward" not in pick):
+            pick["lean_forward"] = hold[1][0]
+            print(f"숙이기: 목표의 {hold[0] * 100:.0f}% 지점에서 멈춤(여유 {hold[1][1]:.0f} mm), 나머지는 거북목 경고")
+            json.dump({"lean_hold_fraction": round(hold[0], 3)}, open(A.ROOT / "scenes" / "lean_hold.json", "w"))
     # 세로 피벗: portrait 해 중 seated와 J1~J5가 가장 가까운 것
     if sols["portrait"] and "seated" in pick:
         qs = pick["seated"]

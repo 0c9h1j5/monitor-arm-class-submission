@@ -55,9 +55,16 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
     vis = A.clamp_visibility(m, d)
     vis.update(seg_counts(m, seg))
     ok_r17 = vis["ok"]
+    r17_how = "카메라"
+    if key == "standing" and not ok_r17:
+        # v1.3 주인 결정: 서기에서 베이스 카메라가 가려지면 하단 ToF 2개로만 모니터 아래를 감시한다
+        tofs = [tof[s_] for s_ in ("tof_bottom_l", "tof_bottom_r")]
+        ok_r17 = len(down) >= 2 and all(np.isfinite(t) and t > A.TOF_BOTTOM_STOP for t in tofs)
+        r17_how = f"카메라 가림 → 하단 ToF 2개 {tofs[0] * 1000:.0f}·{tofs[1] * 1000:.0f} mm"
 
     elbow = d.xpos[m.body("j2_link").id]
-    ok = ok_pose and ok_r10 and tof_ok
+    lean = key == "lean_forward"  # v1.3: 숙이기는 거북목 경고 정지 자세(R-18). R-01~R-04 대상이 아니다
+    ok = (ok_pose or lean) and ok_r10 and tof_ok
     print(
         f"[{key:12s}] {'PASS' if ok else 'FAIL'} | 거리 {pm['dist_m']:.3f} m (R-01) | "
         f"{pm['ref_label']} {pm['meas_z']:.3f}/목표 {pm['target_z']:.3f} m (오차 {pm['height_err_mm']:.1f} mm, R-02) | "
@@ -75,17 +82,24 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
     print(f"{'':15s}ToF(mm, 아래향 {len(down)}개) {tof_txt} → {'정지 안 걸림' if tof_ok else '정지 걸림'}")
     eyes = int(vis["eye_left_site"]) + int(vis["eye_right_site"])
     print(
-        f"{'':15s}{'PASS' if ok_r17 else 'FAIL'} 베이스 카메라(clamp_cam) 모니터 하단 {vis['bottom']}/{vis['bottom_n']}점 · "
+        f"{'':15s}{'PASS' if ok_r17 else 'FAIL'} [{r17_how}] 베이스 카메라(clamp_cam) 모니터 하단 {vis['bottom']}/{vis['bottom_n']}점 · "
         f"그 아래 책상·물품(+30 mm) {vis['below']}/{vis['bottom_n']}점 (R-17) | 참고: 눈 {eyes}/2 · 목 {'O' if vis['neck'] else 'X'} · "
         f"어깨(몸통) {'O' if vis['shoulder_right'] else 'X'}"
     )
-    record("R-01", f"{key}: {pm['dist_m']:.3f} m", 0.50 <= pm["dist_m"] <= 0.70)
-    record("R-02", f"{key}: {pm['height_err_mm']:.1f} mm", pm["height_err_mm"] <= 15.0)
-    record("R-03", f"{key}: {pm['angle_deg']:.1f}°", pm["angle_deg"] <= 10.0)
-    if key != "portrait":
-        record("R-04", f"{key}: R-01~R-03 {'모두 통과' if ok_pose else '실패'}", ok_pose)
+    if lean:
+        sc = A.self_clearance(m, d) * 1000
+        record("R-18", f"{key}: 거북목 경고 정지 자세 벽 {cl['wall_mm']:.0f} mm · 자기 {sc:.0f} mm · 접촉 {d.ncon} "
+                       f"(참고 거리 {pm['dist_m']:.3f} m · 높이 오차 {pm['height_err_mm']:.1f} mm · 각도 {pm['angle_deg']:.1f}°)",
+               cl["wall_mm"] >= 80.0 and sc >= 5.0 - 0.5 and d.ncon == 0)
+    else:
+        record("R-01", f"{key}: {pm['dist_m']:.3f} m", 0.50 <= pm["dist_m"] <= 0.70)
+        record("R-02", f"{key}: {pm['height_err_mm']:.1f} mm", pm["height_err_mm"] <= 15.0)
+        record("R-03", f"{key}: {pm['angle_deg']:.1f}°", pm["angle_deg"] <= 10.0)
+        if key != "portrait":
+            record("R-04", f"{key}: R-01~R-03 {'모두 통과' if ok_pose else '실패'}", ok_pose)
     record("R-10/R-15", f"{key}: 책상 {cl['desk_mm']:.0f} mm · 가상벽 {cl['wall_mm']:.0f} mm · 접촉 {d.ncon}", ok_r10)
-    record("R-17", f"{key}: 하단 {vis['bottom']}/{vis['bottom_n']} · 아래 {vis['below']}/{vis['bottom_n']}", ok_r17)
+    record("R-17", f"{key}: 하단 {vis['bottom']}/{vis['bottom_n']} · 아래 {vis['below']}/{vis['bottom_n']}"
+                   + ("" if r17_how == "카메라" else f" ({r17_how})"), ok_r17)
     return ok and ok_r17
 
 

@@ -229,6 +229,115 @@ def run_recline(sim: S.Sim) -> tuple[Recorder, dict]:
     return rec, log
 
 
+# ---------------------------------------------------------------------- 거북목 경고 (R-18, v1.3)
+WARN_ON_MM, WARN_ON_S = 50.0, 3.0    # 머리 전방 이동(1초 이동 평균) 50 mm 이상이 3초 이어지고 팔이 따라가기 한계면 경고
+WARN_OFF_MM, WARN_OFF_S = 30.0, 1.0  # 30 mm 안으로 1초 돌아오면 해제하고 정상 추종으로 복귀
+
+
+def warn_banner(frame: np.ndarray, on: bool, fwd_mm: float) -> np.ndarray:
+    im = Image.fromarray(frame)
+    dr = ImageDraw.Draw(im)
+    if on:
+        dr.rectangle([0, H - 96, W, H], fill=(205, 40, 40))
+        dr.text((30, H - 86), "거북목 자세입니다 · 고개를 뒤로 해 주세요", fill=(255, 255, 255), font=load_font(40))
+        dr.text((30, H - 36), f"머리가 앉은 기준보다 {fwd_mm:.0f} mm 앞으로 · 모니터암은 벽·자기 여유 한계에서 멈춤 (화면 알림 + 짧은 알림음)",
+                fill=(255, 235, 235), font=load_font(22))
+    return np.asarray(im)
+
+
+def run_turtle(sim: S.Sim) -> tuple[Recorder, dict]:
+    """앉기 → 고개를 앞으로(숙이기) → 5초 유지 → 되돌림. 팔은 숙이기 목표 쪽으로 따라가다 한계(lean_forward 키프레임)에서 멈추고,
+    머리 전방 이동이 50 mm 이상 3초 이어지면 경고, 30 mm 안으로 1초 돌아오면 해제·앉기 위치로 복귀."""
+    m, d = sim.m, sim.d
+    sim.setup("seated")
+    ks, kl = m.key("seated").id, m.key("lean_forward").id
+    mp0, mq0 = m.key_mpos[ks].reshape(-1, 3), m.key_mquat[ks].reshape(-1, 4)
+    mp1, mq1 = m.key_mpos[kl].reshape(-1, 3), m.key_mquat[kl].reshape(-1, 4)
+    q_seat = A.q6(m.key_qpos[ks])
+    p_hold, R_hold = sim.key_pose("lean_forward")
+    p_seat, R_seat = sim.key_pose("seated")
+    T0, T_IN, T_HOLD, T_OUT, DELAY = 0.4, 1.5, 6.0, 1.5, 0.5
+    t_back_start = T0 + T_IN + T_HOLD
+    t_end = t_back_start + T_OUT + 5.0
+    rng = np.random.default_rng(5)
+    eye0 = None
+    hist = []  # (t, 측정 전방 이동 mm) 10 Hz
+    traj, t_traj, mode = None, 0.0, "seated"
+    warn, t_warn_on, t_warn_off, t_cond, t_rel, t_back_ok = False, None, None, None, None, None
+    rec = Recorder(m, {"front": ("demo_cam", False), "rear": ("rear_cam", True)})
+    log = {"ncon": 0, "wall": 1e9, "self": 1e9, "desk": 1e9, "fwd_max": 0.0}
+    step = 0
+    fwd_avg = 0.0
+    while d.time < t_end:
+        t = d.time
+        s_in = smoothstep((t - T0) / T_IN)
+        s_out = smoothstep((t - t_back_start) / T_OUT)
+        s = s_in * (1 - s_out)
+        d.mocap_pos[:] = (1 - s) * mp0 + s * mp1
+        for i in range(m.nmocap):
+            d.mocap_quat[i] = slerp_q(mq0[i], mq1[i], s)
+        if traj is not None:
+            q_ref, qd_ref = traj.at(t - t_traj)
+        else:
+            q_ref, qd_ref = (q_seat if mode == "seated" else A.q6(m.key_qpos[kl])), np.zeros(6)
+        d.ctrl[:] = q_ref + sim.ff * qd_ref
+        mujoco.mj_step(m, d)
+        step += 1
+        if step % 10:
+            continue
+        # ----- 50 Hz 감시 (웹캠 눈 위치 추정: 10 Hz, 잡음 σ 10 mm, 1초 이동 평균)
+        eye = d.site_xpos[m.site("eye_center").id].copy()
+        if eye0 is None:
+            eye0 = eye.copy()
+        if step % 50 == 0:
+            hist.append((t, (eye[1] - eye0[1]) * 1000 + rng.normal(0, 10.0)))
+            win = [v for tt, v in hist if tt > t - 1.0]
+            fwd_avg = float(np.mean(win))
+        log["fwd_max"] = max(log["fwd_max"], (eye[1] - eye0[1]) * 1000)
+        if mode == "seated" and fwd_avg >= 20.0 and t > T0 + DELAY:
+            traj = S.concat([sim.line(A.q6(d.qpos), p_hold, R_hold, "follow")])  # 숙이기 목표 쪽으로, 한계(정지 자세)까지만
+            t_traj, mode = t, "follow"
+        at_limit = mode == "follow" and traj is not None and t - t_traj >= traj.duration
+        if not warn:
+            if at_limit and fwd_avg >= WARN_ON_MM:
+                t_cond = t_cond if t_cond is not None else t
+                if t - t_cond >= WARN_ON_S:
+                    warn, t_warn_on = True, t
+            else:
+                t_cond = None
+        else:
+            if fwd_avg < WARN_OFF_MM:
+                t_rel = t_rel if t_rel is not None else t
+                if t - t_rel >= WARN_OFF_S:
+                    warn, t_warn_off = False, t
+                    traj = S.concat([sim.line(A.q6(d.qpos), p_seat, R_seat, "back")])
+                    t_traj, mode = t, "back"
+            else:
+                t_rel = None
+        cl = A.clearances(m, d)
+        pm = A.pose_metrics(m, d)
+        log["ncon"] = max(log["ncon"], d.ncon)
+        log["wall"] = min(log["wall"], cl["wall_mm"])
+        log["desk"] = min(log["desk"], cl["desk_mm"])
+        log["self"] = min(log["self"], A.self_clearance(m, d) * 1000)
+        if mode == "back" and t - t_traj >= traj.duration and t_back_ok is None and A.pose_ok(pm):
+            t_back_ok = t
+        if at_limit and "hold_pm" not in log:
+            log["hold_pm"] = pm
+        if step % (500 // FPS) == 0:
+            phase = {"seated": "앉아 있음", "follow": "고개를 내밂 → 따라가다 벽·자기 여유 한계에서 멈춤", "back": "고개를 되돌림 → 정상 추종 복귀"}[mode]
+            rec.grab(d, "숙이기(거북목) → 한계에서 멈추고 경고 → 되돌리면 복귀 (R-18)", [
+                f"t {t:4.1f} s · {phase}",
+                f"머리 전방 이동(1초 평균) {fwd_avg:4.0f} mm · 눈–화면 {pm['dist_m'] * 100:4.1f} cm · 각도차 {pm['angle_deg']:4.1f}°",
+                f"가상벽 여유 {cl['wall_mm']:3.0f} mm · 팔–모니터 {A.self_clearance(m, d) * 1000:3.0f} mm · 접촉 {d.ncon} · 경고 {'켜짐' if warn else '꺼짐'}",
+            ])
+            for key in rec.frames:
+                rec.frames[key][-1] = warn_banner(rec.frames[key][-1], warn, fwd_avg)
+    log.update(t_lean=T0, t_lean_done=T0 + T_IN, t_back=t_back_start, t_warn_on=t_warn_on, t_warn_off=t_warn_off,
+               t_back_ok=t_back_ok, final=A.pose_metrics(m, d))
+    return rec, log
+
+
 def run_pivot_rear(sim: S.Sim) -> tuple[Recorder, dict]:
     m, d = sim.m, sim.d
     sim.setup("seated")
@@ -325,8 +434,24 @@ def main():
     save(rec2.frames["rear"], OUT_MEDIA / "pivot_rear.mp4", gif=OUT_MEDIA / "pivot_rear.gif", gif_step=3, gif_w=560)
     n = len(rec2.frames["rear"])
     Image.fromarray(rec2.frames["rear"][int(n * 0.45)]).save(OUT_IMG / "motion_pivot_rear.png")
-    print("영상:", *(f"docs/media/{n}" for n in ("recline_front.mp4", "recline_rear.mp4", "recline_rear.gif", "pivot_rear.mp4", "pivot_rear.gif")))
-    if not (ok and ok2):
+    sim3 = S.Sim(video=False)
+    rec3, log3 = run_turtle(sim3)
+    hp = log3.get("hold_pm", {})
+    ok3 = (log3["wall"] >= 80 and log3["self"] >= 5 - 0.5 and log3["ncon"] == 0 and log3["t_warn_on"] is not None
+           and log3["t_warn_off"] is not None and log3["t_back_ok"] is not None)
+    print(f"[거북목 경고] {'PASS' if ok3 else 'FAIL'} | 고개 내밂 {log3['t_lean']:.1f}~{log3['t_lean_done']:.1f} s(최대 {log3['fwd_max']:.0f} mm) · "
+          f"경고 켜짐 {log3['t_warn_on'] or float('nan'):.2f} s(내밀기 끝나고 {(log3['t_warn_on'] or float('nan')) - log3['t_lean_done']:.2f} s) · "
+          f"되돌림 {log3['t_back']:.1f} s → 경고 꺼짐 {log3['t_warn_off'] or float('nan'):.2f} s → 앉기 맞춤 {log3['t_back_ok'] or float('nan'):.2f} s")
+    print(f"  정지 자세 눈–화면 {hp.get('dist_m', float('nan')):.3f} m · 높이 오차 {hp.get('height_err_mm', float('nan')):.1f} mm · "
+          f"각도 {hp.get('angle_deg', float('nan')):.1f}° | 전 구간 가상벽 최소 {log3['wall']:.0f} mm · 팔–모니터 최소 {log3['self']:.1f} mm · "
+          f"책상 최소 {log3['desk']:.0f} mm · 접촉 {log3['ncon']}")
+    save(rec3.frames["front"], OUT_MEDIA / "turtle_warn_front.mp4", gif=OUT_MEDIA / "turtle_warn_front.gif", gif_step=3, gif_w=560)
+    save(rec3.frames["rear"], OUT_MEDIA / "turtle_warn_rear.mp4")
+    if log3["t_warn_on"]:
+        Image.fromarray(rec3.frames["front"][min(len(rec3.frames["front"]) - 1, int((log3["t_warn_on"] + 0.5) * FPS))]).save(OUT_IMG / "motion_turtle_warn.png")
+    print("영상:", *(f"docs/media/{n}" for n in ("recline_front.mp4", "recline_rear.mp4", "recline_rear.gif", "pivot_rear.mp4", "pivot_rear.gif",
+                                                "turtle_warn_front.mp4", "turtle_warn_front.gif", "turtle_warn_rear.mp4")))
+    if not (ok and ok2 and ok3):
         sys.exit(1)
 
 

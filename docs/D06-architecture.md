@@ -1,6 +1,6 @@
 # D06 시스템 구조 · D08 안전 개념
 
-D06·D08 · 작성 1인 팀 · 상태 개정 · v0.10 (코봇 관절 모듈 재선정, 1 kHz 토크 감지) · 관련 [D03 요구사항 명세](D03-requirements.md)(R-01~R-19), [D07 장면 구성표](D07-scene.md)
+D06·D08 · 작성 1인 팀 · 상태 개정 · v1.0 (팔 1,140 mm·모듈 확정, 거북목 경고, 서기 ToF 감시) · 관련 [D03 요구사항 명세](D03-requirements.md)(R-01~R-19), [D07 장면 구성표](D07-scene.md)
 
 모듈 흐름: 입력·센서(카메라 2대·근접 센서) → 얼굴·눈·목 추정 → 상태 기계 → 안전 감시 → 6축 암 제어 → (mj_step) → 센서 … / 판정·로그
 
@@ -21,7 +21,7 @@ v0.9에서 주인 결정으로 팔 구조를 데스커 싱글 모니터암(DSAEA
 | J5 | 틸트 `j5_tilt_pitch` | 화면 가로축 | ±70° | 화면 위아래 기울기 | ±70° |
 | J6 | 피벗 `j6_pivot_roll` | 화면 법선 | ±180° | 가로 ↔ 세로 | 360° |
 
-J1·J2를 360°가 아니라 ±175°로 둔 건 관절 속으로 지나가는 케이블이 한 방향으로 계속 꼬이지 않게 하려는 것이다. 5개 자세는 J1 −101°~−10°, J2 −172°~−93° 안에 있다.
+J1·J2를 360°가 아니라 ±175°로 둔 건 관절 속으로 지나가는 케이블이 한 방향으로 계속 꼬이지 않게 하려는 것이다. 5개 자세는 J1 −101°~−15°, J2 −164°~−93° 안에 있다(v1.3, 숙이기는 정지 자세).
 
 데스커와 크게 다른 건 길이다. 데스커는 최대 길이 443 mm인데, 이 장면은 아래팔 210 + 윗팔 570 + 머리 팔 360 = 1,140 mm다. 출발점은 데스커였는데 아래 세 가지 때문에 늘어났다.
 
@@ -29,7 +29,7 @@ J1·J2를 360°가 아니라 ±175°로 둔 건 관절 속으로 지나가는 �
 - 앞으로 숙이기·앉기: 화면 중심이 베이스 바로 앞이라 팔을 거의 다 접어야 한다. 접힌 팔이 화면 뒤에 숨을 자리를 만들려고 머리 팔을 화면 가로 방향으로 360 mm 뺐다(머리 점이 화면 중심에서 옆으로 0.36 m).
 - 피벗: 화면 모서리가 그리는 원(반지름 354 mm)이 평행사변형 막대에 닿지 않게 머리 팔을 그보다 길게(360 mm) 했다.
 
-5개 자세에서 J3는 +6°~+55°, 머리 점은 책상 위 232~641 mm를 쓴다.
+5개 자세에서 J3는 +7°~+55°, 머리 점은 책상 위 248~641 mm를 쓴다.
 
 ### 1-2. 좌표계와 표준 DH
 
@@ -66,55 +66,56 @@ flowchart LR
 
 **검증.** 임의 자세 1,000개에서 DH 정기구학과 MuJoCo 화면 중심 위치 차는 최대 0.0000 mm, 자세 행렬 차는 3.6e-9이다. 닫힌 해 → MuJoCo 정기구학 왕복 위치 차도 0.0000 mm다(`uv run --with mujoco==4.0.1 --with numpy python scripts/desker_kin.py`).
 
-### 1-3. 모터 위치와 스펙
+### 1-3. 모터 위치와 스펙 (v1.0 확정)
 
-**전제.** 윗팔 평행사변형 안의 가스 스프링이 모니터 무게를 상쇄한다. 머리 끝판이 늘 수직이라 J3 중력 토크는 K·cos(q3) 꼴이고, 모니터 6 kg에서 K = 56.2 N·m, 1 kg마다 5.6 N·m씩 바뀐다(2 kg 33.9, 10 kg 78.6). 데스커처럼 장력 나사로 2~10 kg에 맞춘다. 설치 때 1 kg 안으로 맞추면 J3 모터는 5.6 N·m만 더 낸다. 6 kg에 맞춘 채 10 kg을 걸면 22.4 N·m이 남는데, 이건 모터 가감속 최대(36) 안이라 움직이기는 하지만 연속 정격(10) 밖이라 오래 버티지는 못한다. 그래서 설치 때 장력을 맞추고, 모터 전류로 무게 차를 보고 알림을 띄운다. 틸트(J5)는 스프링이 없어 모터가 버틴다. J1·J2·J4는 축이 수직이라 중력 토크가 0이다(책상이 기울면 조금 생김).
+v1.0(장면 v1.3)에서 주인 결정으로 팔 길이는 1,140 mm 그대로, 모듈은 코봇 관절 모듈(하모닉 + 무여자 브레이크 + 이중 엔코더, 전류 또는 관절 토크로 충돌 감지)로 확정했다. 출발점은 1-5절 추천(J1·J2·J4·J5 eRob80, J3 eRob90, J6 eRob70)이고, J2만 더 얇은 Rozum RDrive 60으로 바꿨다. eRob80 팔꿈치(하우징 OD 92)는 세로 피벗에서 내려올 때 팔꿈치가 모니터 패널 아래 모서리에 0.6~1.1 mm 겹쳤고, OD 72면 같은 경로에서 7.7 mm 떨어진다(D07 v1.3).
 
-관절별로 필요한 토크(N·m, `scripts/motor_sizing.py`). 가속은 5개 자세의 유효 관성 × 2 rad/s², 비상 제동은 정지 버튼 시뮬(D07 R-09, 모니터 6 kg) 최대값이다.
+**전제.** 윗팔 평행사변형 안의 가스 스프링이 모니터 무게를 상쇄한다. 머리 끝판이 늘 수직이라 J3 중력 토크는 K·cos(q3) 꼴이고, 머리 모듈을 넣은 지금 질량으로 모니터 6 kg에서 K = 69.7 N·m, 1 kg마다 5.6 N·m씩 바뀐다(2 kg 47.4, 10 kg 92.1). 데스커처럼 장력 나사로 2~10 kg에 맞춘다. 1 kg 안으로 맞추면 J3는 5.6 N·m만 더 낸다. 6 kg에 맞춘 채 10 kg을 걸면 22.4 N·m이 남는데 eRob90 연속 정격(52) 안이다. 틸트(J5)는 스프링이 없어 모터가 버틴다(10 kg 9.5 N·m). J1·J2·J4는 축이 수직이라 중력 토크가 0이다.
 
-| 관절 | 정지 6 kg | 정지 10 kg | 가속 6 / 10 kg | 비상 제동 | 필요 최고 | 고른 모터 정격 / 가감속 / 순간 최대 | 여유(순간 ÷ 필요) |
+관절별 필요 토크(N·m, `scripts/motor_sizing.py`). 가속은 5개 자세 유효 관성 × 2 rad/s², 비상 제동은 정지 버튼 시뮬(D07 R-09, 모니터 6 kg) 최대값이다. 고르는 규칙은 **연속 정격 ≥ 정지 + 비상 제동**이다.
+
+| 관절 | 정지 6 / 10 kg | 가속 10 kg | 비상 제동 | 필요 | 확정 모듈 | 정격 / 가감속 / 순간 | 정격 여유 |
 |---|---|---|---|---|---|---|---|
-| J1 베이스 선회 | 0 | 0 | 5.6 / 7.6 | 28.6 | 28.6 | 31 / 70 / 143 | 5.0배 |
-| J2 팔꿈치 선회 | 0 | 0 | 3.9 / 5.1 | 24.1 | 24.1 | 10.5 / 30 / 30 | 1.2배 |
-| J3 평행사변형 | 5.6(스프링 조정 오차 1 kg) | 5.6 | 6.4 / 9.0 | 44.2 | 49.8 | 10 / 36 / 70 | 1.4배 |
-| J4 스위블 | 0 | 0 | 2.4 / 3.5 | 14.5 | 14.5 | 10 / 36 / 70 | 4.8배 |
-| J5 틸트 | 5.9 | 9.6 | 0.5 / 0.5 | 3.5 | 13.1 | 10 / 36 / 70 | 5.3배 |
-| J6 피벗 | 0.2 | 0.2 | 0.5 / 0.5 | 9.8 | 10.0 | 3.5(추정) / 10.6 / 10.6 | 1.1배 |
+| J1 베이스 선회 | 0 / 0 | 8.9 | 29.5 | 29.5 | ZeroErr eRob80 I 1:100 | 31 / 70 / 143 | 1.05배 |
+| J2 팔꿈치 선회 | 0 / 0 | 6.2 | 27.3 | 27.3 | Rozum RDrive 60 (1:100) | 39 / 54 / 54 | 1.43배 |
+| J3 평행사변형 | 5.6(스프링 오차 1 kg) | 10.6 | 44.1 | 49.7 | ZeroErr eRob90 I 1:100 | 52 / 107 / 191 | 1.05배 |
+| J4 스위블 | 0 / 0 | 3.7 | 13.8 | 13.8 | ZeroErr eRob80 I 1:100 | 31 / 70 / 143 | 2.2배 |
+| J5 틸트 | 6.1 / 9.5 | 0.5 | 3.6 | 13.1 | ZeroErr eRob80 I 1:100 | 31 / 70 / 143 | 2.4배 |
+| J6 피벗 | 0.2 / 0.2 | 0.5 | 8.7 | 8.9 | ZeroErr eRob70 I 1:100 | 10 / 36 / 70 | 1.12배 |
 
-속도는 R-11 관절 0.5 rad/s = 4.8 rpm이면 된다. eRob·XM540은 출력축 30 rpm이라 넉넉하다. RMD-X4 출력 속도는 아직 확인 못 했다. J1 축에는 팔·모니터 무게로 굽힘 모멘트가 최대 50 N·m(6 kg), 69 N·m(10 kg) 걸린다. eRob80은 크로스 롤러 베어링 출력이라 이걸 받지만, 클램프 기둥 아래쪽 베어링·판 두께는 이 값으로 다시 봐야 한다.
+- 제동 토크는 정지 버튼 동적 제동 시정수 τ_b로 정해진다. 모듈을 무겁게 바꾸니 20 ms에서는 J1 38.1·J3 56.4 N·m로 정격을 넘어서, J1 32 ms, J2~J5 28 ms, J6 40 ms로 늦췄다. 정지는 여전히 54~89 ms로 100 ms 안이다(D07).
+- J3·J1은 정격 여유가 1.05배로 빡빡하다. 한 단계 위(eRob110, OD 116, 4.6 kg)는 끝판에 들어가면 숙이기·세로형 자기 여유를 더 깎아 이번엔 안 올렸다. 순간 최대 기준으로는 J3 3.8배, J1 4.8배 남는다.
+- J6은 eRob70으로 정격 10 대 필요 8.9(1.12배). eRob80으로 올리면 VESA 판 뒤가 15 mm 더 두꺼워져 숙이기 정지 위치가 더 앞에서 멈춘다.
+- 속도는 관절 0.5 rad/s = 4.8 rpm이면 된다. eRob는 출력 30 rpm, RDrive 60 출력 속도는 확인이 필요하다. J1 축 굽힘 모멘트는 최대 61 N·m(6 kg), 80 N·m(10 kg)이다.
 
-후보 부품(값은 2026-11 리셀러 표시가, 운송·세금 빼고):
+모듈과 대략 값(2026-11 리셀러 표시가, 운송·세금 빼고. eRob80·eRob90 값은 eRob70 값으로 미루어 잡은 **추정**):
 
-| 관절 | 모델 | 정격 / 최대 토크 | 출력 속도 | 전압 | 무게 | 외형 | 브레이크 | 대략 값 | 출처 |
-|---|---|---|---|---|---|---|---|---|---|
-| J1 | ZeroErr eRob80 I, 1:100 | 31 / 70(가감속)·143(순간) N·m | 최대 30 rpm | 48 V | 1.03 kg | OD 80, 속빈 축 18 mm | 내장(마찰식) | 약 $1,900(eRob70 값으로 추정, 견적 필요) | [ZeroErr eRob80I](https://en.zeroerr.cn/rotary_actuators/erob80i) |
-| J1 대안 | CubeMars AK80-64 | 48 / 120 N·m | 약 57 rpm(48 V) | 24/48 V | 0.85 kg | — | 없음 → 별도 무여자 브레이크 | $890~1,240 | [RobotShop](https://robotshop.com/products/cubemars-cubemars-ak80-64kv80-bldc-motor-robot-w-integrated-encoder-driver) |
-| J2 | MyActuator RMD-X4-P36-36-E | 10.5 / 30~34 N·m | 확인 필요 | 24/48 V | 0.36 kg | Ø55 × 61 mm | 없음 → 소형 무여자 브레이크(모터 축 쪽, 1:36 전) | $400~500 | [mybotshop](https://www.mybotshop.de/MYACTUATOR-RMD-X4-P36-36-E_1) |
-| J2 대안 | ZeroErr eRob70 I, 1:100 | 10 / 36·70 N·m | 30 rpm | 48 V | 약 0.8 kg | OD 70 | 내장 | 약 $1,670 | [rcdrone](https://rcdrone.top/products/zeroerr-erob-70-i-motor) |
-| J3·J4·J5 | ZeroErr eRob70 I, 1:100 | 10 / 36(가감속)·70(순간) N·m | 30 rpm | 48 V | 약 0.8 kg | OD 70, 길이 약 60 mm, 속빈 축 | 내장(마찰식) | 약 $1,670 | [rcdrone](https://rcdrone.top/products/zeroerr-erob-70-i-motor) |
-| J3 대안 | ROBOTIS PH54-200-S500-R | 연속 44.7 N·m | 29 rpm | 24 V | 0.855 kg | — | 없음 | 약 $3,540 | [ROBOTIS e-manual](https://emanual.robotis.com/docs/en/dxl/p/ph54-200-s500-r) |
-| J6 | ROBOTIS XM540-W270-R | 정지 10.6 N·m(12 V) | 30 rpm | 12 V | 0.165 kg | 33.5 × 58.5 × 44 mm | 없음 → 소형 무여자 브레이크 | 약 $490 | [ROBOTIS e-manual](https://emanual.robotis.com/docs/en/dxl/x/xm540-w270) |
-| J5·J6 대안 | TiMOTION TGM1 웜기어 모터(속빈 축) | 5~10 N·m | 확인 필요 | 24 V | — | 직각형 | 웜이라 스스로 잠김 | 견적 | [DirectIndustry](https://directindustry.com/prod/timotion-europe/product-126233-1508317.html) |
-| 브레이크 | ATO 1 N·m 무여자 브레이크(ATO-POB-S060) | 1 N·m | — | 확인 필요 | — | 몸통 48 mm | 전원 끊기면 잠김 | 견적 | [ATO](https://ato.com/1-nm-electromagnetic-power-off-brake) |
+| 관절 | 모델 | 외형 | 무게 | 브레이크 | 토크 감지 | 대략 값 | 출처 |
+|---|---|---|---|---|---|---|---|
+| J1 | ZeroErr eRob80 I 1:100 | OD 80 | 1.03 kg | 내장(마찰식) | 전류 기반(가상 토크 센서) | 약 $1,900(추정) | [ZeroErr](https://en.zeroerr.cn/rotary_actuators/erob80i) |
+| J2 | Rozum RDrive 60 (하모닉 1:100) | OD 약 60(추정) × 88 | 0.89 kg | 확인 필요 → 소형 무여자 브레이크 추가 | 전류 기반 | 약 $2,799(리셀러) | [Rozum](https://rozum.com/robotic-joints-by-rozum/) |
+| J3 | ZeroErr eRob90 I 1:100 | OD 90 × 98.9 | 1.87 kg | 내장 | 전류 기반 | 약 $2,300(추정) | [ZeroErr](https://en.zeroerr.cn/rotary_actuators/erob90i) |
+| J4·J5 | ZeroErr eRob80 I 1:100 | OD 80 | 1.03 kg | 내장 | 전류 기반 | 약 $1,900 × 2(추정) | [ZeroErr](https://en.zeroerr.cn/rotary_actuators/erob80i) |
+| J6 | ZeroErr eRob70 I 1:100 | OD 70 × 약 60 | 약 0.8 kg | 내장 | 전류 기반 | 약 $1,670(리셀러) | [rcdrone](https://rcdrone.top/products/zeroerr-erob-70-i-motor) |
+| **합계** | | | 약 7.6 kg | | | **약 $12,500(추정)** + J2 브레이크·드라이버·케이블·하우징 | |
 
-리셀러 표마다 숫자가 조금씩 다르다(예: RMD-X4 최대 30 대 34 N·m, eRob80 무게 1.03 대 1.94 kg은 I형과 T형 차이). 사기 전에 제조사 데이터시트로 다시 본다. J6 XM540은 연속 정격을 따로 적지 않아 정지 토크의 1/3로 잡았다.
+관절 토크 센서가 필요하면 eRob90 T형(토크 센서 선택) 같은 T형을 쓴다. 지금 R-16 판정(1 kHz 토크 감지, D07)은 전류 기반 추정을 1 kHz로 읽는다고 보고 잡음 0.05 N·m를 넣었다.
 
 **왜 이 자리인가.**
 
-- J1: 고정 기둥(OD 96 × 90 mm) 안에 세워 넣는다. 무거운 모터가 안 움직이고, 출력 플랜지 위에 아래팔 뿌리를 문다. 굽힘 모멘트를 받는 베어링이 바로 여기다.
-- J2: 팔꿈치 허브(OD 64 × 110 mm) 안에 세로로. 데스커 팔꿈치 굵기에 가깝게 가는 모터(Ø55)를 골랐다. OD 92짜리를 넣었더니 앉기에서 벽까지 61 mm, 숙이기에서 접힌 팔꿈치가 모니터 뒤에 46 mm 파고들었다.
-- J3: 팔꿈치가 아니라 **평행사변형 먼 쪽 핀(머리 끝판)**에 넣었다. 팔꿈치에 두면 허브가 OD 92로 커져 숙이기에서 모니터 뒤와 60 mm 겹친다. 평행사변형은 어느 핀을 돌려도 같은 q3가 나오니 토크도 같다.
-- J4: 머리 끝판 위 캡(OD 80 × 70 mm)에 세로로. 출력은 아래 머리 팔로.
-- J5: 머리 팔 끝에 틸트 축과 같은 축으로(OD 80 × 70 mm). 처음엔 피벗 축 바로 뒤에 두었는데, 그러면 VESA 판이 틸트 축에서 90 mm 떨어져 머리 점이 벽 쪽으로 밀리고 숙이기가 안 풀렸다. 옆으로 빼니 VESA 판까지 65 mm로 줄었다.
-- J6: VESA 판 바로 뒤 원반(OD 64 × 36 mm). 피벗은 무게 중심이 축 위라 토크가 작아 작은 서보로 된다.
+- J1: 고정 기둥(OD 96 × 90 mm) 안에 세운다. 무거운 모터가 안 움직이고, 굽힘 모멘트를 받는 베어링이 여기다.
+- J2: 팔꿈치 허브(OD 72 × 110 mm) 안에 세로로. 팔꿈치는 접힌 팔이 모니터 뒤·아래를 지나는 자리라 가장 얇아야 한다.
+- J3: 평행사변형 먼 쪽 핀(머리 끝판, OD 100 × 60 mm). 팔꿈치를 얇게 두려고 여기 둔다. 평행사변형은 어느 핀을 돌려도 같은 q3가 나온다.
+- J4: 머리 끝판 위 캡(OD 92 × 80 mm), 세로 축.
+- J5: 머리 팔 끝, 틸트 축과 같은 축(OD 92 × 80 mm).
+- J6: VESA 판 바로 뒤(OD 80 × 60 mm). 틸트 축까지 5 mm 남는다.
 
-**케이블.** eRob는 속빈 축이라 전원·통신 케이블이 J1 → 아래팔 → J2(허브 옆 구멍) → 평행사변형 막대 사이 → 끝판 J3·J4 속 → 머리 팔 → J5 → 틸트 요크 속 → J6 옆으로 지나간다. 모니터 전원·영상 케이블도 같은 길로 간다. 데스커 아래팔·윗팔의 케이블 덮개 자리와 같다.
+**케이블.** eRob·RDrive는 속빈 축이라 전원·통신 케이블이 J1 → 아래팔 → J2 → 평행사변형 막대 사이 → 끝판 J3·J4 속 → 머리 팔 → J5 → 틸트 요크 → J6 옆으로 지나간다.
 
 **백드라이브와 브레이크.**
 
-- R-09 100 ms 정지는 브레이크가 아니라 동적 제동(모터 단락·역기전력, 관절 감쇠 M_jj/τ_b)이 한다. τ_b는 J1~J5 20 ms, J6 30 ms다(J6은 XM540 최대 토크 안으로 넣으려고 늦췄다). 장면에서 47~79 ms에 서고, 서면 브레이크를 건다.
-- 정전 때 버티는 건 브레이크다. 무여자(전원 끊기면 잠김) 브레이크를 모든 관절에 둔다. 꼭 필요한 건 J3(스프링이 틀어지면 최대 22.4 N·m)와 J5(10 kg에서 9.6 N·m)다. J1·J2·J4는 중력이 없지만 사람이 밀 때 자세를 지키려고 둔다. J6은 0.2 N·m라 기어 마찰로도 서지만 같은 이유로 작은 브레이크를 단다.
-- 하모닉 1:100(eRob)은 손으로 돌리기 어렵다(사실상 백드라이브 안 됨). 행성 1:36(RMD-X4)은 무겁지만 돌아간다. 손으로 옮기는 모드는 "수동 버튼을 누르면 브레이크를 풀고 토크 0 + 중력 보상"으로 한다. 정전 중에는 손으로 못 옮긴다.
+- R-09 100 ms 정지는 동적 제동(감쇠 M_jj/τ_b)이 하고, 서면 브레이크를 건다. 정전 때 버티는 것도 브레이크다. 꼭 필요한 건 J3(스프링이 틀어지면 최대 22.4 N·m)와 J5(10 kg 9.5 N·m)이고, 나머지는 사람이 밀 때 자세를 지키려고 둔다. J2 RDrive 60은 브레이크 사양을 못 찾아 소형 무여자 브레이크를 따로 단다.
+- 하모닉 1:100은 손으로 돌리기 어렵다. 손으로 옮기는 모드는 "수동 버튼 → 브레이크 풀고 토크 0 + 중력 보상"으로 한다.
 
 ### 1-4. 관절 디자인
 
@@ -125,26 +126,26 @@ flowchart LR
 | 클램프 + 고정 기둥 | 클램프 판 120 × 130 × 30 mm, 기둥 OD 96 × 90 mm (`arm_clamp`, `base_pedestal`) | J1 eRob80(모터·하모닉·엔코더·브레이크 일체), 드라이버 보드, 전원 단자. 앞면 아래 검은 패널에 베이스 카메라 | 바깥 알루미늄 관 2 mm, 안에 eRob80이 아래 판에 볼트로 서 있다. 출력 플랜지가 기둥 윗면과 같은 높이 |
 | J1 회전 칼라 | OD 96 × 30 mm, 책상 위 90~120 mm (`j1_hub`) | eRob80 출력 플랜지, 아래팔 뿌리 클램프 | 속빈 축 18 mm로 케이블이 기둥에서 올라온다 |
 | 아래팔 | 210 mm(허브 사이 130 mm), 단면 44 × 24 mm, 책상 위 93~117 mm (`lower_arm`) | 케이블 통로 | 알루미늄 압출 ㄷ자 + 덮개 |
-| J2 팔꿈치 허브 | OD 64 × 110 mm, 책상 위 85~195 mm (`j2_hub`) | RMD-X4-P36(Ø55 × 61) + 소형 브레이크(Ø48) + 드라이버 | 아래에서 위로 브레이크 → 모터 → 출력이 평행사변형 요크. 옆에 케이블 구멍 |
+| J2 팔꿈치 허브 | OD 72 × 110 mm, 책상 위 85~195 mm (`j2_hub`) | Rozum RDrive 60(OD 약 60 추정 × 88) + 소형 무여자 브레이크 + 드라이버 | 아래에서 위로 브레이크 → 모듈 → 출력이 평행사변형 요크. 옆에 케이블 구멍 |
 | 평행사변형 막대 | Ø24 막대 둘, 40 mm 간격, 길이 480 mm (`lift_bar_top/bottom`) | 가스 스프링 Ø18(막대 사이), 장력 나사, 케이블 | 데스커 윗팔처럼 위 막대가 덮개 역할. 스프링은 안 보인다 |
-| J3 끝판 핀 하우징 | 가로 원통 OD 80 × 60 mm (`j3_housing`) | eRob70(축 = 핀) | 위 막대 핀과 같은 축. 아래 막대 핀은 하우징 옆 귀에 |
-| J4 끝판 캡 | 세로 원통 OD 80 × 70 mm, J3 하우징 위 (`head_post_geom`) | eRob70(축 수직) | 출력이 아래로 머리 팔을 돌린다. 캡 뒤에 ToF #4(벽 쪽) |
-| 머리 팔 | 210 mm, 단면 32 × 28 mm (`head_arm`) | 케이블 | 납작한 알루미늄 |
-| J5 틸트 하우징 | OD 80 × 70 mm, 머리 팔 끝, 축 = 화면 가로 (`j5_housing`) | eRob70 | 출력축이 옆의 틸트 요크(OD 44 × 40)를 돌린다 |
-| J6 피벗 원반 | OD 64 × 36 mm, VESA 판 바로 뒤 (`j6_housing`) | XM540-W270(눕혀서) + 소형 브레이크 | 원반 앞면이 VESA 판(110 × 110 mm, 75/100 겸용) |
+| J3 끝판 핀 하우징 | 가로 원통 OD 100 × 60 mm (`j3_housing`) | eRob90(축 = 핀) | 위 막대 핀과 같은 축. 아래 막대 핀은 하우징 옆 귀에 |
+| J4 끝판 캡 | 세로 원통 OD 92 × 80 mm, J3 하우징 위 (`head_post_geom`) | eRob80(축 수직) | 출력이 아래로 머리 팔을 돌린다. 캡 뒤에 ToF #4(벽 쪽) |
+| 머리 팔 | 188 mm, 단면 32 × 28 mm (`head_arm`) | 케이블 | 납작한 알루미늄 |
+| J5 틸트 하우징 | OD 92 × 80 mm, 머리 팔 끝, 축 = 화면 가로 (`j5_housing`) | eRob80 | 출력축이 옆의 틸트 요크(OD 44 × 40)를 돌린다 |
+| J6 피벗 하우징 | OD 80 × 60 mm, VESA 판 바로 뒤 (`j6_housing`) | eRob70 | 앞면이 VESA 판(110 × 110 mm, 75/100 겸용), 뒤로 틸트 축까지 5 mm |
 
-모터·하우징을 넣고 다시 판정한 결과는 D07 v1.1에 있다.
+모듈을 확정하고(1-3절) 다시 판정한 결과는 D07 v1.3에 있다. 이 치수의 Blender용 형상은 `docs/blender/`에 있다(`scripts/export_blender.py`).
 
 **이미지 프롬프트 (Gemini).** 렌더는 직접 만들지 않았다. 필요하면 아래를 넣는다.
 
-- 전체: "Product render of a sleek motorized single monitor arm in the style of a minimal Scandinavian desk accessory, matte silver aluminum with dark grey joint caps. A C-clamp on the back center edge of a white desk, a short round column (96 mm diameter, 90 mm tall) with a thin black camera window on its front face. From the column a flat horizontal lower arm (210 mm) swings to a slim round elbow hub (64 mm diameter). From the elbow a long parallelogram upper arm made of two parallel round bars (570 mm) rises at 30 degrees. At its far end a vertical head post with a round motor cap on top, then a flat 360 mm side arm running sideways behind the screen, ending in a round tilt motor housing and a small pivot disc behind the VESA plate of a 27-inch monitor. No visible screws or cables, soft studio lighting, 3/4 rear view, white background, no text."
+- 전체: "Product render of a sleek motorized single monitor arm in the style of a minimal Scandinavian desk accessory, matte silver aluminum with dark grey joint caps. A C-clamp on the back center edge of a white desk, a short round column (96 mm diameter, 90 mm tall) with a thin black camera window on its front face. From the column a flat horizontal lower arm (210 mm) swings to a slim round elbow hub (72 mm diameter). From the elbow a long parallelogram upper arm made of two parallel round bars (570 mm) rises at 30 degrees. At its far end a vertical head post with a round motor cap on top, then a flat 360 mm side arm running sideways behind the screen, ending in a round tilt motor housing and a small pivot disc behind the VESA plate of a 27-inch monitor. No visible screws or cables, soft studio lighting, 3/4 rear view, white background, no text."
 - J1 기둥: "Close-up cutaway of a round aluminum desk-clamp column, 96 mm diameter, 90 mm tall, showing a hollow-shaft harmonic servo actuator standing inside, a black flat cable passing up through its 18 mm hollow center, a thin black front panel with a small camera lens near the bottom, and a rotating 30 mm collar on top clamping a flat horizontal arm. Technical illustration, matte silver and dark grey, white background, no text."
-- J2 팔꿈치: "Close-up of a slim vertical elbow hub, 64 mm diameter and 110 mm tall, joining a flat lower arm below and a parallelogram upper arm yoke above. Cutaway shows a compact 55 mm planetary servo motor and a small spring-applied brake stacked inside, with a cable slot on the side. Minimal product style, matte aluminum, white background, no text."
-- J3·J4 머리 끝판: "Close-up of the far end of a parallelogram monitor arm: two parallel round bars meet a vertical head post. The upper bar pin is a horizontal round motor housing 80 mm across, and on top of the post sits a vertical round cap 80 mm across and 70 mm tall containing a second motor. A small black distance sensor window faces backward. Cutaway view showing two hollow-shaft harmonic actuators and cables running through their centers. Matte silver, dark grey caps, white background, no text."
-- J5 틸트: "Close-up of the end of a flat side arm behind a monitor: a round tilt motor housing 80 mm across, coaxial with the screen's horizontal axis, driving a small yoke next to it. Cutaway shows a hollow harmonic actuator. Minimal aluminum product style, white background, no text."
-- J6 피벗: "Close-up of a thin round pivot disc, 64 mm diameter and 36 mm thick, mounted directly behind a square VESA 100 plate on the back of a monitor. Cutaway shows a small flat servo motor lying sideways with a tiny brake and a gear ring. Clean product render, matte silver, white background, no text."
+- J2 팔꿈치: "Close-up of a slim vertical elbow hub, 72 mm diameter and 110 mm tall, joining a flat lower arm below and a parallelogram upper arm yoke above. Cutaway shows a compact 60 mm harmonic servo actuator and a small spring-applied brake stacked inside, with a cable slot on the side. Minimal product style, matte aluminum, white background, no text."
+- J3·J4 머리 끝판: "Close-up of the far end of a parallelogram monitor arm: two parallel round bars meet a vertical head post. The upper bar pin is a horizontal round motor housing 100 mm across, and on top of the post sits a vertical round cap 92 mm across and 80 mm tall containing a second motor. A small black distance sensor window faces backward. Cutaway view showing two hollow-shaft harmonic actuators and cables running through their centers. Matte silver, dark grey caps, white background, no text."
+- J5 틸트: "Close-up of the end of a flat side arm behind a monitor: a round tilt motor housing 92 mm across, coaxial with the screen's horizontal axis, driving a small yoke next to it. Cutaway shows a hollow harmonic actuator. Minimal aluminum product style, white background, no text."
+- J6 피벗: "Close-up of a round pivot housing, 80 mm diameter and 60 mm deep, mounted directly behind a square VESA 100 plate on the back of a monitor. Cutaway shows a hollow-shaft harmonic actuator with its brake, axis along the screen normal. Clean product render, matte silver, white background, no text."
 
-### 1-5. 코봇 관절 모듈로 다시 고르기 (v0.10, 최종은 주인 답 뒤)
+### 1-5. 코봇 관절 모듈로 다시 고르기 (v0.10 검토 기록 — 확정은 1-3절)
 
 1-3절 표에서 J2(필요 24.1 N·m 대 정격 10.5)와 J3(49.8 대 10)은 순간 최대로만 버티고 정격으로는 모자랐다. 그래서 코봇 관절 모듈(프레임리스 BLDC + 하모닉 감속기 + 무여자 브레이크 + 모터·출력 이중 엔코더, 가능하면 관절 토크 센서나 전류 기반 충돌 감지) 기준으로 다시 찾고, **정격으로** 맞도록 골랐다. 계산은 `scripts/joint_module_sizing.py`다. "추정"은 데이터시트에서 못 찾은 값이다.
 
@@ -237,7 +238,7 @@ v0.4까지는 모니터 위 카메라 하나로 다 봤다. 그런데 이 카메
 | 같은 자리, 위 40° | 아래 1점 ✗ | ✗ | ✗ | ✗ | ✗ |
 | 클램프 앞 끝(30 mm 앞) | 4/3 | 2/2 ✗ | 4/4 | 0/3 ✗ | 4/4 |
 
-카메라만 옮겨서는 안 풀린다. 고를 수 있는 건 이렇다. ① 서기에서는 모니터 하단이 책상 위 480 mm라 그 아래로 내려올 일이 없으니, 서기에서는 하단 ToF 3개만으로 하강을 막고 R-17 대상에서 뺀다. ② 아래팔 밑면에 작은 카메라나 ToF를 하나 더 단다. ③ 서기 화면 목표를 바꿔 J1이 덜 돌게 한다. 주인이 정할 일이다.
+카메라만 옮겨서는 안 풀린다. **v1.0 주인 결정**: 서기에서 베이스 카메라가 가려지면 모니터 아래는 하단 ToF 2개(아래 방향, 40 mm 정지)로만 감시한다. 서기 모니터 하단은 책상 위 480 mm라 그 아래로 내려올 일이 거의 없고, 내려올 때는 ToF가 막는다(R-17 v1.3, D07). 서기에 모션데스크는 쓰지 않는다.
 
 ### 2-2. 두 카메라가 맡는 일
 
@@ -323,7 +324,9 @@ flowchart LR
 
 자세 전환으로 내려갈 때(예: 서기 → 기대 눕기)도 3번과 같은 저속 구간·하단 근접 규칙을 쓴다(R-14).
 
-**정지 제동 (R-09, D08 S-04·S-06).** 정지 버튼은 상태 기계를 거치지 않고 서보 루프에서 바로 처리한다. ① 위치 서보를 놓고 관절마다 그 순간 관성으로 정한 감쇠 K = M_jj / 15 ms를 건다(모터 단락·역기전력 동적 제동). ② 모든 관절이 0.005 rad/s 아래로 내려가면 무여자 브레이크를 체결하고 그 자세를 지킨다. 장면에서 가장 빠른 세 순간(앉기 → 서기, 서기 → 기대 눕기, 피벗 회전)에 눌러 보니 61~79 ms에 모니터 모든 점이 5 mm/s 아래로 들어왔다. 처음 방식(위치 서보로 그 자리 붙잡기)은 360 ms가 걸렸다. 서보가 붙잡는 점을 지나쳤다가 천천히 되돌아왔기 때문이다.
+**정지 제동 (R-09, D08 S-04·S-06).** 정지 버튼은 상태 기계를 거치지 않고 서보 루프에서 바로 처리한다. ① 위치 서보를 놓고 관절마다 그 순간 관성으로 정한 감쇠 K = M_jj / τ_b를 건다(모터 단락·역기전력 동적 제동, τ_b = J1 32 ms·J2~J5 28 ms·J6 40 ms, 제동 토크가 모듈 연속 정격 안에 들게 잡음). ② 모든 관절이 0.005 rad/s 아래로 내려가면 무여자 브레이크를 체결하고 그 자세를 지킨다. 장면에서 가장 빠른 세 순간(앉기 → 서기, 서기 → 기대 눕기, 피벗 회전)에 눌러 54~89 ms에 모니터 모든 점이 5 mm/s 아래로 들어왔다.
+
+**거북목 경고 (R-18, D08 S-14, v1.0).** 숙이기는 끝까지 따라가지 않는다. ① 웹캠으로 앉은 기준 대비 머리 전방 이동을 10 Hz로 재 1초 이동 평균한다. ② 20 mm를 넘으면 숙이기 화면 목표 쪽으로 따라가되, 경로를 벽 80 mm·팔–모니터 5 mm(추종 오차 몫 3 mm 더)·관절 한도에서 자른다. 1,140 mm 팔은 목표의 42% 지점에서 멈춘다(눈–화면 0.448 m, 각도 7.3°, 벽 99 mm, 팔–모니터 8 mm). ③ 팔이 그 한계에 있고 전방 이동이 50 mm 이상인 상태가 3초 이어지면 "거북목 자세입니다, 고개를 뒤로" 화면 알림 + 짧은 알림음(30초마다 다시, 제안). ④ 전방 이동이 30 mm 안으로 1초 돌아오면 경고를 끄고 앉기 목표로 정상 추종한다. 장면에서 내밀기 끝나고 2.8초에 켜지고, 되돌리기 시작 2.7초 뒤 꺼져 0.6초 뒤 앉기 자세로 맞췄다.
 
 **가상 벽 (R-15).** 설치할 때 클램프 축에서 뒷벽까지 거리를 줄자로 재 입력한다. 경로 계획은 팔꿈치 허브·평행사변형·머리 끝판·모니터 뒷면이 이 벽에서 80 mm 안으로 들어가는 역기구학 해를 버린다. 데스커형은 같은 화면 자세에 팔꿈치 해가 두 개라, 벽에서 먼 쪽 해를 고른다. 그런 해가 없으면 그 목표는 거부하고 지금 위치를 유지한다.
 
@@ -357,7 +360,7 @@ flowchart LR
 | S-01 | 모니터·팔꿈치 링크와 책상·뒷벽 사이 끼임(피벗 회전 중 모서리 충돌 포함) | 모니터 8개 꼭짓점과 팔꿈치 위치로 책상 여유(< 50 mm, 잠정)·뒷벽 여유(< 80 mm, R-15) 검사, `data.contact`·관절 토크 감시 | 여유 하한을 넘는 목표 차단. 피벗은 S-09 순서, 뒷벽은 S-10 가상 벽으로 처리. 접촉·토크 초과 시 즉시 정지 | R-06, R-10 |
 | S-02 | 이동·선회 중 사람 머리·상체 쪽 충돌 | `user_head`·`user_torso` 접촉(`data.contact`) 또는 예상 중력 보상 토크 대비 외력 토크 급증 감지 | 즉시 정지(`halt=True`), 정지 사유 기록, 새 자동 명령 전까지 재시작 금지 | R-10 |
 | S-03 | 암이 너무 빠르거나 큰 힘·토크로 움직임 | 매 제어 주기 화면 직선 속도(0.15 m/s), 관절 각속도(0.5 rad/s), 말단 접촉력(80 N), 관절 토크 상한(1-3절 모터 표: 가감속 최대 J1 70·J2 30·J3~J5 36·J6 10.6 N·m) 검사 | 제어기에서 속도·토크 상한 적용. 초과가 지속되면 이동 중단 | R-11 |
-| S-04 | 정지 버튼이나 수동 조작 중에 자동 이동이 계속됨 | 정지 버튼은 500 Hz 서보 루프(구동기 드라이버)로 바로 들어가는 하드웨어 입력(지연 ≤ 2 ms). 수동 조작 입력·손으로 미는 외력 토크 감지 | 자동 이동·추적 즉시 취소. 동적 제동(관절 감쇠 M_jj/τ_b, J1~J5 20 ms·J6 30 ms) → 모든 관절 0.005 rad/s 아래에서 브레이크 체결. 누른 뒤 100 ms 안에 모니터 모든 점 5 mm/s 이하(장면 50~77 ms, 제동 토크 순간 최대의 93% 이하, 가속도 0.44 g 이하). 새 자동 명령 전까지 대기 | R-09 |
+| S-04 | 정지 버튼이나 수동 조작 중에 자동 이동이 계속됨 | 정지 버튼은 500 Hz 서보 루프(구동기 드라이버)로 바로 들어가는 하드웨어 입력(지연 ≤ 2 ms). 수동 조작 입력·손으로 미는 외력 토크 감지 | 자동 이동·추적 즉시 취소. 동적 제동(관절 감쇠 M_jj/τ_b, J1 32·J2~J5 28·J6 40 ms) → 모든 관절 0.005 rad/s 아래에서 브레이크 체결. 누른 뒤 100 ms 안에 모니터 모든 점 5 mm/s 이하(장면 54~89 ms, 제동 토크는 각 모듈 연속 정격 안). 새 자동 명령 전까지 대기 | R-09 |
 | S-05 | 얼굴이 안 보이는데 임의 위치로 자동 이동 | 얼굴·눈 추정 모듈의 `valid=False`(시야 이탈·가림·신뢰도 미달) | 자동 이동을 시작하지 않고 현재 위치 유지, 사유만 기록 | R-08 |
 | S-06 | 정전·구동기 이상 시 모니터(6 kg, 최대 10 kg)가 책상이나 사람 쪽으로 추락 | 전원 전압 저하, 구동기 오류 신호, 비정상 하강 속도 감지 | 6관절 모두 무여자 브레이크 체결로 급락 차단. 꼭 필요한 건 J3(스프링이 6 kg에 맞춰진 채 10 kg이면 22.4 N·m)와 J5(10 kg에서 9.6 N·m). eRob 내장 브레이크, J2·J6은 소형 무여자 브레이크 추가(1-3절). 시뮬은 `gravcomp`라 정전 처짐은 판정 못 함(D07) | R-09 |
 | S-07 | 제어 명령이 끊겨도 계속 움직임 | 제어 신호 수신 간격 감시(0.5 s 새 명령 없음, watchdog, 가정) | 목표 각속도 0으로 현재 자세 고정, 정지 이벤트 기록 | R-09·R-11 보조 |
@@ -367,6 +370,7 @@ flowchart LR
 | S-11 | 무언가에 걸렸는데 계속 밀고 감 (컵, 벽, 사람 손, 처진 케이블 모두) | 측정 토크와 모델(중력·관성) 예상 토크 차이: 외력 20 N 이상(화면 중심·머리 끝판·팔꿈치 세 점에서 각각 추정해 큰 값) 또는 관절 가감속 최대 토크의 25% 이상. v0.10: 코봇 관절 모듈의 관절 토크 센서(또는 전류-토크 추정)를 1 kHz로 읽어 3번 연속(3 ms) 확인 | 감지하면 반사 정지(정지 버튼과 같은 동적 제동, 0.05 rad/s 아래에서 그 자리 유지). 장면에서 감지 2 ms, 정지 91 ms. 40 ms 안에 감지, 100 ms 안에 정지, 지나온 경로로 15 mm 되돌린 뒤 브레이크 유지. 새 자동 명령 전까지 대기 | R-16 |
 | S-12 | 카메라 판단이 틀렸는데 그대로 움직임 (웹캠 거리 단서 불일치, 베이스 카메라가 모니터 아래를 못 봄) | 웹캠 하나에서 눈 간격 단서와 얼굴 너비 단서로 구한 눈–화면 거리를 각각 1초 이동 평균한 값의 차 > 50 mm, 또는 눈 간격 < 40 px. 베이스 카메라 `below_visible=False` | 거리 단서가 안 맞으면 자동 이동 보류(S-05와 같이 처리). 모니터 아래를 못 보면 책상면 + 180 mm 아래로는 안 내려가고 알림만 띄움 | R-08, R-14, R-17 |
 | S-13 | 접힌 팔(팔꿈치 허브·평행사변형 막대)과 모니터·웹캠이 서로 부딪힘 | 경로 계획 단계에서 매 점마다 팔–모니터·웹캠 최소 거리 계산. `lean_forward`에서 12 mm다. 앉기에서 화면을 왼쪽으로 옮기면 팔꿈치 허브(책상 위 195 mm까지)가 모니터 뒷면 아래쪽에 닿는다(D07 v1.1, R-16 시험 전에 확인) | 자가 여유 5 mm 아래로 들어가는 경로는 만들지 않고 그 앞에서 자름. 접촉이 나면 S-11로 정지 | R-10 |
+| S-14 | 사용자가 고개를 내밀 때 팔이 끝까지 따라가 벽·모니터 뒤로 밀고 들어감, 또는 사용자가 거북목 자세로 오래 일함 | 웹캠 머리 전방 이동(1초 평균), 경로 계획의 벽 80 mm·팔–모니터 5 mm 여유 | 숙이기 추종을 여유 한계(추종 오차 몫 3 mm 더)에서 자르고 멈춤. 한계에서 전방 이동 50 mm 이상이 3초 이어지면 거북목 경고(화면 + 소리), 30 mm 안으로 1초 돌아오면 해제·정상 추종 | R-15, R-18 |
 
 S-11은 S-09·S-10이 놓친 걸 잡는 마지막 단계다. 다만 300 g 머그컵이 넘어가는 힘은 1~2 N이라 토크로는 안 잡힌다. 컵은 카메라와 하단 ToF가 먼저 막아야 하고, 토크 감지는 노트북·벽·사람처럼 버티는 물체용이다.
 

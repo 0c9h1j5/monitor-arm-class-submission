@@ -23,7 +23,7 @@ import numpy as np
 import armlib as A
 
 TAU_B = np.array([0.020, 0.020, 0.020, 0.020, 0.020, 0.030])
-SIM_BRAKE_A = np.array([28.6, 24.1, 44.2, 14.5, 3.5, 9.8])  # sim_safety.py ⑧ (6 kg, 경우 A) 참고값
+SIM_BRAKE_A = np.array([29.5, 27.3, 44.1, 13.8, 3.6, 8.7])  # sim_safety.py ⑧ (6 kg, 경우 A, v1.3 확정 모듈·제동 시정수) 참고값
 
 # 등급별 코봇 관절 모듈 후보: (등급, 모델, 정격, 순간 최대, 외경 mm, 길이 mm, 무게 kg, 브레이크, 토크 감지, 값, 출처)
 # 길이·무게·값의 "추정"은 데이터시트에서 못 찾은 값이다.

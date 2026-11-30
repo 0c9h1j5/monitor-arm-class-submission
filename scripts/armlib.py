@@ -36,12 +36,12 @@ FIXED_ROTATING_GEOMS = ("j1_hub",)
 BOTTOM_TOFS = ("tof_bottom_l", "tof_bottom_r", "tof_bottom_portrait")
 REAR_TOFS = ("tof_head_rear", "tof_monitor_rear")
 JOINT_NAMES = ("j1_base_yaw", "j2_elbow_yaw", "j3_lift_pitch", "j4_swivel_yaw", "j5_tilt_pitch", "j6_pivot_roll")
-# 관절 모터 (D06 모터 표, motor_sizing.py): J1 eRob80(1:100), J2 RMD-X4-P36, J3·J4·J5 eRob70(1:100), J6 XM540-W270
-RATED = np.array([31.0, 10.5, 10.0, 10.0, 10.0, 3.5])  # 연속 정격(J6은 표기 없음, 정지 토크 1/3로 잡음). 연속 부하 확인용
-PEAK = np.array([70.0, 30.0, 36.0, 36.0, 36.0, 10.6])  # 가감속(시작·정지) 최대. 평소 이동 판정, R-16 잔차 문턱(25%) 기준
-MOMENTARY = np.array([143.0, 30.0, 70.0, 70.0, 70.0, 10.6])  # 순간 최대(비상 정지). R-09 제동 판정 기준
-# 장면은 gravcomp로 무게를 빼고 돌리므로, 남는 정지 부하(J3 스프링 조정 오차 1 kg = 5.6 N·m, J5 틸트 10 kg = 9.6 N·m)를 미리 뺀다
-STATIC_RESERVE = np.array([0.0, 0.0, 5.6, 0.0, 9.6, 0.2])
+# 관절 모터 (확정 v1.3, D06 1-3절): J1·J4·J5 ZeroErr eRob80 1:100, J2 Rozum RDrive 60, J3 eRob90 1:100, J6 eRob70 1:100
+RATED = np.array([31.0, 39.0, 52.0, 31.0, 31.0, 10.0])  # 연속 정격
+PEAK = np.array([70.0, 54.0, 107.0, 70.0, 70.0, 36.0])  # 가감속(시작·정지) 최대. 평소 이동 판정, R-16 잔차 문턱(25%) 기준
+MOMENTARY = np.array([143.0, 54.0, 191.0, 143.0, 143.0, 70.0])  # 순간 최대(비상 정지). R-09 제동 판정 기준
+# 장면은 gravcomp로 무게를 빼고 돌리므로, 남는 정지 부하(J3 스프링 조정 오차 1 kg = 5.6 N·m, J5 틸트 10 kg = 9.5 N·m)를 미리 뺀다
+STATIC_RESERVE = np.array([0.0, 0.0, 5.6, 0.0, 9.5, 0.2])
 TORQUE_LIMITS = MOMENTARY - STATIC_RESERVE  # 구동기 forcerange
 
 # 데스커형: 평행사변형 끝판 관절(j3b_follow)은 J3의 -1배로 묶인 종속 관절이다.
@@ -74,9 +74,9 @@ def act_range(m):
 
 
 # 윗팔 평행사변형 가스 스프링(기계식, 장력 나사로 2~10 kg 맞춤). 머리가 늘 수직이라 J3 중력 토크는 정확히 K·cos(q3) 꼴이고
-# 모니터 6 kg(VESA 판 포함)일 때 K = 56.2 N·m, 1 kg마다 5.6 N·m. 장면은 gravcomp(제어기 중력 보상)로 무게를 빼고 돌리므로
+# 모니터 6 kg(VESA 판 포함)일 때 K = 69.7 N·m(v1.3 머리 모듈 포함), 1 kg마다 5.6 N·m. 장면은 gravcomp(제어기 중력 보상)로 무게를 빼고 돌리므로
 # 스프링·무게 차는 motor_sizing.py에서 따로 계산한다.
-SPRING_K = 56.2
+SPRING_K = 69.7
 SPRING_K_PER_KG = 5.6
 
 

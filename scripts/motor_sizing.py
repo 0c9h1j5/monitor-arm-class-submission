@@ -20,20 +20,20 @@ import armlib as A
 
 ALPHA = 2.0  # rad/s², 가감속 가정
 # sim_safety.py ⑧ 정지 버튼 세 경우 중 관절별 최대 (D07 R-09)
-BRAKE_PEAK = np.array([28.6, 24.1, 44.2, 14.5, 3.5, 9.8])  # 모니터 6 kg 기준
+BRAKE_PEAK = np.array([29.5, 27.3, 44.1, 13.8, 3.6, 8.7])  # 모니터 6 kg 기준(v1.3 확정 모듈, τ_b J1 32·J2~J5 28·J6 40 ms)
 
 MOTORS = [
-    # 관절, 모델, 정격, 가감속 최대, 순간 최대, 최고 속도 rpm, 전압, 무게 kg, 외형, 브레이크, 값, 출처
-    ("J1", "ZeroErr eRob80 I (1:100)", 31, 70, 143, 30, "48 V", 1.03, "OD 80", "내장(마찰식)", "약 $1,900(eRob70 값으로 추정, 견적 필요)",
+    # 관절, 모델, 정격, 가감속 최대, 순간 최대, 최고 속도 rpm, 전압, 무게 kg, 외형, 브레이크, 값(추정), 출처
+    ("J1", "ZeroErr eRob80 I (1:100)", 31, 70, 143, 30, "48 V", 1.03, "OD 80", "내장(마찰식)", 1900,
      "https://en.zeroerr.cn/rotary_actuators/erob80i"),
-    ("J2", "MyActuator RMD-X4-P36-36-E", 10.5, 30, 30, 0, "24/48 V", 0.36, "Ø55 x 61", "없음 → 소형 무여자 브레이크 추가", "약 $400~500(리셀러)",
-     "https://www.mybotshop.de/MYACTUATOR-RMD-X4-P36-36-E_1"),
-    ("J3", "ZeroErr eRob70 I (1:100)", 10, 36, 70, 30, "48 V", 0.8, "OD 70", "내장(마찰식)", "약 $1,670(리셀러)",
+    ("J2", "Rozum RDrive 60 (1:100)", 39, 54, 54, 0, "48 V", 0.89, "OD 약 60(추정) x 88", "확인 필요 → 소형 무여자 브레이크 추가", 2799,
+     "https://rozum.com/robotic-joints-by-rozum/"),
+    ("J3", "ZeroErr eRob90 I (1:100)", 52, 107, 191, 30, "48 V", 1.87, "OD 90 x 98.9", "내장(마찰식)", 2300,
+     "https://en.zeroerr.cn/rotary_actuators/erob90i"),
+    ("J4", "ZeroErr eRob80 I (1:100)", 31, 70, 143, 30, "48 V", 1.03, "OD 80", "내장(마찰식)", 1900, "https://en.zeroerr.cn/rotary_actuators/erob80i"),
+    ("J5", "ZeroErr eRob80 I (1:100)", 31, 70, 143, 30, "48 V", 1.03, "OD 80", "내장(마찰식)", 1900, "https://en.zeroerr.cn/rotary_actuators/erob80i"),
+    ("J6", "ZeroErr eRob70 I (1:100)", 10, 36, 70, 30, "48 V", 0.8, "OD 70 x 약 60", "내장(마찰식)", 1670,
      "https://rcdrone.top/products/zeroerr-erob-70-i-motor"),
-    ("J4", "ZeroErr eRob70 I (1:100)", 10, 36, 70, 30, "48 V", 0.8, "OD 70", "내장(마찰식)", "약 $1,670", "https://rcdrone.top/products/zeroerr-erob-70-i-motor"),
-    ("J5", "ZeroErr eRob70 I (1:100)", 10, 36, 70, 30, "48 V", 0.8, "OD 70", "내장(마찰식)", "약 $1,670", "https://rcdrone.top/products/zeroerr-erob-70-i-motor"),
-    ("J6", "ROBOTIS XM540-W270-R", 3.5, 10.6, 10.6, 30, "12 V", 0.165, "33.5 x 58.5 x 44", "없음 → 소형 무여자 브레이크 추가", "약 $490",
-     "https://emanual.robotis.com/docs/en/dxl/x/xm540-w270"),
 ]
 
 
@@ -100,8 +100,11 @@ def main() -> None:
         mo = MOTORS[j]
         print(f"| {names[j]} | {static6[j]:.1f} | {static10[j]:.1f} | {acc6:.1f} | {acc10:.1f} | {BRAKE_PEAK[j]:.1f} | {need:.1f} | {mo[1]} | "
               f"{mo[2]} / {mo[3]} / {mo[4]} | {mo[4] / need:.1f}배 |")
-    print(f"\n스프링을 6 kg에 둔 채 10 kg을 걸면 J3에 {untuned:.1f} N·m이 남는다(eRob70 가감속 최대 36 안, 연속 정격 10 밖) → 설치 때 장력 나사로 맞춘다")
-    print(f"필요 관절 속도 {A.W_ANG:.2f} rad/s = {A.W_ANG * 60 / (2 * math.pi):.1f} rpm (모든 후보 30 rpm 이상)")
+    print(f"\n스프링을 6 kg에 둔 채 10 kg을 걸면 J3에 {untuned:.1f} N·m이 남는다(eRob90 연속 정격 52 안이라 버티지만 설치 때 장력 나사로 맞춘다)")
+    total = sum(mo[10] for mo in MOTORS)
+    print(f"\n모듈 값 합계 약 ${total:,} (eRob80·eRob90 값은 eRob70 리셀러 값 $1,670에서 추정, RDrive 60은 리셀러 $2,799, 견적 필요) "
+          f"+ J2 소형 브레이크·드라이버·케이블·하우징 별도")
+    print(f"필요 관절 속도 {A.W_ANG:.2f} rad/s = {A.W_ANG * 60 / (2 * math.pi):.1f} rpm (eRob는 30 rpm, RDrive 60 출력 속도는 확인 필요)")
 
 
 if __name__ == "__main__":
