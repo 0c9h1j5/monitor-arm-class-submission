@@ -60,27 +60,39 @@ def run(kg: float) -> dict:
     _, rows6 = S.sc_pivot(sim4)
     r06 = [r for r in rows6 if r[0] == "R-06"][0]
     t06 = float(r06[1].split("피벗 전체 ")[1].split(" s")[0])
+    # R-11: 피벗·서기→기대 눕기(속도·관절 토크·접촉력)와 책 더미 충돌(접촉력) 행 전부
+    r11 = [r for r in rows6 + rows5 + rows16 if r[0] == "R-11"]
+    tau11 = np.zeros(6)
+    for r in r11:
+        if "관절 토크 최대" in r[1]:
+            v = r[1].split("부하) [")[1].split("]")[0]
+            tau11 = np.maximum(tau11, np.array([float(x) for x in v.split(",")]))
+    fc11 = max(float(r[1].split("접촉력 최대 ")[1].split(" N")[0]) for r in r11 if "접촉력 최대" in r[1])
+    v11 = max(float(r[1].split("속도 최대 ")[1].split(" mm/s")[0]) for r in r11 if "속도 최대" in r[1])
     res = static_reserve(sim.m)
     need = brk + res
     return {"kg": kg, "stops": stops, "brk": brk, "reserve": res, "need": need,
             "strict_ok": bool(np.all(need <= A.RATED + 1e-9)), "peak_ok": bool(np.all(need <= A.PEAK + 1e-9)),
-            "time_ok": max(stops) <= 100.0, "r16_stop": stop16, "r16_back": back, "r16_ok": rows16[1][2] and rows16[2][2],
+            "mom_ok": bool(np.all(need <= A.MOMENTARY + 1e-9)),
+            "r11_ok": all(r[2] for r in r11), "tau11": tau11, "fc11": fc11, "v11": v11,
+            "time_ok": max(stops) <= 100.0, "r16_stop": stop16, "r16_back": back, "r16_ok": all(r[2] for r in rows16 if r[0] == "R-16"),
             "t05": t05, "ok05": r05[2], "t06": t06, "ok06": r06[2]}
 
 
 def main():
-    kgs = [float(x) for x in (sys.argv[1] if len(sys.argv) > 1 else "2,4,6,7,8,10").split(",")]
+    kgs = [float(x) for x in (sys.argv[1] if len(sys.argv) > 1 else "2,4,6,8,10").split(",")]
     names = ["J1", "J2", "J3", "J4", "J5", "J6"]
     print(f"제동 시정수 τ_b {np.round(S.BRAKE['tau_b'] * 1000).astype(int).tolist()} ms · 연속 정격 {A.RATED.tolist()} · 가감속 최대 {A.PEAK.tolist()} N·m")
-    print("| 모니터 | J3 속도 상한 rad/s | R-09 정지 ms(앉기→서기·서기→기대·피벗) | 제동 + 남는 정지 부하 N·m (J1~J6) | ① 연속 정격 안 | ② 가감속 최대 안 | R-16 정지 ms · 되돌림 mm | R-05 s (기준 5) | R-06 s (기준 8) |")
-    print("|---|---|---|---|---|---|---|---|---|")
+    print("| 모니터 | J3 속도 상한 rad/s | R-09 정지 ms(앉기→서기·서기→기대·피벗) | 제동 + 남는 정지 부하 N·m (J1~J6) | ① 연속 정격 안 | ② 가감속 최대 안 | ③ 순간 최대 안 | R-16 정지 ms · 되돌림 mm | R-05 s (기준 5) | R-06 s (기준 8) | R-11 속도 mm/s · 관절 토크 최대 N·m · 접촉력 N |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
     for kg in kgs:
         r = run(kg)
         over = [f"{names[i]} {r['need'][i]:.1f}>{A.RATED[i]:.0f}" for i in range(6) if r["need"][i] > A.RATED[i]]
         print(f"| {kg:.0f} kg | {A.j3_cap(kg):.2f} | {' · '.join(f'{x:.0f}' for x in r['stops'])} {'PASS' if r['time_ok'] else 'FAIL'} | "
               f"{np.round(r['need'], 1).tolist()} | {'PASS' if r['strict_ok'] else 'FAIL ' + ', '.join(over)} | "
-              f"{'PASS' if r['peak_ok'] else 'FAIL'} | {r['r16_stop']:.0f} · {r['r16_back']:.1f} {'PASS' if r['r16_ok'] else 'FAIL'} | "
-              f"{r['t05']:.2f} {'PASS' if r['ok05'] else 'FAIL'} | {r['t06']:.2f} {'PASS' if r['ok06'] else 'FAIL'} |")
+              f"{'PASS' if r['peak_ok'] else 'FAIL'} | {'PASS' if r['mom_ok'] else 'FAIL'} | {r['r16_stop']:.0f} · {r['r16_back']:.1f} {'PASS' if r['r16_ok'] else 'FAIL'} | "
+              f"{r['t05']:.2f} {'PASS' if r['ok05'] else 'FAIL'} | {r['t06']:.2f} {'PASS' if r['ok06'] else 'FAIL'} | "
+              f"{r['v11']:.0f} · {np.round(r['tau11'], 1).tolist()} · {r['fc11']:.1f} {'PASS' if r['r11_ok'] else 'FAIL'} |")
 
 
 if __name__ == "__main__":

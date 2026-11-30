@@ -33,7 +33,7 @@ DT_CTRL = 0.02  # 50 Hz
 # 코봇 관절 모듈 토크 감지(관절 토크 센서 또는 전류-토크 추정) 1 kHz, 3번 연속(3 ms) 확인, 토크 잡음 0.05 N·m.
 # 감지하면 반사 정지(정지 버튼과 같은 동적 제동 M_jj/τ_b → 모니터 모든 점 15 mm/s 아래에서 무여자 브레이크 체결).
 # 정지 판정은 R-09와 같이 모니터 모든 점(꼭짓점) 5 mm/s 이하가 20 ms 이어진 시각, 되돌림은 그 뒤. 물리 스텝도 1 ms로 돌린다
-FAST = {"hz": 1000, "n": 3, "noise": 0.05, "reflex": True, "lock_v": 0.015}
+FAST = {"hz": 1000, "n": 3, "noise": 0.05, "reflex": True, "lock_v": 0.015, "ramp": 0.005}  # v1.5: 반사 동적 제동을 5 ms에 걸쳐 올림
 STEPS_PER_TICK = 10
 FPS = 25
 OUT_IMG = A.ROOT / "docs" / "img"
@@ -335,6 +335,8 @@ class Sim:
             fwin.append(fc)
             if len(fwin) > max(1, int(round(0.020 / m.opt.timestep))):
                 fwin.pop(0)
+            if fc > res.metrics.get("fc_peak", 0.0):
+                res.metrics["t_fc_peak"] = d.time
             res.metrics["fc_peak"] = max(res.metrics.get("fc_peak", 0.0), fc)
             res.metrics["fc_20ms"] = max(res.metrics.get("fc_20ms", 0.0), float(np.mean(fwin)))
             if es is not None:
@@ -376,14 +378,22 @@ class Sim:
                             tb[A.ACT_DOF] = fast.get("tau_b", BRAKE["tau_b"])
                             tb[A.FOLLOW_DOF] = tb[A.LIFT_DOF]
                             reflex_damp0 = m.dof_damping.copy()
-                            m.dof_damping[:] = reflex_damp0 + np.diag(M) / tb
+                            reflex_add = np.diag(M) / tb
+                            t_reflex = d.time
+                            ramp = fast.get("ramp", 0.0)
+                            m.dof_damping[:] = reflex_damp0 + (reflex_add if ramp <= 0 else 0.0)
                 elif mode == "halt" and stop_reason == "torque_residual" and p_stop is None:
                     # R-16 정지 판정 = R-09와 같은 기준: 모니터 모든 점(꼭짓점) 5 mm/s 이하가 20 ms 이어짐. 되돌림은 그 뒤
                     sp = A.screen_max_speed(m, d)
+                    if reflex_damp0 is not None and not braked and fast.get("ramp", 0.0) > 0:
+                        # v1.5: 동적 제동을 ramp 동안 0 → 최대로 올린다(충돌 순간 감쇠가 계단처럼 들어가 접촉력이 튀지 않게)
+                        m.dof_damping[:] = reflex_damp0 + reflex_add * min(1.0, (d.time - t_reflex) / fast["ramp"])
                     if reflex_damp0 is not None and not braked:
                         # 제동 중에는 지금 자리를 따라가고(밀지 않음), 모니터 모든 점이 lock_v 아래면 무여자 브레이크 체결.
                         # 브레이크는 관절을 거의 붙잡는 큰 감쇠(M_jj / 2 ms)로 모델링한다. 되돌림을 시작할 때 푼다
-                        q_hold = A.q6(d.qpos)
+                        # v1.5: hold_detect면 서보 목표를 감지 순간 자리에 둔다(밀고 들어가지 않게 감지 자리로 당김 + 동적 제동)
+                        if not fast.get("hold_detect"):
+                            q_hold = A.q6(d.qpos)
                         if sp < fast.get("lock_v", 0.0):
                             m.dof_damping[:] = reflex_damp0
                             reflex_damp0 = None
@@ -907,7 +917,7 @@ def sc_preset(sim: Sim):
 
 # 동적 제동 시정수(v1.3 확정 모듈): J1 32 ms, J2~J5 28 ms, J6 40 ms. 제동 토크가 각 모듈 연속 정격 안에 들도록 늦췄다
 # (J1 eRob80 31, J3 eRob90 52 - 스프링 오차 5.6, J6 eRob70 10 N·m). 0.005 rad/s 아래에서 브레이크 체결
-BRAKE = {"tau_b": np.array([0.032, 0.028, 0.028, 0.028, 0.028, 0.055]), "lock_qd": 0.005}  # v1.4: J6 40 → 55 ms(10 kg에서 J6 연속 정격 10 N·m 안)
+BRAKE = {"tau_b": np.array([0.035, 0.028, 0.028, 0.028, 0.028, 0.055]), "lock_qd": 0.005}  # J1 32 → 35 ms(v1.5, 10 kg J1 연속 31 안), J6 40 → 55 ms(v1.4)
 
 
 def estop_metrics(es: dict) -> dict:
