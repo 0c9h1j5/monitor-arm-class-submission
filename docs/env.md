@@ -18,16 +18,16 @@
 
 ## 지금 이 저장소가 돌아간 환경과 차이
 
-D07의 확인 코드(`scripts/check_scene.py`, `scripts/render_scene.py`)는 아래 환경에서 돌렸다. 공통 환경과 다르다.
+D07의 확인 코드(`scripts/check_scene.py`, `scripts/sim_safety.py`, `scripts/check_cameras.py`, `scripts/render_scene.py`)는 아래 환경에서 돌렸다. 공통 환경과 다르다.
 
 | 항목 | 공통 환경 | 이 저장소에서 쓴 것 | 할 일 |
 |---|---|---|---|
 | 운영 체제 | Windows | macOS (Apple Silicon) | 강의실 PC에서 한 번 다시 돌려 본다 |
 | 파이썬 환경 | uv + vol3 pyproject | uv, 저장소에 `pyproject.toml` 없음 | vol3 pyproject를 받아 저장소에 넣는다 |
-| MuJoCo | 3.17.0 | 4.0.1 | 3.17.0으로 `check_scene.py`를 다시 돌려 D07 결과를 바꾼다 |
+| MuJoCo | 3.17.0 | 4.0.1 | 주인 결정으로 4.0.1 유지. 3.17.0으로 되돌리지 않는다 |
 | numpy | 2.5.4 | 2.5.5 | 버전 고정 |
 | matplotlib · scipy | 3.11.2 · 1.18.1 | 안 씀 | — |
-| 그 밖 | — | Pillow(`render_scene.py` 그림 합치기) | 공통 표에 없으니 써도 되는지 확인 |
+| 그 밖 | — | Pillow(그림 합치기), imageio + imageio-ffmpeg(`sim_safety.py` 영상 저장) | 공통 표에 없으니 써도 되는지 확인. 영상 없이 판정만 하려면 `--no-video` |
 
 `monitor_arm.xml`은 기본 도형·관절·`position` 액추에이터·`jointpos`/`jointvel`/`actuatorfrc`/`framepos` 센서, `gravcomp`, `implicitfast` 적분기 정도만 써서 3.17 문법에서도 열릴 것으로 보지만, 직접 열어 보기 전까지는 확인 안 된 것으로 둔다.
 

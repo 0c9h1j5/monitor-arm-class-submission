@@ -1,0 +1,404 @@
+"""장면 v4 공용 함수: 기하 여유, ToF 원뿔, 화면 자세 지표, 6축 역기구학, 궤적 시간 배분.
+
+check_scene.py, sim_safety.py, check_cameras.py, render_scene.py가 같이 쓴다.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+import math
+
+import mujoco
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+SCENE = ROOT / "scenes" / "monitor_arm.xml"
+
+DESK_Z = 0.72
+WALL_Y = 0.43  # 실제 벽 앞면. 설치 때 입력한 가상 벽도 같은 값으로 둔다(R-15)
+VWALL_MARGIN = 0.080  # R-15 경로 여유
+DESK_MARGIN = 0.050  # R-10 책상 여유
+SAFE_LOW_Z = DESK_Z + 0.180  # 책상 물품 기준선 0.90 m (R-13, R-14)
+PIVOT_CENTER_Z = SAFE_LOW_Z + math.hypot(0.305, 0.18)  # 1.254 m (R-13)
+
+V_LIN = 0.15  # R-11 화면 직선 속도
+W_ANG = 0.50  # R-11 관절·화면 각속도
+V_DESC = 0.08  # R-14 0.90 m 아래 하강 속도
+TOF_BOTTOM_STOP = 0.040  # R-14
+TOF_REAR_STOP = 0.060  # R-15
+TOF_HALF_FOV = math.radians(13.5)  # VL53L1X 시야 27도
+
+POSES = ("seated", "lean_forward", "reclined", "standing", "portrait")
+ARM_BODIES = (
+    "arm_turret", "arm_upper", "arm_forearm", "wrist_yaw_body",
+    "wrist_pitch_body", "monitor_mount", "webcam_unit",
+)
+# 제자리에서만 도는 베이스 쪽 부품. 경로 점이 아니라 R-15 경로 판정에서 빼고 따로 적는다
+FIXED_ROTATING_GEOMS = ("turret_geom", "shoulder_hub")
+BOTTOM_TOFS = ("tof_bottom_l", "tof_bottom_r", "tof_bottom_portrait")
+REAR_TOFS = ("tof_elbow_rear", "tof_monitor_rear")
+JOINT_NAMES = ("base_yaw", "shoulder_pitch", "elbow_pitch", "wrist_yaw", "wrist_pitch", "wrist_roll")
+TORQUE_LIMITS = np.array([45.0, 60.0, 45.0, 20.0, 20.0, 20.0])
+
+
+def load_model() -> mujoco.MjModel:
+    return mujoco.MjModel.from_xml_path(str(SCENE))
+
+
+def reset_to_key(m: mujoco.MjModel, d: mujoco.MjData, key: str) -> None:
+    mujoco.mj_resetDataKeyframe(m, d, m.key(key).id)
+    mujoco.mj_forward(m, d)
+
+
+# ---------------------------------------------------------------- 기하
+
+def geom_extent(m: mujoco.MjModel, d: mujoco.MjData, gid: int, u: np.ndarray) -> float:
+    """geom이 방향 u(단위벡터)로 가장 멀리 나간 좌표(u·x 최대값)."""
+    p = d.geom_xpos[gid]
+    R = d.geom_xmat[gid].reshape(3, 3)
+    s = m.geom_size[gid]
+    t = m.geom_type[gid]
+    base = float(p @ u)
+    if t == mujoco.mjtGeom.mjGEOM_BOX:
+        return base + float(np.abs(R.T @ u) @ s)
+    if t == mujoco.mjtGeom.mjGEOM_CAPSULE:
+        return base + abs(float(R[:, 2] @ u)) * s[1] + s[0]
+    if t == mujoco.mjtGeom.mjGEOM_CYLINDER:
+        c = abs(float(R[:, 2] @ u))
+        return base + c * s[1] + s[0] * math.sqrt(max(0.0, 1.0 - c * c))
+    if t == mujoco.mjtGeom.mjGEOM_SPHERE:
+        return base + s[0]
+    if t == mujoco.mjtGeom.mjGEOM_ELLIPSOID:
+        return base + float(np.linalg.norm(s * (R.T @ u)))
+    raise ValueError(f"지원하지 않는 geom: {m.geom(gid).name}")
+
+
+def arm_geoms(m: mujoco.MjModel, include_fixed_rotating: bool = False) -> list[int]:
+    bodies = {m.body(b).id for b in ARM_BODIES}
+    out = []
+    for g in range(m.ngeom):
+        if m.geom_bodyid[g] not in bodies:
+            continue
+        if not include_fixed_rotating and m.geom(g).name in FIXED_ROTATING_GEOMS:
+            continue
+        out.append(g)
+    return out
+
+
+def monitor_corners(m: mujoco.MjModel, d: mujoco.MjData) -> np.ndarray:
+    gid = m.geom("monitor_panel").id
+    pos = d.geom_xpos[gid]
+    rot = d.geom_xmat[gid].reshape(3, 3)
+    hx, hy, hz = m.geom_size[gid]
+    c = np.array([[sx * hx, sy * hy, sz * hz] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)])
+    return pos + c @ rot.T
+
+
+def monitor_min_z(m, d) -> float:
+    return float(monitor_corners(m, d)[:, 2].min())
+
+
+def clearances(m: mujoco.MjModel, d: mujoco.MjData) -> dict:
+    """책상 여유(R-10), 가상 벽 여유(R-15, 움직이는 링크·모니터), 베이스 회전부 벽 거리."""
+    up = np.array([0.0, 0.0, 1.0])
+    back = np.array([0.0, 1.0, 0.0])
+    moving = arm_geoms(m)
+    min_z = min(-geom_extent(m, d, g, -up) for g in moving)
+    max_y = -1e9
+    max_y_name = ""
+    for g in moving:
+        y = geom_extent(m, d, g, back)
+        if y > max_y:
+            max_y, max_y_name = y, m.geom(g).name
+    fixed_y = max(geom_extent(m, d, m.geom(n).id, back) for n in FIXED_ROTATING_GEOMS)
+    return {
+        "desk_mm": (min_z - DESK_Z) * 1000.0,
+        "monitor_desk_mm": (monitor_min_z(m, d) - DESK_Z) * 1000.0,
+        "wall_mm": (WALL_Y - max_y) * 1000.0,
+        "wall_geom": max_y_name,
+        "base_wall_mm": (WALL_Y - fixed_y) * 1000.0,
+        "max_z": max(geom_extent(m, d, g, up) for g in moving),
+    }
+
+
+def monitor_world_roll_deg(m, d) -> float:
+    site_mat = d.site_xmat[m.site("monitor_center").id].reshape(3, 3)
+    local_z = site_mat[:, 2]
+    deg = abs(math.degrees(math.atan2(float(local_z[0]), float(local_z[2]))))
+    return 0.0 if deg < 0.5 else deg
+
+
+def pose_metrics(m: mujoco.MjModel, d: mujoco.MjData) -> dict:
+    """R-01 거리, R-02 기준 높이 오차, R-03 각도차 (check_scene v3과 같은 정의)."""
+    eye = d.site_xpos[m.site("eye_center").id].copy()
+    center = d.site_xpos[m.site("monitor_center").id].copy()
+    roll = monitor_world_roll_deg(m, d)
+    portrait = roll > 45.0
+    dist = float(np.linalg.norm(eye - center))
+    max_z = float(monitor_corners(m, d)[:, 2].max())
+    if portrait:
+        target_z, meas_z, label = float(eye[2]), max_z - 0.61 / 3.0, "상단1/3"
+    else:
+        head = d.xmat[m.body("user_head").id].reshape(3, 3)
+        gaze = head[:, 1]
+        if gaze[2] > 0.05:
+            target_z = float(eye[2] + (center[1] - eye[1]) * (gaze[2] / gaze[1]))
+        else:
+            target_z = float(eye[2])
+        meas_z, label = float(d.site_xpos[m.site("monitor_top").id][2]), "상단"
+    sm = d.site_xmat[m.site("monitor_center").id].reshape(3, 3)
+    normal = -sm[:, 1]
+    to_eye = (eye - center) / np.linalg.norm(eye - center)
+    ang = math.degrees(math.acos(float(np.clip(normal @ to_eye, -1, 1))))
+    return {
+        "dist_m": dist, "target_z": target_z, "meas_z": meas_z, "ref_label": label,
+        "height_err_mm": abs(meas_z - target_z) * 1000.0, "angle_deg": ang, "roll_deg": roll,
+    }
+
+
+def pose_ok(pm: dict) -> bool:
+    return 0.50 <= pm["dist_m"] <= 0.70 and pm["height_err_mm"] <= 15.0 and pm["angle_deg"] <= 10.0
+
+
+# ---------------------------------------------------------------- ToF
+
+def _cone_dirs(axis: np.ndarray, half: float) -> list[np.ndarray]:
+    axis = axis / np.linalg.norm(axis)
+    tmp = np.array([1.0, 0, 0]) if abs(axis[0]) < 0.9 else np.array([0, 1.0, 0])
+    e1 = np.cross(axis, tmp)
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(axis, e1)
+    dirs = [axis]
+    for ring, n in ((half * 0.5, 6), (half, 12)):
+        for k in range(n):
+            a = 2 * math.pi * k / n
+            v = math.cos(ring) * axis + math.sin(ring) * (math.cos(a) * e1 + math.sin(a) * e2)
+            dirs.append(v / np.linalg.norm(v))
+    return dirs
+
+
+def tof_cone(m: mujoco.MjModel, d: mujoco.MjData, site: str, self_bodies: set[int], max_range=1.3) -> float:
+    """시야 27도 원뿔을 광선 19개로 샘플해 가장 가까운 거리. 팔 자기 몸은 무시(알려진 기하로 마스크한다고 가정)."""
+    sid = m.site(site).id
+    p0 = d.site_xpos[sid].copy()
+    axis = d.site_xmat[sid].reshape(3, 3)[:, 2].copy()
+    best = math.inf
+    gid = np.array([-1], dtype=np.int32)
+    for v in _cone_dirs(axis, TOF_HALF_FOV):
+        p = p0.copy()
+        travelled = 0.0
+        for _ in range(4):
+            r = mujoco.mj_ray(m, d, p, v, None, 1, m.site_bodyid[sid], gid)
+            if r < 0:
+                break
+            if m.geom_bodyid[gid[0]] in self_bodies:
+                travelled += r + 1e-4
+                p = p + v * (r + 1e-4)
+                continue
+            dist = travelled + r
+            if dist < max_range:
+                best = min(best, dist)
+            break
+    return best
+
+
+def self_clearance(m: mujoco.MjModel, d: mujoco.MjData) -> float:
+    """하부 링크(arm_upper)와 모니터·웹캠 사이 최소 거리(m). 이 쌍은 접촉 제외가 없어 실제로 부딪힌다."""
+    a_ids = [g for g in range(m.ngeom) if m.geom_bodyid[g] == m.body("arm_upper").id and m.geom(g).name != "shoulder_hub"]
+    b_bodies = {m.body("monitor_mount").id, m.body("webcam_unit").id}
+    b_ids = [g for g in range(m.ngeom) if m.geom_bodyid[g] in b_bodies]
+    ft = np.zeros(6)
+    return min(mujoco.mj_geomDistance(m, d, a, b, 0.3, ft) for a in a_ids for b in b_ids)
+
+
+def arm_body_ids(m) -> set[int]:
+    return {m.body(b).id for b in ARM_BODIES}
+
+
+# ---------------------------------------------------------------- 역기구학
+
+def site_pose(m, d, site="monitor_center"):
+    sid = m.site(site).id
+    return d.site_xpos[sid].copy(), d.site_xmat[sid].reshape(3, 3).copy()
+
+
+def rot_err(R_t: np.ndarray, R: np.ndarray) -> np.ndarray:
+    Re = R_t @ R.T
+    q = np.zeros(4)
+    mujoco.mju_mat2Quat(q, Re.flatten())
+    v = np.zeros(3)
+    mujoco.mju_quat2Vel(v, q, 1.0)
+    return v
+
+
+def ik(m: mujoco.MjModel, d: mujoco.MjData, q0: np.ndarray, p_t: np.ndarray, R_t: np.ndarray,
+       site="monitor_center", iters=200, tol=1e-6) -> tuple[np.ndarray, float]:
+    """감쇠 최소자승 6축 역기구학. d는 계산용(물리 진행 안 함). 반환: q, 오차 노름."""
+    sid = m.site(site).id
+    q = q0.copy()
+    lo, hi = m.jnt_range[:, 0], m.jnt_range[:, 1]
+    jp = np.zeros((3, m.nv))
+    jr = np.zeros((3, m.nv))
+    err = 1.0
+    for _ in range(iters):
+        d.qpos[:] = q
+        mujoco.mj_kinematics(m, d)
+        mujoco.mj_comPos(m, d)
+        p = d.site_xpos[sid]
+        R = d.site_xmat[sid].reshape(3, 3)
+        e = np.concatenate([p_t - p, 0.5 * rot_err(R_t, R)])
+        err = float(np.linalg.norm(e))
+        if err < tol:
+            break
+        mujoco.mj_jacSite(m, d, jp, jr, sid)
+        J = np.vstack([jp, 0.5 * jr])
+        lam = 1e-3
+        dq = J.T @ np.linalg.solve(J @ J.T + lam * np.eye(6), e)
+        n = np.linalg.norm(dq)
+        if n > 0.2:
+            dq *= 0.2 / n
+        q = np.clip(q + dq, lo + 1e-4, hi - 1e-4)
+    return q, err
+
+
+def fk(m, d, q):
+    d.qpos[:] = q
+    mujoco.mj_kinematics(m, d)
+    mujoco.mj_comPos(m, d)
+
+
+def slerp_R(R0: np.ndarray, R1: np.ndarray, s: float) -> np.ndarray:
+    q0 = np.zeros(4)
+    q1 = np.zeros(4)
+    mujoco.mju_mat2Quat(q0, R0.flatten())
+    mujoco.mju_mat2Quat(q1, R1.flatten())
+    if q0 @ q1 < 0:
+        q1 = -q1
+    ang = math.acos(min(1.0, float(q0 @ q1)))
+    if ang < 1e-9:
+        q = q0
+    else:
+        q = (math.sin((1 - s) * ang) * q0 + math.sin(s * ang) * q1) / math.sin(ang)
+    out = np.zeros(9)
+    mujoco.mju_quat2Mat(out, q / np.linalg.norm(q))
+    return out.reshape(3, 3)
+
+
+def roll_about_normal(R: np.ndarray, angle: float) -> np.ndarray:
+    """화면 법선(로컬 Y) 둘레로 angle만큼 돌린 자세."""
+    c, s = math.cos(angle), math.sin(angle)
+    Ry = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+    return R @ Ry
+
+
+def cartesian_path(m, d, q_start, p0, R0, p1, R1, n=240):
+    """화면 중심 직선 + 자세 slerp 경로를 n등분해 역기구학으로 푼 관절 경로."""
+    qs = [q_start.copy()]
+    q = q_start.copy()
+    worst = 0.0
+    for i in range(1, n + 1):
+        s = i / n
+        p = (1 - s) * p0 + s * p1
+        R = slerp_R(R0, R1, s)
+        q, e = ik(m, d, q, p, R)
+        worst = max(worst, e)
+        qs.append(q.copy())
+    return np.array(qs), worst
+
+
+def time_parameterize(m, d, Q: np.ndarray, slow_z=SAFE_LOW_Z + 0.006, band=0.030, t_acc=0.25,
+                      v=V_LIN * 0.85, w=W_ANG * 0.96, vd=V_DESC * 0.90):
+    """관절 경로 Q(n×6)에 시간을 붙인다. 화면 직선·각속도, 관절 각속도, 0.90 m 아래 하강 속도 상한 + 가감속.
+
+    여유: 직선 속도 85%(서보 추종 넘침 약 11% 몫), 각속도 96%, 하강 90%. 0.90 m 위 30 mm 구간에서
+    하강 속도 상한을 직선 상한 → 0.08 m/s로 줄여 경계에서 속도가 계단처럼 꺾이지 않게 한다
+    (감속 중 서보가 기준보다 1~2 mm 앞서므로 0.906 m에서 다 줄인다). 가감속 0.25 s는
+    D03 수치 근거의 가정(직선 약 0.5 m/s², 각 2 rad/s²)과 같은 크기다.
+    """
+    n = len(Q)
+    P, Rs, Z = [], [], []
+    for q in Q:
+        fk(m, d, q)
+        p, R = site_pose(m, d)
+        P.append(p)
+        Rs.append(R)
+        Z.append(monitor_min_z(m, d))
+    e = np.zeros(n)
+    for i in range(1, n):
+        dp = np.linalg.norm(P[i] - P[i - 1])
+        dth = np.linalg.norm(rot_err(Rs[i], Rs[i - 1]))
+        dq = np.max(np.abs(Q[i] - Q[i - 1]))
+        cand = [dp / v, dth / w, dq / w]
+        if Z[i] < Z[i - 1]:
+            zm = 0.5 * (Z[i] + Z[i - 1])
+            k = min(1.0, max(0.0, (zm - slow_z) / band))
+            cand.append((Z[i - 1] - Z[i]) / (vd + k * (v - vd)))
+        e[i] = max(cand)
+    a = 1.0 / t_acc
+    u = np.ones(n)
+    u[0] = 0.0
+    for i in range(1, n):
+        u[i] = min(1.0, math.sqrt(u[i - 1] ** 2 + 2 * a * e[i]))
+    u[-1] = 0.0
+    for i in range(n - 2, -1, -1):
+        u[i] = min(u[i], math.sqrt(u[i + 1] ** 2 + 2 * a * e[i + 1]))
+    T = np.zeros(n)
+    for i in range(1, n):
+        um = max(0.5 * (u[i] + u[i - 1]), 1e-3)
+        T[i] = T[i - 1] + (e[i] / um if e[i] > 0 else 0.0)
+    return T, np.array(P), np.array(Z)
+
+
+# ---------------------------------------------------------------- 카메라
+
+CAM_RES = {"webcam": (1280, 720), "clamp_cam": (1280, 720)}
+
+
+def project(m, d, cam: str, P: np.ndarray, res=None):
+    """월드 점 P를 카메라 영상 좌표(px)로. 뒤에 있으면 None."""
+    W, H = res or CAM_RES[cam]
+    cid = m.camera(cam).id
+    c = d.cam_xpos[cid]
+    R = d.cam_xmat[cid].reshape(3, 3)
+    v = R.T @ (P - c)
+    if v[2] >= -1e-6:
+        return None
+    f = (H / 2) / math.tan(math.radians(m.cam_fovy[cid]) / 2)
+    return np.array([W / 2 + f * v[0] / -v[2], H / 2 - f * v[1] / -v[2]])
+
+
+def in_frame(px, res=(1280, 720)) -> bool:
+    return px is not None and 0 <= px[0] < res[0] and 0 <= px[1] < res[1]
+
+
+def line_of_sight(m, d, cam: str, P: np.ndarray, target_bodies: set[int], tol=0.03) -> bool:
+    """카메라에서 P까지 광선이 다른 물체에 먼저 막히지 않는지."""
+    cid = m.camera(cam).id
+    c = d.cam_xpos[cid].copy()
+    v = P - c
+    L = float(np.linalg.norm(v))
+    v /= L
+    gid = np.array([-1], dtype=np.int32)
+    r = mujoco.mj_ray(m, d, c, v, None, 1, m.cam_bodyid[cid], gid)
+    if r < 0 or r >= L - 0.002:
+        return True
+    return m.geom_bodyid[gid[0]] in target_bodies and r >= L - tol
+
+
+def monitor_bottom_points(m, d, n=5) -> np.ndarray:
+    """지금 자세에서 아래로 향한 긴(가로형)·짧은(세로형) 변의 앞면 쪽 점 n개."""
+    gid = m.geom("monitor_panel").id
+    pos = d.geom_xpos[gid]
+    R = d.geom_xmat[gid].reshape(3, 3)
+    hx, hy, hz = m.geom_size[gid]
+    # 로컬 X·Z 중 월드 아래(-Z)에 더 가까운 축의 끝 변
+    if abs(R[2, 0]) > abs(R[2, 2]):
+        sgn = -np.sign(R[2, 0])
+        pts = [[sgn * hx, -hy, t] for t in np.linspace(-hz * 0.9, hz * 0.9, n)]
+    else:
+        sgn = -np.sign(R[2, 2])
+        pts = [[t, -hy, sgn * hz] for t in np.linspace(-hx * 0.9, hx * 0.9, n)]
+    pts = np.array(pts)
+    # 표면에서 3 mm 바깥
+    out = pts.copy()
+    out[:, 1] -= 0.003
+    return pos + out @ R.T

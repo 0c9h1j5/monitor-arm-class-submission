@@ -11,3 +11,38 @@
 7. [개념 설계서](docs/concept.md) — 5일차, 03 Design ②
 8. [개발 환경 명세](docs/env.md) — 5일차, 과정 공통
 9. [산출물 목록](docs/register.md) — 작성자·상태·버전
+
+## 장면 v4 시뮬 결과 (D07 v0.5)
+
+MuJoCo 4.0.1 장면에 책상 위 물품 3개, 벽 앞 케이블 막대, 클램프 카메라, ToF 5개, 손목 토크 센서를 넣고 피벗·하강·뒷벽·토크 이상 정지를 한 번씩 돌려 봤다. 자세한 값과 그림은 [D07 4~7절](docs/D07-scene.md#4-요구사항별-결과)에 있다.
+
+![가로 → 세로 피벗: 상승 → 회전 → 하강](docs/media/pivot_demo.gif)
+
+| R | 결과 | 값 |
+|---|---|---|
+| R-01~R-03 (5개 자세) | PASS | 거리 0.507~0.614 m, 높이 오차 ≤ 4.4 mm, 각도 ≤ 9.4° |
+| R-05 서기 → 기대 눕기 4초 | **FAIL** | 4.60 s. 속도 상한을 다 써도 3.99 s라 숫자를 다시 정해야 함 |
+| R-06 피벗 8초 | PASS | 7.76 s |
+| R-08 두 카메라 거리 차 50 mm | 1초 평균이면 PASS | 1프레임은 최대 59 mm, 10프레임 평균은 최대 21 mm |
+| R-10 책상 50 mm·접촉 0 | PASS | 최소 55 mm |
+| R-11 속도·토크 상한 | PASS | 142 mm/s, 0.47 rad/s |
+| R-13 회전 중 최저점 ≥ 0.90 m | PASS | 0.905 m |
+| R-14 하강 0.08 m/s·ToF 40 mm·물품 + 30 mm | PASS | 72 mm/s, 39 mm에서 정지, 0.900 m에서 멈춤 |
+| R-15 가상 벽 80 mm·후면 ToF 60 mm | PASS | 최소 80 mm, 59 mm에서 정지 (케이블 위치 조건, D07 7절 ③) |
+| R-16 토크 이상 감지·정지·되돌림 | PASS | 24 ms, 80 ms, 15.1 mm |
+| R-17 클램프 카메라 시야 | PASS | 카메라를 위 15°로 올린 뒤 5개 자세 모두 눈·모니터 하단 보임 |
+| R-18 거북목 30·50 mm | 50 mm PASS | 30 mm는 문턱과 같아 반쯤만 잡힘 |
+| R-19 고정부 150 mm | PASS | 75 mm |
+
+시연 영상: [docs/media/safety_demo.mp4](docs/media/safety_demo.mp4) (28초, 피벗 → 컵 위 하강 정지 → 스피커 위 멈춤 → 케이블 앞 정지 → 토크 이상 정지·15 mm 되돌림 → 서기에서 기대 눕기)
+
+다시 돌리기:
+
+```sh
+uv run --with mujoco==4.0.1 --with numpy python scripts/check_scene.py
+uv run --with mujoco==4.0.1 --with numpy --with pillow --with imageio --with imageio-ffmpeg python scripts/sim_safety.py
+uv run --with mujoco==4.0.1 --with numpy python scripts/check_cameras.py
+uv run --with mujoco==4.0.1 --with numpy --with pillow python scripts/render_scene.py
+```
+
+`sim_safety.py`는 R-05가 FAIL이라 끝 코드 1로 끝난다.
