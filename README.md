@@ -12,7 +12,7 @@
 8. [개발 환경 명세](docs/env.md) — 5일차, 과정 공통
 9. [산출물 목록](docs/register.md) — 작성자·상태·버전
 
-## 데스커형 전동 6관절 시뮬 결과 (D07 v1.1)
+## 데스커형 전동 6관절 시뮬 결과 (D07 v1.2)
 
 MuJoCo 4.0.1 장면에서 팔을 데스커형으로 바꾸고 다시 판정했다. 기구·DH·모터·관절 디자인은 [D06 1절](docs/D06-architecture.md), 값과 그림은 [D07](docs/D07-scene.md)에 있다.
 
@@ -28,14 +28,14 @@ MuJoCo 4.0.1 장면에서 팔을 데스커형으로 바꾸고 다시 판정했�
 | R-06 피벗 8초 | PASS | 7.84 s, 상승 → 회전 → 하강 |
 | R-07 저장 위치 불러오기 | PASS | 0.0 mm · 0.00° |
 | R-08 웹캠 단독 거리 신뢰도 | 4/5 PASS | `standing`만 100회 중 1회 잘못 보류(보류 쪽) |
-| R-09 정지 버튼 100 ms | PASS · 정전 판정 불가 | 53~79 ms, 제동 토크 모터 순간 최대의 94% 이하 |
+| R-09 정지 버튼 100 ms | PASS · 정전 판정 불가 | 50~77 ms, 제동 토크 모터 순간 최대의 93% 이하 |
 | R-10 책상 50 mm·접촉 0 | PASS | 최소 56 mm |
-| R-11 속도·토크 상한 | PASS | 149 mm/s, 0.49 rad/s, 14% |
+| R-11 속도·토크 상한 | PASS | 148 mm/s, 0.49 rad/s, 15% |
 | R-12 영상 저장·전송 금지 | 판정 불가 | 인식 코드 없음 |
 | R-13 회전 중 최저점 ≥ 0.90 m | PASS | 0.905 m |
 | R-14 하강 0.08 m/s·ToF 40 mm·물품 + 30 mm | PASS | 72 mm/s, 40 mm에서 정지, 0.900 m |
 | R-15 가상 벽 80 mm·후면 ToF 60 mm | PASS | 최소 87 mm, 60 mm에서 정지 |
-| R-16 토크 이상 감지·정지·되돌림 | **FAIL** | 감지 22 ms, 정지 **120 ms**(100 ms), 14.8 mm |
+| R-16 토크 이상 감지·정지·되돌림 | PASS | 코봇 관절 토크 감지 1 kHz + 반사 정지: 감지 2 ms, 정지 91 ms, 15.0 mm (50 Hz 감시였던 v1.1은 120 ms FAIL) |
 | R-17 베이스 카메라: 모니터 하단·그 아래 물품 | **FAIL (서기만)** | 4개 자세·기대기 동작 통과, `standing`에서 아래팔이 가림 |
 | R-18 거북목 (대체됨) | 해당 없음 | 보조 참고값만 |
 | R-19 고정부 150 mm | PASS | 90 mm (클램프 + 기둥) |
@@ -53,6 +53,7 @@ MuJoCo 4.0.1 장면에서 팔을 데스커형으로 바꾸고 다시 판정했�
 ```sh
 uv run --with mujoco==4.0.1 --with numpy python scripts/desker_kin.py
 uv run --with mujoco==4.0.1 --with numpy python scripts/motor_sizing.py
+uv run --with mujoco==4.0.1 --with numpy python scripts/joint_module_sizing.py
 uv run --with mujoco==4.0.1 --with numpy python scripts/check_scene.py
 uv run --with mujoco==4.0.1 --with numpy --with pillow --with imageio --with imageio-ffmpeg python scripts/sim_safety.py
 uv run --with mujoco==4.0.1 --with numpy python scripts/check_cameras.py

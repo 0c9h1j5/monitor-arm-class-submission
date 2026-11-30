@@ -30,6 +30,9 @@ import numpy as np
 import armlib as A
 
 DT_CTRL = 0.02  # 50 Hz
+# 코봇 관절 모듈 토크 감지(관절 토크 센서 또는 전류-토크 추정) 1 kHz, 3번 연속(3 ms) 확인, 토크 잡음 0.05 N·m.
+# 감지하면 반사 정지(동적 제동 M_jj/τ_b → 0.05 rad/s 아래에서 그 자리 유지). 물리 스텝도 1 ms로 돌린다
+FAST = {"hz": 1000, "n": 3, "noise": 0.05, "reflex": True}
 STEPS_PER_TICK = 10
 FPS = 25
 OUT_IMG = A.ROOT / "docs" / "img"
@@ -174,13 +177,13 @@ class Sim:
         return worst
 
     # ---------------------------------------------------------- 감시
-    def residual(self, qvel_prev):
+    def residual(self, qvel_prev, dt=DT_CTRL, noise=0.1):
         m, d = self.m, self.d
-        tau_meas = d.actuator_force.copy() + self.rng.normal(0, 0.1, 6)
+        tau_meas = d.actuator_force.copy() + self.rng.normal(0, noise, 6)
         de = self.d_est
         de.qpos[:] = d.qpos
         de.qvel[:] = d.qvel
-        de.qacc[:] = (d.qvel - qvel_prev) / DT_CTRL
+        de.qacc[:] = (d.qvel - qvel_prev) / dt
         mujoco.mj_inverse(self.m_est, de)
         jp = np.zeros((3, m.nv))
         mujoco.mj_jacSite(m, d, jp, None, m.site("monitor_center").id)
@@ -205,9 +208,21 @@ class Sim:
     # ---------------------------------------------------------- 실행
     def run(self, name: str, traj: Traj, cam: dict, title: str, extra: float = 1.0,
             user_switch: str | None = None, tof_watch=True, torque_watch=True,
-            retract_mm: float = 15.0, stop_at: float | None = None, brake: dict | None = None) -> Result:
-        """brake: 정지 버튼 제동 설정 {"T": 감속 시간 s, "Kb": 브레이크 감쇠 N·m·s/rad, "Tb": 관절별 브레이크 토크 N·m}."""
+            retract_mm: float = 15.0, stop_at: float | None = None, brake: dict | None = None,
+            fast: dict | str | None = "default") -> Result:
+        """brake: 정지 버튼 제동 설정 {"tau_b": 관절별 제동 시정수, "lock_qd": 체결 속도}.
+        fast: 코봇 관절 토크 감지 {"hz": 샘플링, "n": 연속 확인 횟수, "noise": 토크 잡음 N·m}. 주면 토크 이상 감시를
+        50 Hz 대신 물리 스텝마다(= hz) 하고, 정지 판정(속도 0)도 같은 주기로 잰다."""
         m, d = self.m, self.d
+        if fast == "default":
+            fast = FAST
+        dt0 = m.opt.timestep
+        if fast:
+            m.opt.timestep = 1.0 / fast["hz"]
+        spt = int(round(DT_CTRL / m.opt.timestep))  # 50 Hz 감시 한 번에 물리 스텝 수
+        qv_fast = d.qvel.copy()
+        fstreak = 0
+        reflex_damp0 = None  # 감지 직후 동적 제동 중이면 원래 감쇠
         d.qfrc_applied[:] = 0
         es = None  # 정지 버튼 제동 상태와 500 Hz 기록
         res = Result(name)
@@ -292,7 +307,51 @@ class Sim:
                 Ft = np.linalg.lstsq((jp @ A.JC).T, tc, rcond=None)[0]
                 if self.over(tc, Ft):
                     t_cross = d.time
-            if step % STEPS_PER_TICK:
+            if fast:
+                # 관절 토크 센서(또는 전류-토크 추정)를 물리 스텝마다 읽어 잔차를 본다
+                if mode == "track" and d.time < traj.duration:
+                    tau_f, F_f = self.residual(qv_fast, dt=m.opt.timestep, noise=fast["noise"])
+                    if t_contact is None:
+                        res.metrics["F_fast_pre"] = max(res.metrics.get("F_fast_pre", 0.0), float(np.linalg.norm(F_f)))
+                    fstreak = fstreak + 1 if self.over(tau_f, F_f) else 0
+                    if fstreak >= fast["n"]:
+                        stop_reason = "torque_residual"
+                        mode, t_mode = "halt", d.time
+                        q_hold = A.q6(d.qpos)
+                        res.events.append({"t": d.time, "reason": stop_reason, "tof_b": math.inf, "tof_r": math.inf,
+                                           "F": float(np.linalg.norm(F_f))})
+                        if fast.get("reflex"):
+                            # 반사 정지: 서보로 감지 자리를 붙잡지 않고 정지 버튼과 같은 동적 제동(M_jj/τ_b)으로 세운다
+                            M = np.zeros((m.nv, m.nv))
+                            mujoco.mj_fullM(m, d, M)
+                            tb = np.empty(m.nv)
+                            tb[A.ACT_DOF] = BRAKE["tau_b"]
+                            tb[A.FOLLOW_DOF] = tb[A.LIFT_DOF]
+                            reflex_damp0 = m.dof_damping.copy()
+                            m.dof_damping[:] = reflex_damp0 + np.diag(M) / tb
+                elif reflex_damp0 is not None:
+                    # 제동 중에는 지금 자리를 따라가고(밀지 않음), 모든 관절이 0.05 rad/s 아래면 감쇠를 풀고 그 자리를 잡는다
+                    q_hold = A.q6(d.qpos)
+                    if np.max(np.abs(d.qvel)) < fast.get("release", 0.05):
+                        m.dof_damping[:] = reflex_damp0
+                        reflex_damp0 = None
+                    if mode == "halt" and p_stop is None and np.max(np.abs(d.qvel)) < 0.01:
+                        p_stop = d.site_xpos[m.site("monitor_center").id].copy()
+                        res.metrics["t_v0"] = d.time
+                        q_back = self._back_along(traj, p_stop, retract_mm / 1000.0)
+                        mode, t_mode = "retract", d.time
+                        q_hold = A.q6(d.qpos)
+                        if reflex_damp0 is not None:
+                            m.dof_damping[:] = reflex_damp0
+                            reflex_damp0 = None
+                elif mode == "halt" and stop_reason == "torque_residual" and p_stop is None and np.max(np.abs(d.qvel)) < 0.01:
+                    p_stop = d.site_xpos[m.site("monitor_center").id].copy()
+                    res.metrics["t_v0"] = d.time
+                    q_back = self._back_along(traj, p_stop, retract_mm / 1000.0)
+                    mode, t_mode = "retract", d.time
+                    q_hold = A.q6(d.qpos)
+                qv_fast = d.qvel.copy()
+            if step % spt:
                 continue
             tick += 1
             # ---------------- 50 Hz 감시
@@ -312,15 +371,15 @@ class Sim:
                     stop_reason = "obj_below"
                 elif tof_watch and tof_r <= A.TOF_REAR_STOP:
                     stop_reason = "rear_prox"
-                streak = streak + 1 if (torque_watch and self.over(tau_c, F)) else 0
-                if torque_watch and streak >= 2:
+                streak = streak + 1 if (torque_watch and not fast and self.over(tau_c, F)) else 0
+                if torque_watch and not fast and streak >= 2:
                     stop_reason = "torque_residual"
                 if stop_reason:
                     mode, t_mode = "halt", t
                     q_hold = A.q6(d.qpos)
                     res.events.append({"t": t, "reason": stop_reason, "tof_b": tof_b, "tof_r": tof_r,
                                        "F": float(np.linalg.norm(F))})
-            elif mode == "halt" and stop_reason == "torque_residual":
+            elif mode == "halt" and stop_reason == "torque_residual" and not fast:
                 if p_stop is None and np.max(np.abs(d.qvel)) < 0.01:
                     p_stop = d.site_xpos[m.site("monitor_center").id].copy()
                     res.metrics["t_v0"] = t
@@ -350,6 +409,9 @@ class Sim:
                 res.frames.append(self._frame(cam, title, rec, res.events))
         if es is not None:
             m.dof_damping[:] = es["damp0"]  # 다음 시나리오를 위해 원래 감쇠로
+        m.opt.timestep = dt0
+        if reflex_damp0 is not None:
+            m.dof_damping[:] = reflex_damp0
         res.metrics["t_cross"] = t_cross
         res.metrics["t_contact"] = t_contact
         res.metrics["p_stop"] = p_stop
@@ -581,14 +643,14 @@ def sc_rear(sim: Sim):
     return res, rows, dy
 
 
-def sc_torque(sim: Sim):
+def _torque_case(sim: Sim, fast):
     sim.setup("seated", items={"test_obstacle": [-0.49, 0.17, A.DESK_Z]})  # 데스커형: 왼쪽으로 옮기면 머리 끝판(x -0.36)이 앞장서 책 더미에 걸린다
     q0 = A.q6(sim.m.key_qpos[sim.m.key("seated").id])
     p0, R0 = sim.pose_of(q0)
     # 계획은 평소처럼 자기 여유 5 mm·가상 벽에서 자른다(팔꿈치 하우징이 모니터 뒤에 닿기 전). 책 더미는 그 안에 있다
     traj = concat([sim.line(q0, p0 + np.array([-0.15, 0, 0]), R0, "move", clip=True)])
     res = sim.run("torque", traj, dict(lookat=[-0.35, 0.05, 1.0], dist=1.6, az=150, el=-12),
-                  "⑤ 옆으로 옮기다 머리 끝판이 책 더미에 걸림 → 토크 이상 정지·15 mm 되돌림 (R-16)", extra=1.2)
+                  "⑤ 옆으로 옮기다 머리 끝판이 책 더미에 걸림 → 토크 이상 정지·15 mm 되돌림 (R-16)", extra=1.2, fast=fast)
     ev = res.events[0] if res.events else None
     m = sim.m
     # 첫 접촉 시각 (2 ms 해상도)
@@ -609,8 +671,21 @@ def sc_torque(sim: Sim):
         ("R-16", f"감지 → 속도 0 {stop:.0f} ms (기준 ≤ 100), 문턱 → 정지 합계 {tot:.0f} ms (기준 ≤ 140)",
          ok_det and stop <= 100.0 + 0.5 and tot <= 140.0 + 0.5),
         ("R-16", f"되돌린 거리 {back:.1f} mm (기준 15 mm ± 3) · 되돌린 뒤 접촉 {ncon_end}건", 12.0 <= back <= 18.0 and ncon_end == 0),
-        ("R-16", f"접촉 전 정상 이동 토크 잔차 최대 {pre['F_max']:.1f} N (기준 20 N 미만)", pre["F_max"] < 20.0),
+        ("R-16", f"접촉 전 정상 이동 토크 잔차 최대 {max(pre['F_max'], res.metrics.get('F_fast_pre', 0.0)):.1f} N (기준 20 N 미만)",
+         max(pre["F_max"], res.metrics.get("F_fast_pre", 0.0)) < 20.0),
     ]
+    return res, rows
+
+
+def sc_torque(sim: Sim):
+    """R-16: 코봇 관절 토크 감지 1 kHz + 반사 정지로 판정한다. 이전 50 Hz 감시(서보로 붙잡기)는 참고 행으로 같이 적는다."""
+    video = sim.video
+    sim.video = False
+    _, rows50 = _torque_case(sim, None)
+    sim.video = video
+    res, rows = _torque_case(sim, "default")
+    rows = [(r[0], "1 kHz 토크 감지: " + r[1], r[2]) for r in rows]
+    rows += [("참고", "이전 50 Hz 감시: " + r[1] + (" (FAIL)" if not r[2] else ""), True) for r in rows50[:2]]
     return res, rows
 
 

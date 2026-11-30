@@ -11,8 +11,8 @@ register · 작성 1인 팀 · 상태 작성 · v0.1 · 5일차 기준
 | D03 | 요구사항 명세 | [D03-requirements.md](D03-requirements.md) | 02 | 1인 팀 | 1인 팀 | 검토 | 머리말 없음 | R-19(고정부 높이) 추가함. 확인 칸 T 번호, 시험 목록은 9일차 |
 | D04 | 요구사항 추적표 | 아직 없음 (R → F 표는 [functions.md](functions.md) 3절) | 02 | 1인 팀 | 1인 팀 | — | — | 9일차 시험 목록과 같이 |
 | D05 | 계획·WBS·위험 목록 | 아직 없음 (형태 선택 위험은 [concept.md](concept.md) 4절) | 02 | 1인 팀 | 1인 팀 | — | — | 9일차 상세 WBS |
-| D06 | 시스템 구조 | [D06-architecture.md](D06-architecture.md) 1~4절 | 03 | 1인 팀 | 1인 팀 | 초안 | v0.9 (데스커형 전동 6관절: DH·모터·관절 디자인) | 9일차 인터페이스. 모터 견적 |
-| D07 | 장면 구성표 | [D07-scene.md](D07-scene.md), `scenes/monitor_arm.xml` | 03 | 1인 팀 | 1인 팀 | 초안 | v1.1 (장면 v4, 데스커형) | R-16 정지 120 ms·R-17 서기 가림·팔 길이(모션데스크) 주인 결정 |
+| D06 | 시스템 구조 | [D06-architecture.md](D06-architecture.md) 1~4절 | 03 | 1인 팀 | 1인 팀 | 초안 | v0.10 (코봇 관절 모듈 재선정, 1 kHz 토크 감지) | 팔 길이 주인 답 뒤 모듈 확정·하우징 반영. 견적 |
+| D07 | 장면 구성표 | [D07-scene.md](D07-scene.md), `scenes/monitor_arm.xml` | 03 | 1인 팀 | 1인 팀 | 초안 | v1.2 (장면 v4, 데스커형, R-16 통과) | R-17 서기 가림·팔 길이(모션데스크) 주인 결정 |
 | D08 | 안전 개념 | [D06-architecture.md](D06-architecture.md) 5절 | 03 | 1인 팀 | 1인 팀 | 초안 | v0.9 (S-04·S-06·S-13 데스커형) | 8일차 위험성 평가 |
 | — | 기능 분해서 | [functions.md](functions.md) | 03 ① | 1인 팀 | 1인 팀 | 작성 | v0.1 | 8일차 상태 기계 입력 |
 | — | 개념 설계서 | [concept.md](concept.md) | 03 ② | 1인 팀 | 1인 팀 | 검토 | v0.3 | ④ 데스커형 전동 6관절로 바꿈(주인 결정). 7일차 BOM |
