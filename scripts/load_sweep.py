@@ -35,14 +35,14 @@ def run(kg: float) -> dict:
     sim = S.Sim(False, kg)
     _, r9 = S.sc_stop(sim)
     rows += [("R-09",) + r[1:] for r in r9 if r[0] == "R-09"]
-    stops9 = [num(r[1], r"5 mm/s 아래까지 ([0-9.]+) ms") for r in r9 if "5 mm/s 아래까지" in r[1]]
+    stops9 = [(num(r[1], r"아래 시작 ([0-9.]+) ms"), num(r[1], r"확인\(정지\) ([0-9.]+) ms")) for r in r9 if "확인(정지)" in r[1]]
     r16 = {}
     for case in ("j3", "j2"):
         sim = S.Sim(False, kg)
         _, rr = S._torque_case(sim, "default", case)
         rows += rr
-        r16[case] = (num(rr[1][1], r"속도 0 ([0-9.]+) ms"), num(rr[2][1], r"되돌린 거리 ([0-9.]+) mm"),
-                     num(rr[4][1], r"접촉력 최대 ([0-9.]+) N"))
+        r16[case] = (num(rr[1][1], r"확인\(정지\) ([0-9.]+) ms"), num(rr[1][1], r"아래 시작 ([0-9.]+) ms"), num(rr[2][1], r"되돌린 거리 ([0-9.]+) mm"),
+                     num(rr[5][1], r"접촉력 최대 ([0-9.]+) N"))
     sim = S.Sim(False, kg)
     _, r5 = S.sc_stand2rec(sim)
     rows += r5
@@ -66,7 +66,7 @@ def run(kg: float) -> dict:
 def main():
     kgs = [float(x) for x in (sys.argv[1] if len(sys.argv) > 1 else "2,4,6,8,10").split(",")]
     print(f"제동 시정수 τ_b {np.round(S.BRAKE['tau_b'] * 1000).astype(int).tolist()} ms · 연속 정격 {A.RATED.tolist()} · R-11 한도 {A.R11_TAU.tolist()} N·m")
-    print("| 모니터 | J1·J2 속도 상한 rad/s | R-09 정지 ms (세 시점) | R-16 정지 ms · 되돌림 mm · 접촉력 N (J3 끝판 / 팔꿈치) | R-05 s | R-06 s | "
+    print("| 모니터 | J1·J2 속도 상한 rad/s | R-09 정지 시작/20 ms 확인 ms (세 시점) | R-16 정지 시작/확인 ms · 되돌림 mm · 접촉력 N (J3 끝판 / 팔꿈치) | R-05 s | R-06 s | "
           "R-11 관절 토크 최대 N·m (J1~J6) | 요구사항별 |")
     print("|---|---|---|---|---|---|---|---|")
     fails = []
@@ -74,8 +74,8 @@ def main():
         r = run(kg)
         req = " ".join(f"{k} {'✓' if all(v) else '✗'}{sum(v)}/{len(v)}" for k, v in sorted(r["by"].items()) if k != "참고")
         a, b = r["r16"]["j3"], r["r16"]["j2"]
-        print(f"| {kg:.0f} kg | {r['cap']:.2f} | {' · '.join(f'{x:.0f}' for x in r['stops9'])} | {a[0]:.0f} · {a[1]:.1f} · {a[2]:.1f} / "
-              f"{b[0]:.0f} · {b[1]:.1f} · {b[2]:.1f} | {r['t05']:.2f} | {r['t06']:.2f} | {np.round(r['tau11'], 1).tolist()} | {req} |", flush=True)
+        print(f"| {kg:.0f} kg | {r['cap']:.2f} | {' · '.join(f'{a:.0f}/{b:.0f}' for a, b in r['stops9'])} | {a[1]:.0f}/{a[0]:.0f} · {a[2]:.1f} · {a[3]:.1f} / "
+              f"{b[1]:.0f}/{b[0]:.0f} · {b[2]:.1f} · {b[3]:.1f} | {r['t05']:.2f} | {r['t06']:.2f} | {np.round(r['tau11'], 1).tolist()} | {req} |", flush=True)
         fails += [(kg,) + x for x in r["rows"] if x[0] != "참고" and not x[2]]
     if fails:
         print("\n실패 행")

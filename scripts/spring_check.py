@@ -26,21 +26,20 @@ def main():
             for name, fn in (("R-09", S.sc_stop), ("R-16", lambda s: S._torque_case(s, "default", "j3")),
                              ("R-05", S.sc_stand2rec), ("R-06", S.sc_pivot)):
                 sim = S.Sim(False, kg)
-                sim.spring_err = err
-                sim.spring_comp = err * A.SPRING_K_PER_KG  # 멈춘 상태에서 찾은 값(토크 잡음 0.05 N·m는 무시할 크기)
+                sim.set_spring(err)  # 동역학 오차 + 멈춘 상태에서 찾은 보상(토크 잡음 0.05 N·m는 무시할 크기)
                 _, rows = fn(sim)
                 rows = [r for r in rows if r[0] != "참고"]
                 ok = all(r[2] for r in rows)
                 out[name] = (ok, rows)
                 fails += [(kg, err, r) for r in rows if not r[2]]
-            st = [r[1].split("5 mm/s 아래까지 ")[1].split(" ms")[0] for r in out["R-09"][1] if "5 mm/s 아래까지" in r[1]]
+            st = [r[1].split("확인(정지) ")[1].split(" ms")[0] for r in out["R-09"][1] if "확인(정지)" in r[1]]
             drift = [r[1].split("흐름 ")[1].split(" mm")[0] for r in out["R-09"][1] if "흐름" in r[1]]
             r16 = out["R-16"][1]
             t05 = [r[1].split("도달 ")[1].split(" s")[0] for r in out["R-05"][1] if r[0] == "R-05" and "도달 " in r[1]][0]
             t06 = [r[1].split("피벗 전체 ")[1].split(" s")[0] for r in out["R-06"][1] if r[0] == "R-06" and "피벗 전체 " in r[1]][0]
             ok_all = all(v[0] for v in out.values())
             print(f"| {kg:.0f} kg | {err:+.0f} kg | 정지 {'·'.join(st)} ms, 흐름 {'·'.join(drift)} mm {'PASS' if out['R-09'][0] else 'FAIL'} | "
-                  f"{r16[1][1].split('(')[0].strip()} · {r16[4][1].split('·')[0].split(') ')[-1].strip()} {'PASS' if out['R-16'][0] else 'FAIL'} | "
+                  f"{r16[1][1].split('(')[0].strip()} · {r16[5][1].split('·')[0].split(') ')[-1].strip()} {'PASS' if out['R-16'][0] else 'FAIL'} | "
                   f"{t05} s {'PASS' if out['R-05'][0] else 'FAIL'} | {t06} s {'PASS' if out['R-06'][0] else 'FAIL'} | {'PASS' if ok_all else 'FAIL'} |", flush=True)
     for kg, err, r in fails:
         print(f"  FAIL {kg:.0f} kg {err:+.0f} kg {r[0]}: {r[1]}")

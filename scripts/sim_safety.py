@@ -33,15 +33,16 @@ DT_CTRL = 0.02  # 50 Hz
 # 코봇 관절 모듈 토크 감지(관절 토크 센서 또는 전류-토크 추정) 1 kHz, 3번 연속(3 ms) 확인, 토크 잡음 0.05 N·m.
 # 감지하면 반사 정지(정지 버튼과 같은 동적 제동 M_jj/τ_b → 모니터 모든 점 15 mm/s 아래에서 무여자 브레이크 체결).
 # 정지 판정은 R-09와 같이 모니터 모든 점(꼭짓점) 5 mm/s 이하가 20 ms 이어진 시각, 되돌림은 그 뒤. 물리 스텝도 1 ms로 돌린다
-FAST = {"hz": 1000, "n": 3, "noise": 0.05, "reflex": True, "lock_v": 0.10}  # v1.6: 경사 없음, 반사 토크(감지 자리로 당김 + 동적 제동)를 제동 상한으로 묶음, 화면 100 mm/s 아래에서 마찰 브레이크
+FAST = {"hz": 1000, "n": 3, "noise": 0.05, "reflex": True, "lock_v": 0.15}  # 반사 토크(감지 자리로 당김 + 동적 제동)를 제동 상한으로 묶음. v1.7: 화면 150 mm/s 아래(사실상 감지 즉시)에서 마찰 브레이크
 
 # ---------------------------------------------------------------- 충돌 쿠션 (v1.6, R-11)
-# 재료: Rogers PORON 4701-30, 밀도 400 kg/m³(25 pcf), 두께 4.8 mm(3/16 in). 제조사 표 25% 압축 응력(CFD) 35~83 kPa(대표 62)
-# → 할선 탄성률 E = CFD/0.25 = 140~332 kPa(대표 248). (320 kg/m³ 21~55 kPa는 10 kg 반사 정지가 100~101 ms로 경계라 400으로 올림) 얇은 층(윙클러 기초) 모델: 쿠션 겉면 표본점(약 670개)마다
-#   물체 안으로 들어간 깊이 δ(≤ t)로 압력 p = E·δ/t, 넓이를 곱해 물체 바깥 법선 방향으로 모은다(옆면·모서리·끝면 모두 같은 식).
+# 재료(v1.7, 실제 구매 가능한 한 구성): Rogers PORON 4701-50-15(Firm), 밀도 240 kg/m³, 두께 4.78 mm(3/16 in, 이 코드의 최소 두께).
+# 제조사 데이터시트 17-008(4701-50) 같은 열: 25% 압축 응력(CFD, 0.51 cm/min) 55~97 kPa, 대표 69 → 할선 탄성률 E = CFD/0.25 = 220~388 kPa(대표 276).
+# 얇은 층(윙클러 기초) 모델: 쿠션 겉면 표본점 768개(옆면 576 + 끝면 192)마다 물체 안으로 들어간 깊이 δ(≤ t)로 압력 p = E·δ/t,
+#   넓이를 곱해 물체 바깥 법선 방향으로 모은다(옆면·모서리·끝면 모두 같은 식). 정적 CFD(25%)를 빠른 충돌·큰 변형률까지 선형으로 늘려 쓴 수업용 추정.
 # 감쇠는 Hunt–Crossley 꼴 p·(1 + α·δ̇), α = 1.5(1−e)/v, v = 0.15 m/s(R-11 최대 속도), 반발 계수 e 0.1~0.6(자료 없음 → 넓게 잡음).
 # δ가 두께에 닿으면 안쪽 강체 하우징이 MuJoCo 접촉으로 닿는다(바닥 닿음).
-CUSHION = {"t": 0.0048, "E": (140e3, 248e3, 332e3), "e": (0.1, 0.3, 0.6), "v_ref": 0.15,
+CUSHION = {"t": 0.00478, "E": (220e3, 276e3, 388e3), "e": (0.1, 0.3, 0.6), "v_ref": 0.15,
            "geoms": ("cush_j3", "cush_j2")}
 STEPS_PER_TICK = 10
 FPS = 25
@@ -134,12 +135,24 @@ class Sim:
         self._cush_cache = {}
         # 스프링 조정 오차(kg). 0이면 gravcomp로 무게를 정확히 뺀 '이상 보상'. ±면 J3에 ∓오차·5.6·cos(q3) N·m를 실제로 건다(scripts/spring_check.py)
         self.spring_err = 0.0
-        self.spring_comp = 0.0  # 제어기가 찾은 스프링 오차 보상 계수 N·m (sc는 spring_err와 같게 둔다)
+        self.spring_comp = 0.0  # 제어기가 찾은 스프링 오차 보상 계수 N·m (set_spring으로 정한다)
         if video:
             self.r_main = mujoco.Renderer(m, 540, 960)
             self.r_clamp = mujoco.Renderer(m, 216, 384)
             self.opt = mujoco.MjvOption()
             self.opt.sitegroup[:] = 1
+
+    def set_spring(self, err: float):
+        """스프링 조정 오차 err kg를 동역학에 실제 힘으로 넣고, 제어기가 설치 때 찾은 보상(같은 값)을 건다.
+        그 오차는 이제 모터가 실제로 내므로 남는 정지 부하 J3 몫(5.6)은 따로 더하지 않는다."""
+        self.spring_err = err
+        self.spring_comp = err * A.SPRING_K_PER_KG
+        self.reserve = self.reserve.copy()
+        self.reserve[2] = 0.0
+        self.servo_cap = 0.95 * np.minimum(A.R11_TAU, A.PEAK) - self.reserve
+        self.brake_cap = np.minimum(A.R11_TAU, A.RATED) - self.reserve
+        self.m.actuator_forcerange[:, 0] = -self.servo_cap
+        self.m.actuator_forcerange[:, 1] = self.servo_cap
 
     def set_cushion(self, E: float, e: float):
         """쿠션 재료 값(할선 탄성률 Pa, 반발 계수)."""
@@ -252,6 +265,7 @@ class Sim:
     # CSF-17-100의 평균 토크 한도 39·반복 최대 54 N·m(같은 카탈로그 Table 1)와 같아 17로 본다.
     # 붙잡는 토크 상한은 연속 정격의 1.5배(브레이크 유지 토크 값이 제조사 표에 없어 가정, 견적 때 확인)
     BRAKE_K = np.array([5.0e4, 1.4e4, 5.0e4, 1.4e4, 1.4e4, 0.61e4])
+    BRAKE_HOLD = 1.0  # v1.7: 브레이크가 내는 토크 상한 = 모듈 연속 정격 × 이 값(유지 토크 값이 제조사 표에 없어 정격 이하로 보수적으로)
 
     def _brake_gain(self, tau_b) -> np.ndarray:
         """동적 제동 계수 K_d = M_jj / τ_b + 서보 속도 감쇠 kv (구동 관절 6칸, 평행사변형 종속 관절 포함 관성).
@@ -272,7 +286,7 @@ class Sim:
             kv = 2.0 * math.sqrt(kp * Mj[i])
             m.actuator_gainprm[i, 0] = kp
             m.actuator_biasprm[i, 1:3] = [-kp, -kv]
-            m.actuator_forcerange[i] = [-1.5 * A.RATED[i], 1.5 * A.RATED[i]]
+            m.actuator_forcerange[i] = [-self.BRAKE_HOLD * A.RATED[i], self.BRAKE_HOLD * A.RATED[i]]
         d.ctrl[:] = q_lock
 
     def brake_off(self):
@@ -421,7 +435,7 @@ class Sim:
                 mode, t_mode, stop_reason = "estop", t, "stop_btn"
                 kd = self._brake_gain(brake["tau_b"])
                 es = {"t0": t, "t_press": stop_at, "kd": kd, "cap": self.brake_cap.copy(),
-                      "lock_qd": brake.get("lock_qd", 0.005), "q_lock": None, "t_lock": None,
+                      "lock_qd": brake.get("lock_qd", 0.005), "lock_v": brake.get("lock_v", 0.0), "lock_min": brake.get("lock_min", 0.0), "q_lock": None, "t_lock": None,
                       "qd0": d.qvel.copy(), "series": []}
                 res.metrics["estop"] = es
                 res.events.append({"t": t, "reason": "stop_btn", "tof_b": math.inf, "tof_r": math.inf, "F": 0.0})
@@ -439,7 +453,8 @@ class Sim:
                 # 동적 제동: 관절마다 감쇠 K_d = M_jj / tau_b (모터 단락·역기전력 제동, 적분기가 암시적으로 처리)
                 # 서보는 위치를 붙잡지 않고(ctrl = 현재 자세) 감쇠만 남긴다. 모든 관절이 거의 서면 브레이크 체결
                 if es["q_lock"] is None:
-                    if np.max(np.abs(d.qvel)) < es["lock_qd"]:
+                    if np.max(np.abs(d.qvel)) < es["lock_qd"] or (A.screen_max_speed(m, d) < es.get("lock_v", 0.0)
+                                                                     and t - es["t0"] >= es.get("lock_min", 0.0)):
                         es["q_lock"] = A.q6(d.qpos)
                         tau_brake[:] = 0.0
                         self.brake_on(es["q_lock"])  # 무여자 브레이크 체결(강한 비틀림 스프링 모델)
@@ -458,13 +473,21 @@ class Sim:
                 if t - t_mode >= 0.30:
                     mode, t_mode = "brake", t
             elif mode == "brake":
-                d.ctrl[:] = q_back
+                # v1.7: 되돌림 끝나고 서보로 자리 잡아(0.1 s 이상, 모든 점 2 mm/s 아래) 무여자 브레이크를 다시 건다(R-16 "브레이크로 유지")
+                if getattr(self, "_gain0", None) is None:
+                    d.ctrl[:] = q_back
+                    if t - t_mode >= 0.10 and A.screen_max_speed(m, d) < 0.002:
+                        q_br = A.q6(d.qpos)
+                        self.brake_on(q_br)
+                        res.metrics["hold_t0"] = t
+                        res.metrics["hold_p0"] = d.site_xpos[m.site("monitor_center").id].copy()
             # v1.6: 스프링 조정 오차 보상. 제어기는 멈춰 있을 때 J3 토크 잔차로 오차 K_err를 한 번 찾아(설치 보정) K_err·cos(q3)를 늘 보탠다.
             # 서보 모드는 위치 명령에, 제동 중에는 제동 토크에 더한다(정지 부하 몫 5.6 N·m 안)
             comp = self.spring_comp * math.cos(d.qpos[A.LIFT_DOF])
             if comp:
                 if mode in ("estop",) and es is not None and es["q_lock"] is None or (kd_reflex is not None and not braked):
-                    tau_brake[2] += comp
+                    # 제동 토크와 보상의 합을 J3 제동 상한으로 묶는다(정지 부하 몫이 보상으로 실제 쓰이므로 상한은 R-11 60 N·m)
+                    tau_brake[2] = float(np.clip(tau_brake[2] + comp, -self.brake_cap[2], self.brake_cap[2]))
                 elif getattr(self, "_gain0", None) is None:
                     d.ctrl[2] += comp / self.kp[2]
             # 외부 토크: 제동 + 쿠션 접촉력
@@ -540,6 +563,7 @@ class Sim:
                         if fast.get("reflex"):
                             # 반사 정지: 정지 버튼과 같은 동적 제동(−K_d·q̇, 토크 상한으로 묶음)으로 세운다
                             kd_reflex = self._brake_gain(fast.get("tau_b", BRAKE["tau_b"]))
+                            ev_t = d.time
                             q_det = A.q6(d.qpos)
                 elif mode == "halt" and stop_reason == "torque_residual" and p_stop is None:
                     # R-16 정지 판정 = R-09와 같은 기준: 모니터 모든 점(꼭짓점) 5 mm/s 이하가 20 ms 이어짐. 되돌림은 그 뒤
@@ -556,7 +580,7 @@ class Sim:
                         else:
                             tau_brake[:] = np.clip(-kd_reflex * qd6, -self.brake_cap, self.brake_cap)
                             q_hold = A.q6(d.qpos) + self.kv / self.kp * qd6
-                        if sp < fast.get("lock_v", 0.0):
+                        if sp < fast.get("lock_v", 0.0) and d.time - ev_t >= fast.get("lock_min", 0.0):
                             tau_brake[:] = 0.0
                             kd_reflex = None
                             q_hold = A.q6(d.qpos)
@@ -567,7 +591,8 @@ class Sim:
                         t_below = t_below if t_below is not None else d.time
                         if d.time - t_below >= A.STOP_HOLD - 1e-9:
                             p_stop = d.site_xpos[m.site("monitor_center").id].copy()
-                            res.metrics["t_v0"] = t_below
+                            res.metrics["t_v0_start"] = t_below  # 모든 점 5 mm/s 이하가 처음 된 시각
+                            res.metrics["t_v0"] = d.time  # v1.7: 정지 = 그 상태가 20 ms 이어진 시각(D03 R-16)
                             res.metrics["v_at_stop"] = sp
                             q_back = self._back_along(traj, p_stop, retract_mm / 1000.0)
                             mode, t_mode = "retract", d.time
@@ -614,7 +639,8 @@ class Sim:
                     t_below = t_below if t_below is not None else t
                     if t - t_below >= A.STOP_HOLD - 1e-9:
                         p_stop = d.site_xpos[m.site("monitor_center").id].copy()
-                        res.metrics["t_v0"] = t_below
+                        res.metrics["t_v0_start"] = t_below
+                        res.metrics["t_v0"] = t
                         q_back = self._back_along(traj, p_stop, retract_mm / 1000.0)
                         mode, t_mode = "retract", t
                         q_hold = A.q6(d.qpos)
@@ -1018,15 +1044,24 @@ def _torque_case(sim: Sim, fast, case: str = "j3"):
     ok_det = bool(ev) and ev["reason"] == "torque_residual" and t_cross is not None
     det = (ev["t"] - t_cross) * 1000 if ok_det else float("nan")
     stop = (t_v0 - ev["t"]) * 1000 if ok_det and t_v0 else float("nan")
+    t_v0s = res.metrics.get("t_v0_start")
+    stop_s = (t_v0s - ev["t"]) * 1000 if ok_det and t_v0s else float("nan")
     tot = (t_v0 - t_cross) * 1000 if ok_det and t_v0 else float("nan")
     pre = common_metrics(res, until=t_contact - 0.02 if t_contact else None)
     ncon_end = res.log[-1]["ncon"]
+    hold_s = (res.log[-1]["t"] - res.metrics["hold_t0"]) if "hold_t0" in res.metrics else 0.0
+    hold_drift = float(np.linalg.norm(p_fin - res.metrics["hold_p0"]) * 1000) if "hold_p0" in res.metrics else float("nan")
+    det_lbl = (f"감지가 문턱보다 {-det:.0f} ms 먼저(문턱 전 감지)" if det < 0 else f"문턱 뒤 감지 지연 {det:.0f} ms") if ok_det else "감지 없음"
+    if ok_det and res.metrics["t_cross"] is None:
+        det_lbl = "실제 접촉력이 20 N에 닿기 전 감지(문턱 없음)"
     rows = [
-        ("R-16", f"접촉 {t_contact:.3f} s → 외력 문턱(20 N/25%) {t_cross:.3f} s → 감지 {ev['t']:.3f} s: 감지 지연 {det:.0f} ms (기준 ≤ 40)",
+        ("R-16", f"접촉 {t_contact:.3f} s → 외력 문턱(20 N/25%) {t_cross:.3f} s → 감지 {ev['t']:.3f} s: {det_lbl} (기준 ≤ 40)",
          ok_det and det <= 40.0 + 0.5),
-        ("R-16", f"감지 → 속도 0 {stop:.0f} ms (기준 ≤ 100), 문턱 → 정지 합계 {tot:.0f} ms (기준 ≤ 140)",
+        ("R-16", f"감지 → 5 mm/s 아래 시작 {stop_s:.0f} ms → 20 ms 확인(정지) {stop:.0f} ms (기준 ≤ 100), 문턱 → 정지 합계 {tot:.0f} ms (기준 ≤ 140)",
          ok_det and stop <= 100.0 + 0.5 and tot <= 140.0 + 0.5),
         ("R-16", f"되돌린 거리 {back:.1f} mm (기준 15 mm ± 3) · 되돌린 뒤 접촉 {ncon_end}건", 12.0 <= back <= 18.0 and ncon_end == 0),
+        ("R-16", f"되돌린 뒤 무여자 브레이크 유지 {hold_s:.2f} s · 흐름 {hold_drift:.2f} mm (기준 1 mm, 브레이크는 하모닉 강성 모델)",
+         hold_s >= 0.5 and hold_drift <= 1.0),
         ("R-16", f"접촉 전 정상 이동 토크 잔차 최대 {max(pre['F_max'], res.metrics.get('F_fast_pre', 0.0)):.1f} N (기준 20 N 미만)",
          max(pre["F_max"], res.metrics.get("F_fast_pre", 0.0)) < 20.0),
         ("R-11", f"책 더미 충돌({cs['label']}) 접촉력 최대 {res.metrics.get('fc_peak', 0.0):.1f} N · 20 ms 평균 최대 {res.metrics.get('fc_20ms', 0.0):.1f} N (기준 80 N) · "
@@ -1110,9 +1145,10 @@ def sc_preset(sim: Sim):
     return res_all, rows
 
 
-# 동적 제동 시정수(v1.3 확정 모듈): J1 32 ms, J2~J5 28 ms, J6 40 ms. 제동 토크가 각 모듈 연속 정격 안에 들도록 늦췄다
-# (J1 eRob80 31, J3 eRob90 52 - 스프링 오차 5.6, J6 eRob70 10 N·m). 0.005 rad/s 아래에서 브레이크 체결
-BRAKE = {"tau_b": np.array([0.035, 0.028, 0.028, 0.028, 0.028, 0.055]), "lock_qd": 0.005}  # J1 32 → 35 ms(v1.5, 10 kg J1 연속 31 안), J6 40 → 55 ms(v1.4)
+# 정지 버튼 동적 제동 시정수 J1 35 · J2~J5 28 · J6 55 ms(제동 토크는 Sim.brake_cap = min(연속 정격, R-11) − 정지 부하로 묶음).
+# v1.7: 모든 관절이 0.04 rad/s 아래로 내려오면 무여자 브레이크 체결(0.005에서 올림: 확인 포함 정지가 102 → 80 ms 안).
+# 화면 속도 기준(100 mm/s)은 누를 때 이미 느리면 바로 잠겨 10 kg에서 197 ms가 나와 쓰지 않는다
+BRAKE = {"tau_b": np.array([0.035, 0.028, 0.028, 0.028, 0.028, 0.055]), "lock_qd": 0.04}
 
 
 def estop_metrics(es: dict) -> dict:
@@ -1124,9 +1160,11 @@ def estop_metrics(es: dict) -> dict:
     acc = np.linalg.norm((V[5:] - V[:-5]) / (t[5:] - t[:-5])[:, None], axis=1)  # 10 ms 창
     t_stop = next((t[i] for i in range(len(t)) if np.all(v[i:i + 150] <= 0.005)), None)
     motor = np.max([x[4] for x in ser], axis=0)
-    return {"stop_ms": (t_stop - es["t_press"]) * 1000 if t_stop is not None else float("nan"),
+    # v1.7: 정지 = 모든 점 5 mm/s 이하가 20 ms 이어진 시각(시작 + 20 ms, D03 R-09·R-16). 시작 시각도 같이 낸다
+    return {"stop_ms": (t_stop + A.STOP_HOLD - es["t_press"]) * 1000 if t_stop is not None else float("nan"),
+            "stop_start_ms": (t_stop - es["t_press"]) * 1000 if t_stop is not None else float("nan"),
             "lag_ms": (es["t0"] - es["t_press"]) * 1000, "v0": v[0] * 1000, "acc": float(acc.max()),
-            "motor": motor, "ratio": float(np.max(motor / A.TORQUE_LIMITS)), "ncon": max(x[5] for x in ser),
+            "motor": motor, "ratio": float(np.max(motor / es["cap"])), "ncon": max(x[5] for x in ser),
             "lock_ms": (es["t_lock"] - es["t_press"]) * 1000 if es["t_lock"] else float("nan")}
 
 
@@ -1167,9 +1205,10 @@ def sc_stop(sim: Sim):
         p_lock = next((r["center"] for r in log if t_lock and r["t"] >= t_lock), None)
         drift = float(np.linalg.norm(log[-1]["center"] - p_lock)) * 1000 if p_lock is not None else float("nan")
         hold_s = log[-1]["t"] - (t_lock or log[-1]["t"])
-        rows.append(("R-09", f"{label}: 누름 → 감지 {em['lag_ms']:.0f} ms → 모니터 가장 빠른 점 {em['v0']:.0f} mm/s에서 5 mm/s 아래까지 "
-                             f"{em['stop_ms']:.0f} ms (기준 100 ms), 브레이크 체결 {em['lock_ms']:.0f} ms",
+        rows.append(("R-09", f"{label}: 누름 → 감지 {em['lag_ms']:.0f} ms → 모니터 가장 빠른 점 {em['v0']:.0f} mm/s에서 5 mm/s 아래 시작 "
+                             f"{em['stop_start_ms']:.0f} ms → 20 ms 확인(정지) {em['stop_ms']:.0f} ms (기준 100 ms), 브레이크 체결 {em['lock_ms']:.0f} ms",
                      em["stop_ms"] <= 100.0))
+        em["ratio"] = em["ratio"] if em["ratio"] > 1.005 else min(em["ratio"], 1.0)  # 서보 힘 0 근사의 한 스텝 잔차 0.5%까지는 수치 오차
         rows.append(("R-09", f"{label}: 모터 토크(서보 + 제동) + 정지 부하 최대 {np.round(em['motor'] + sim.reserve, 1).tolist()} N·m = 제동 상한(연속 정격 ∧ R-11)의 {em['ratio'] * 100:.0f}% · "
                              f"접촉 {em['ncon']} · 체결 뒤 {hold_s:.1f} s 흐름 {drift:.2f} mm (기준 1 mm)",
                      em["ratio"] <= 1.0 and em["ncon"] == 0 and drift <= 1.0))

@@ -126,7 +126,7 @@
         <joint name="j1_base_yaw" type="hinge" axis="0 0 1" range="-3.05 3.05" damping="2.0"/>
         <!-- 회전 칼라 OD 120 x 30 mm: J1 출력 플랜지에 아래팔 뿌리를 문다 (책상 위 90~120 mm) -->
         <geom name="j1_hub" type="cylinder" pos="0 0 -0.070" size="0.060 0.015" contype="0" conaffinity="0" mass="0.30" material="mat_joint"/>
-        <!-- v1.6: 팔 강체 겉면은 MuJoCo 기본 접촉. 충돌 쿠션은 J3 끝판·팔꿈치 하우징에 실제 두께(PORON 4.8 mm)로 넣고, 힘은 재료 자료로 계산한다(D06 1-3절, R-11).
+        <!-- v1.6: 팔 강체 겉면은 MuJoCo 기본 접촉. 충돌 쿠션은 J3 끝판·팔꿈치 하우징에 실제 두께(PORON 4701-50-15 4.78 mm, v1.7)로 넣고, 힘은 재료 자료로 계산한다(D06 1-3절, R-11).
              이전(v1.4~v1.5)의 접촉 시정수 0.08·0.15 s는 근거 없는 가정이라 뺐다 -->
         <!-- 아래팔 (수평, La = 0.21 m). 들어올림 축보다 70 mm 아래(팔꿈치 허브가 두 층: 아래 아래팔, 위 평행사변형)라
              172도까지 접혀도 막대와 안 겹친다. 단면 44 x 24 mm 알루미늄 압출, 케이블은 안으로 -->
@@ -138,8 +138,8 @@
           <!-- 팔꿈치 하우징 OD 72 x 120 mm(책상 위 75~195 mm): J2 Rozum RDrive 60(Φ63 x 89 mm, 0.9 kg, 제조사 데이터시트) + 무여자 브레이크(Φ56 x 25 mm, 추정) + 플랜지 6 mm.
                eRob80(OD 92 하우징)은 세로 피벗 내려올 때 모니터에 닿아서 더 얇은 것으로 -->
           <geom name="j2_hub" type="cylinder" pos="0 0 -0.0400" size="0.036 0.0600" mass="1.30" material="mat_joint"/>
-          <!-- v1.6 쿠션: 팔꿈치 하우징 겉 PORON 4701-30 4.8 mm(J3 쿠션과 같음) -->
-          <geom name="cush_j2" type="cylinder" pos="0 0 -0.0400" size="0.0408 0.0620" contype="0" conaffinity="0" mass="0.02" rgba="0.16 0.17 0.19 1"/>
+          <!-- v1.7 쿠션: 팔꿈치 하우징 겉 PORON 4701-50-15 240 kg/m³ 4.78 mm(J3 쿠션과 같음, 질량 = 240 kg/m³ × 겉넓이 × 두께) -->
+          <geom name="cush_j2" type="cylinder" pos="0 0 -0.0400" size="0.04078 0.0620" contype="0" conaffinity="0" mass="0.049" rgba="0.16 0.17 0.19 1"/>
 
           <!-- J3 평행사변형 들어올림(pitch): 두 평행 막대 + 가스 스프링. 모터는 먼 쪽 핀(head_post). 등가 회전 관절 하나로 둔다 -->
           <body name="j3_lift" pos="0 0 0" gravcomp="1">
@@ -160,9 +160,9 @@
               <!-- 끝판 위 캡 OD 92 x 74 mm: J4 ZeroErr eRob80I V6 1:100 브레이크 포함(Φ80 x 64.2 mm, 1.09 kg, v1.6) + 덮개. 머리 팔 허브 위에 바로 붙는다(끝판 축 위 83~157 mm).
                    고정자는 J3 하우징에서 머리 팔 허브를 지나 올라오는 고정 기둥(Φ36)에 물리고, 출력 플랜지가 아래로 머리 팔 허브를 돌린다 -->
               <geom name="j3_housing" type="cylinder" pos="0 0 0" euler="1.5708 0 0" size="0.058 0.045" mass="2.98" material="mat_joint"/>
-              <!-- v1.6 쿠션(R-11): J3 하우징 겉 PORON 4701-30 400 kg/m³ 두께 4.8 mm(위쪽 머리 팔 허브 밑은 빼고). 접촉력은 sim_safety의 쿠션 접촉 모델(재료 CFD 범위로 계산)이 내고,
+              <!-- v1.6 쿠션(R-11): J3 하우징 겉 PORON 4701-50-15 240 kg/m³ 두께 4.78 mm(위쪽 머리 팔 허브 밑은 빼고). 접촉력은 sim_safety의 쿠션 접촉 모델(재료 CFD 범위로 계산)이 내고,
                    MuJoCo 접촉은 끔. 쿠션이 다 눌리면 안쪽 강체 하우징(j3_housing)이 닿는다 -->
-              <geom name="cush_j3" type="cylinder" pos="0 0 0" euler="1.5708 0 0" size="0.0628 0.0498" contype="0" conaffinity="0" mass="0.03" rgba="0.16 0.17 0.19 1"/>
+              <geom name="cush_j3" type="cylinder" pos="0 0 0" euler="1.5708 0 0" size="0.06278 0.04978" contype="0" conaffinity="0" mass="0.074" rgba="0.16 0.17 0.19 1"/>
               <geom name="j4_post" type="cylinder" pos="0 0 0.0705" size="0.018 0.0125" contype="0" conaffinity="0" mass="0.05" material="mat_metal"/>
               <geom name="head_post_geom" type="cylinder" pos="0 0 0.120" size="0.046 0.037" mass="1.34" material="mat_joint"/>
               <!-- J4 머리 스위블(yaw): 모터 eRob80은 끝판 위 캡(head_post_geom) -->
