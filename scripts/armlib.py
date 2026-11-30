@@ -36,13 +36,17 @@ FIXED_ROTATING_GEOMS = ("j1_hub",)
 BOTTOM_TOFS = ("tof_bottom_l", "tof_bottom_r", "tof_bottom_portrait")
 REAR_TOFS = ("tof_head_rear", "tof_monitor_rear")
 JOINT_NAMES = ("j1_base_yaw", "j2_elbow_yaw", "j3_lift_pitch", "j4_swivel_yaw", "j5_tilt_pitch", "j6_pivot_roll")
-# 관절 모터 (확정 v1.3, D06 1-3절): J1·J4·J5 ZeroErr eRob80 1:100, J2 Rozum RDrive 60, J3 eRob110 I 1:100(v1.5, 주인 결정 2~10 kg), J6 eRob70 1:100
-RATED = np.array([31.0, 39.0, 87.0, 31.0, 31.0, 10.0])  # 연속 정격
-PEAK = np.array([70.0, 54.0, 204.0, 70.0, 70.0, 36.0])  # 가감속(시작·정지) 최대. 평소 이동 판정, R-16 잔차 문턱(25%) 기준
-MOMENTARY = np.array([143.0, 54.0, 369.0, 143.0, 143.0, 70.0])  # 순간 최대(비상 정지). R-09 제동 판정 기준
-# 장면은 gravcomp로 무게를 빼고 돌리므로, 남는 정지 부하(J3 스프링 조정 오차 1 kg = 5.6 N·m, J5 틸트 10 kg = 9.5 N·m)를 미리 뺀다
-STATIC_RESERVE = np.array([0.0, 0.0, 5.6, 0.0, 9.5, 0.2])
-TORQUE_LIMITS = MOMENTARY - STATIC_RESERVE  # 구동기 forcerange
+# 관절 모터 (v1.6, D06 1-3절, ZeroErr 파라미터표·Rozum 데이터시트): J1 eRob110I V6 1:100, J2 Rozum RDrive 60,
+# J3 eRob110I V6 1:100, J4·J5 eRob80I V6 1:100, J6 eRob70I V5 1:100 (eRob는 모두 브레이크 포함 구성)
+RATED = np.array([87.0, 39.0, 87.0, 31.0, 31.0, 10.0])  # 연속 정격
+PEAK = np.array([204.0, 54.0, 204.0, 70.0, 70.0, 36.0])  # 가감속(시작·정지) 최대
+MOMENTARY = np.array([369.0, 54.0, 369.0, 143.0, 143.0, 70.0])  # 순간 최대
+# D03 R-11 관절 토크 한도: 베이스·팔꿈치 45, 어깨(J3 들어올림) 60, 손목 3축(J4~J6) 20 N·m
+R11_TAU = np.array([45.0, 45.0, 60.0, 20.0, 20.0, 20.0])
+R11_FORCE = 80.0  # D03 R-11 말단 접촉력 N
+# 기준(6 kg) 남는 정지 부하. 하중별 값은 static_reserve(m)으로 계산한다(J3 스프링 1 kg 오차, J5 틸트 중력 최대, J6)
+STATIC_RESERVE = np.array([0.0, 0.0, 5.6, 0.0, 8.1, 0.2])
+TORQUE_LIMITS = MOMENTARY - STATIC_RESERVE  # 참고(순간 최대 - 정지 부하)
 
 # 데스커형: 평행사변형 끝판 관절(j3b_follow)은 J3의 -1배로 묶인 종속 관절이다.
 # qpos는 7칸, 구동 관절은 6칸. 아래 함수로 서로 바꾼다.
@@ -74,13 +78,44 @@ def act_range(m):
 
 
 # 윗팔 평행사변형 가스 스프링(기계식, 장력 나사로 2~10 kg 맞춤). 머리가 늘 수직이라 J3 중력 토크는 정확히 K·cos(q3) 꼴이고
-# 모니터 6 kg(VESA 판 포함)일 때 K = 69.7 N·m(v1.3 머리 모듈 포함), 1 kg마다 5.6 N·m. 장면은 gravcomp(제어기 중력 보상)로 무게를 빼고 돌리므로
-# 스프링·무게 차는 motor_sizing.py에서 따로 계산한다.
-SPRING_K = 69.7
+# K는 motor_sizing.py가 장면에서 다시 계산한다(v1.6 값은 D06 1-3절). 1 kg마다 5.6 N·m. 장면은 gravcomp(제어기 중력 보상)로 무게를 빼고 돌리므로
+# 스프링 오차는 static_reserve(정지 부하)로 더하고, 오차가 동역학에 실제로 들어간 경우는 scripts/spring_check.py로 따로 본다.
+SPRING_K = None  # 고정값을 두지 않는다(이전 69.7은 v1.3 값)
 SPRING_K_PER_KG = 5.6
 
 
 MONITOR_KG = 6.0  # 기준 모니터(패널 5.7 + VESA 판 0.3 kg). 지원 범위 2~10 kg
+
+_RESERVE_CACHE: dict = {}
+
+
+def static_reserve(m: mujoco.MjModel) -> np.ndarray:
+    """그 모델(모니터 무게)의 남는 정지 부하 N·m: J3 스프링 조정 오차 1 kg(5.6), J5 틸트 중력(관절 범위 400점 최대), J6 0.2.
+    장면은 gravcomp로 무게를 빼므로 실제 모터 토크 = 장면 구동 토크 + 이 값이다."""
+    key = round(float(m.body_mass[m.body("monitor_mount").id]), 4)
+    if key in _RESERVE_CACHE:
+        return _RESERVE_CACHE[key]
+    d = mujoco.MjData(m)
+    r = act_range(m)
+    rng = np.random.default_rng(3)
+    j5 = 0.0
+    for _ in range(400):
+        q = r[:, 0] + (r[:, 1] - r[:, 0]) * rng.random(6)
+        d.qpos[:] = q7(q)
+        mujoco.mj_forward(m, d)
+        j5 = max(j5, abs(float((JC.T @ d.qfrc_bias)[4])))
+    out = np.array([0.0, 0.0, SPRING_K_PER_KG * 1.0, 0.0, j5, 0.2])
+    _RESERVE_CACHE[key] = out
+    return out
+
+
+def drive_caps(m: mujoco.MjModel) -> tuple[np.ndarray, np.ndarray]:
+    """구동 토크 한도(장면 값, 정지 부하를 뺀 몫). 평소 서보 = min(R-11 한도, 가감속 최대) - 정지 부하,
+    제동(정지 버튼·반사 정지) = min(R-11 한도, 연속 정격) - 정지 부하."""
+    res = static_reserve(m)
+    servo = 0.95 * np.minimum(R11_TAU, PEAK) - res  # 5%는 토크 추정·한 스텝 늦음 몫
+    brake = np.minimum(R11_TAU, RATED) - res
+    return servo, brake
 
 
 def load_model(monitor_kg: float | None = None) -> mujoco.MjModel:
@@ -266,8 +301,8 @@ def tof_cone(m: mujoco.MjModel, d: mujoco.MjData, site: str, self_bodies: set[in
     return best
 
 
-SELF_LINK = ("lower_arm", "j2_hub", "lift_bar_top", "lift_bar_bottom", "lift_actuator")
-SELF_HEAD = ("head_arm", "j5_housing", "j5_hub")
+SELF_LINK = ("lower_arm", "j2_hub", "cush_j2", "lift_bar_top", "lift_bar_top_a", "lift_bar_top_b", "lift_bar_bottom", "lift_actuator")
+SELF_HEAD = ("head_arm", "j5_housing", "j5_hub", "head_hub")
 
 
 def self_pairs(m: mujoco.MjModel) -> list[tuple[int, int]]:
@@ -278,7 +313,7 @@ def self_pairs(m: mujoco.MjModel) -> list[tuple[int, int]]:
     mon_bodies = {m.body("monitor_mount").id, m.body("webcam_unit").id}
     mon = [g for g in range(m.ngeom) if m.geom_bodyid[g] in mon_bodies]
     return ([(a, b) for a in link for b in mon] + [(a, b) for a in link for b in head]
-            + [(a, b) for a in head[:2] for b in mon])
+            + [(a, b) for a in head if m.geom(a).name in ("head_arm", "j5_housing") for b in mon])
 
 
 def self_clearance(m: mujoco.MjModel, d: mujoco.MjData, detail: bool = False):
@@ -392,6 +427,16 @@ def cartesian_path(m, d, q_start, p0, R0, p1, R1, n=240):
 J3_CAP_KG = [(6.0, W_ANG * 0.96), (10.0, W_ANG * 0.96)]  # v1.5: J3 eRob110 I(연속 87 N·m)라 2~10 kg 모두 제한 없음(v1.4 eRob90 때 7 kg 0.22·8 kg 0.20·10 kg 0.17)
 
 
+# v1.6 무게별 J1 각속도 상한 rad/s. 쓰지 않는다(전 구간 0.48). J1을 eRob110I(감속기 호칭 25, 비틀림 강성 2배)로 올려
+# 10 kg 쿠션 충돌 반사 정지가 100 ms 안에 들었다. J1을 늦추면 세로 피벗 상승이 8초를 넘는다(10 kg 8.20 s, D07 v1.6 ⑯)
+J1_CAP_KG = [(6.0, W_ANG * 0.96), (10.0, W_ANG * 0.96)]
+
+
+def j1_cap(kg: float) -> float:
+    xs, ys = zip(*J1_CAP_KG)
+    return float(np.interp(kg, xs, ys))
+
+
 def j3_cap(kg: float) -> float:
     xs, ys = zip(*J3_CAP_KG)
     return float(np.interp(kg, xs, ys)) if kg > xs[0] else W_ANG * 0.96
@@ -419,7 +464,8 @@ def time_parameterize(m, d, Q: np.ndarray, slow_z=SAFE_LOW_Z + 0.006, band=0.030
         dp = np.linalg.norm(P[i] - P[i - 1])
         dth = np.linalg.norm(rot_err(Rs[i], Rs[i - 1]))
         dq = np.max(np.abs(Q[i] - Q[i - 1]))
-        cand = [dp / v, dth / w, dq / w, abs(Q[i][2] - Q[i - 1][2]) / min(w, j3_cap(MONITOR_KG if kg is None else kg))]
+        kk = MONITOR_KG if kg is None else kg
+        cand = [dp / v, dth / w, dq / w, abs(Q[i][2] - Q[i - 1][2]) / min(w, j3_cap(kk)), abs(Q[i][0] - Q[i - 1][0]) / min(w, j1_cap(kk))]
         if Z[i] < Z[i - 1]:
             zm = 0.5 * (Z[i] + Z[i - 1])
             k = min(1.0, max(0.0, (zm - slow_z) / band))
