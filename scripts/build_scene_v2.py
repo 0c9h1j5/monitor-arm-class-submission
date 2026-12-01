@@ -27,7 +27,9 @@ SCENE = ROOT / "scenes" / "monitor_arm.xml"
 P = dict(L1=0.45, L2=0.30, HS=0.18, W=0.10, V=0.08, BX=-0.25, BY=0.27, SH_DEG=110, WR_DEG=210, EL_DEG=155)
 # 모듈: (이름, 지름 m, 길이 m, 질량 kg)  ZeroErr 파라미터표, 브레이크 포함 구성
 MOD = {"eRob110I": (0.110, 0.0802, 2.68), "eRob90I": (0.090, 0.0989, 1.87), "eRob80I": (0.080, 0.0642, 1.09), "eRob70I": (0.070, 0.071, 0.88)}
-CUSH_T = 0.00478  # PORON 4701-50-15 4.78 mm
+CUSH_T = 0.00478  # PORON 4701-50-15 4.78 mm (팔꿈치)
+# v2.1(주인 결정: R-11 손목 20 N·m 유지, 손목 쪽 쿠션 보강): 손목(J5) 하우징은 같은 제품(4701-50, 240 kg/m³)의 더 두꺼운 판.
+CUSH_T_WRIST = float(__import__("os").environ.get("MONITOR_ARM_CUSH_WRIST", "0.00953"))  # 3/8 in = 9.53 mm
 
 
 def lookat_xyaxes(cam, target):
@@ -132,7 +134,7 @@ def arm_block(mon: str) -> str:
                 <!-- ToF(후면 2): 손목 하우징 뒤(모니터 반대쪽)를 본다. 서기·세로에서 가장 뒤로 나오는 곳. 정지 60 mm (R-15) -->
                 <site name="tof_wrist_rear" pos="0 0.050 0" zaxis="0 1 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
                 <!-- 충돌 쿠션: J5 손목 하우징 겉 PORON 4701-50-15 4.78 mm(모니터 뒤 위에서 옆·뒤로 먼저 닿는 곳) -->
-                <geom name="cush_wrist" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="{d80 / 2 + 0.003 + CUSH_T:.5f} {l80 / 2 + CUSH_T:.5f}"
+                <geom name="cush_wrist" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="{d80 / 2 + 0.003 + CUSH_T_WRIST:.5f} {l80 / 2 + CUSH_T_WRIST:.5f}"
                       contype="0" conaffinity="0" mass="0.03" rgba="0.92 0.93 0.94 1"/>
                 {mon}
               </body>

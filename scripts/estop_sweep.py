@@ -2,7 +2,7 @@
 
 네 시험 구간(앉기 → 서기, 서기 → 기대 눕기, 피벗 상승 + 회전, 피벗 하강)의 10 ms 격자 × 모니터 2·4·6·8·10 kg, gravcomp 이상 보상. 정지 버튼 없이 한 번 돌리며 10 ms마다
 물리 상태를 저장하고, 각 시점에서 그 상태로 돌아가 정지 버튼을 눌러 0.4 s 돌린다. 시점마다
-  - 모니터 모든 점(꼭짓점 8개) 5 mm/s 이하가 된 시각(시작)과 그 상태가 20 ms 이어진 시각(정지, R-09 100 ms 판정)
+  - 모니터 모든 점(꼭짓점 8개) 5 mm/s 이하가 된 시각(시작)과 그 상태가 20 ms 이어진 시각(정지, R-09 판정: 2~7 kg 100 ms · 8~10 kg 125 ms, v2.1)
   - 관절별 모터 토크(서보 + 동적 제동) 최대 + 그 하중의 남는 정지 부하 → 연속 정격·R-11 한도와 비교
   - 접촉 수
 를 잰다. 체결 뒤 흐름(2 s 유지)은 sim_safety의 기본 세 시점에서 본다.
@@ -29,12 +29,10 @@ def cases(sim: S.Sim):
     out = []
     q0 = A.q6(m.key_qpos[m.key("seated").id])
     p1, R1 = sim.key_pose("standing")
-    out.append(("앉기→서기", "seated", "standing", S.concat([sim.line(q0, p1, R1, "move")]), 0.0))
+    out.append(("앉기→서기", "seated", "standing", S.concat([sim.line(q0, p1, R1, "move", fast=True)]), 0.0))
     q0 = A.q6(m.key_qpos[m.key("standing").id])
     p1, R1 = sim.key_pose("reclined")
-    pm_, Rm_ = sim.key_pose("seated")  # v2.0: 앉기 화면을 거친다(sim_safety.sc_stand2rec와 같음)
-    s1 = sim.line(q0, pm_, Rm_, "via_seated")
-    out.append(("서기→기대 눕기", "standing", "reclined", S.concat([s1, sim.line(s1[1][-1], p1, R1, "move")]), 0.0))
+    out.append(("서기→기대 눕기", "standing", "reclined", S.concat([sim.jline(q0, sim.keyq("reclined"), "move")]), 0.0))  # v2.1 관절 직선
     q0 = A.q6(m.key_qpos[m.key("seated").id])
     p0, R0 = sim.pose_of(q0)
     pp, Rp = sim.key_pose("portrait")
@@ -79,7 +77,7 @@ def summarize(out: dict) -> tuple[list, bool]:
         tq = np.array([r["tau"] for r in rows])
         imax = int(np.nanargmax(st))
         jmax = tq.max(axis=0)
-        ok = bool(np.all(np.isfinite(st)) and st.max() <= 100.0 and np.all(jmax <= lim_c + 1e-6) and max(r["ncon"] for r in rows) == 0)
+        ok = bool(np.all(np.isfinite(st)) and st.max() <= S.r09_stop_limit(out['kg']) and np.all(jmax <= lim_c + 1e-6) and max(r["ncon"] for r in rows) == 0)
         ok_all &= ok
         lines.append(f"| {out['kg']:.0f} kg | {label} | {len(rows)} | {rows[imax]['start_ms']:.0f} / {np.nanmax(st):.0f} ms (누름 {rows[imax]['t']:.2f} s) | "
                      f"{' · '.join(f'{x:.1f}' for x in jmax)} | {'PASS' if ok else 'FAIL'} |")

@@ -177,7 +177,7 @@ def run_recline(sim: S.Sim) -> tuple[Recorder, dict]:
     mp1, mq1 = m.key_mpos[kr].reshape(-1, 3), m.key_mquat[kr].reshape(-1, 4)
     q0 = A.q6(m.key_qpos[ks])
     p1, R1 = sim.key_pose("reclined")
-    traj = S.concat([sim.line(q0, p1, R1, "move")])
+    traj = S.concat([sim.jline(q0, sim.keyq("reclined"), "move", fast=False)])  # v2.1: 관절 직선(사람을 따라가는 속도는 기본)
     T_START, T_HUMAN, T_DELAY = 0.4, 3.0, 0.5  # 사람 움직임 시작, 걸리는 시간, 카메라 판단 지연
     t_arm = T_START + T_DELAY
     t_end = t_arm + traj.duration + 1.2
@@ -466,8 +466,9 @@ def main():
           f"자기 여유 하한 5.0 mm · 이벤트 {[(e, round(t, 2)) for e, t in log3['events']]}")
     sim4 = S.Sim(video=False)
     _, log4 = run_turtle(sim4, hold=35.0, record=False)
-    beeps = [round(t, 1) for e, t in log4["events"] if e.startswith("알림음")]
-    ok4 = len(beeps) >= 2 and abs((beeps[1] - beeps[0]) - REALERT_S) <= 0.05
+    raw = [t for e, t in log4["events"] if e.startswith("알림음")]
+    beeps = [round(t, 2) for t in raw]
+    ok4 = len(raw) >= 2 and abs((raw[1] - raw[0]) - REALERT_S) <= 0.05  # v2.1: 0.1 s로 반올림한 뒤 빼면 30.1로 잘못 FAIL(4.84 → 34.86)
     print(f"[거북목 다시 알림] {'PASS' if ok4 else 'FAIL'} | 35초 유지: 알림음 {beeps} s (간격 {REALERT_S:.0f} s 기대)")
     ok3 = ok3 and ok4
     save(rec3.frames["front"], OUT_MEDIA / "turtle_warn_front.mp4", gif=OUT_MEDIA / "turtle_warn_front.gif", gif_step=3, gif_w=560)

@@ -3,9 +3,10 @@
 판정(뒷벽 있는 장면 = 더 엄격한 쪽으로 고른다, 벽 없으면 벽 조건만 빠지므로 그대로 통과):
   벽 80 mm · 책상 50 mm · 팔–모니터 자기 여유 5 mm · 접촉 0 · 관절 한도.
 고르는 법:
-  - 앉기: 통과하는 서로 다른 해 중 앉기 → 기대기 직선 이동(40등분, 연속 해)이 끝까지 되고, 그다음 숙이기를 가장 많이 따라가는 해.
+  - 앉기·기대기·서기(v2.1): 자세 바꿈 이동은 관절 공간 직선. 앉기 → 기대기, 서기 → 앉기, 서기 → 기대기 관절 직선이 모두 여유를 지키는
+    조합 중 숙이기를 가장 많이 따라가는 앉기 해.
   - 숙이기(거북목 경고, R-18): 앉기에서 숙이기 목표로 1 %씩 따라가다 여유(추종 몫 3 mm 더)를 못 지키는 점 바로 앞에서 멈춘 자세.
-  - 기대기: 앉기 → 기대기 이동의 끝 자세. 서기: 서기 → 앉기 이동이 앉기 키프레임으로 이어지는 해 중 여유 최대(R-05는 앉기 화면을 거쳐 기대기로). 세로: J1~J5가 앉기와 가장 가까운 해.
+  - 세로: J1~J5가 앉기와 가장 가까운 해.
 결과: 키프레임 qpos·ctrl, scenes/lean_hold.json.
 
 실행 예:
@@ -74,36 +75,35 @@ def solutions(m, key, p=None, R=None, n=80):
     return sorted(out, key=lambda o: -o[1])
 
 
+def jpath(m, d, qa, qb, key, n=60):
+    """관절 공간 직선 이동(v2.1 자세 바꿈 이동)의 최소 여유. 사람은 도착 자세(key)."""
+    return min(margin(m, d, (1 - u) * qa + u * qb, key)[0] for u in np.linspace(0, 1, n + 1))
+
+
 def main():
     m = A.load_model(no_wall=False)
     d = mujoco.MjData(m)
+    # v2.1: 자세 바꿈 이동(앉기 ↔ 기대 눕기 ↔ 서기)은 관절 공간 직선으로 간다. 화면 목표가 얼굴 기울기를 따라가면서
+    # 앉기 → 기대기 화면 직선은 팔꿈치 쿠션이 벽 78 mm로 막히지만(20 %), 관절 직선은 모두 20 mm 넘게 남는다
     seat = [o for o in solutions(m, "seated") if o[1] >= 0]
-    assert seat, "앉기 해 없음"
-    to_recl = [slerp_target("seated", "reclined", k / 40) for k in range(41)]
+    recl = [o for o in solutions(m, "reclined") if o[1] >= 0]
+    stand = [o for o in solutions(m, "standing") if o[1] >= 0]
+    assert seat and recl and stand, "자세 해 없음"
     to_lean = [slerp_target("seated", "lean_forward", k / 100) for k in range(101)]
     best = None
     for q, mg in seat:
-        jp, path = chain(m, d, "reclined", to_recl, q)
         jl, lean = chain(m, d, "lean_forward", to_lean, q, keep=3.0)
-        sc = (jp == 40, jl)
-        print(f"앉기 해 여유 {mg:5.1f} mm · 기대기 이동 {'통과' if jp == 40 else f'{jp / 40 * 100:.0f}%에서 막힘'} · 숙이기 {max(jl, 0)}%")
+        rr = max(((jpath(m, d, q, r[0], "reclined"), r) for r in recl), key=lambda t: t[0])
+        ss = max(((min(jpath(m, d, t[0], q, "seated"), jpath(m, d, t[0], rr[1][0], "reclined")), t) for t in stand), key=lambda t: t[0])
+        ok = rr[0] >= 0 and ss[0] >= 0
+        print(f"앉기 해 여유 {mg:5.1f} mm · 기대기 관절 이동 여유 {rr[0]:.1f} · 서기 관절 이동 여유 {ss[0]:.1f} · 숙이기 {max(jl, 0)}%")
+        sc = (ok, abs(q[1]) <= np.radians(60), jl, min(rr[0], ss[0]))  # 사진형: 윗팔이 서 있는 해(어깨 |J2| ≤ 60°)를 먼저
         if best is None or sc > best[0]:
-            best = (sc, q, path, lean, jl)
-    _, q_seat, path, lean, jl = best
-    pick = {"seated": q_seat, "reclined": path[-1] if len(path) == 41 else max(solutions(m, "reclined"), key=lambda o: o[1])[0]}
+            best = (sc, q, lean, jl, rr[1][0], ss[1][0])
+    _, q_seat, lean, jl, q_recl, q_stand = best
+    pick = {"seated": q_seat, "reclined": q_recl, "standing": q_stand}
     pick["lean_forward"] = lean[-1] if lean else q_seat
     frac = max(jl, 0) / 100
-    # 서기: 서기 → 앉기 화면 직선 이동이 끝까지 되고 그 끝이 앉기 키프레임과 같은 해(같은 갈래) 중 여유가 가장 큰 것.
-    # R-05(서기 → 기대기)는 서기 → 앉기 화면 → 기대기 두 구간으로 간다(서기 → 기대기 직선은 두 갈래 모두 책상·벽 1 mm 모자람)
-    stand = [o for o in solutions(m, "standing") if o[1] >= 0]
-    to_seat = [slerp_target("standing", "seated", k / 40) for k in range(41)]
-    good = []
-    for o in stand:
-        j, qs = chain(m, d, "seated", to_seat, o[0])
-        if j == 40 and np.abs(qs[-1] - q_seat).max() < 0.05:
-            good.append(o)
-    print(f"서기 해 {len(stand)}개 중 서기 → 앉기 이동이 앉기 키프레임으로 이어지는 해 {len(good)}개")
-    pick["standing"] = (good or stand or solutions(m, "standing"))[0][0]
     port = [o for o in solutions(m, "portrait") if o[1] >= 0] or solutions(m, "portrait")
     pick["portrait"] = min(port, key=lambda o: np.abs(o[0][:5] - q_seat[:5]).max() - 0.001 * o[1])[0]
     s = open(A.SCENE, encoding="utf-8").read()

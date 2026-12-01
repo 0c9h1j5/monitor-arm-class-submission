@@ -12,30 +12,29 @@
 8. [개발 환경 명세](docs/env.md) — 5일차, 과정 공통
 9. [산출물 목록](docs/register.md) — 작성자·상태·버전
 
-## v2.0 사진형 수직 다관절 V3 시뮬 결과 (D07 v2.0, 벽 있음 · 없음, 2~10 kg)
+## v2.1 사진형 수직 다관절 V3 시뮬 결과 (D07 v2.1, 벽 있음 · 없음, 2~10 kg)
 
-MuJoCo 4.0.1. 모듈은 ZeroErr eRob 브레이크 포함: J1·J2 eRob110I, J3·J4·J5 eRob80I, J6 eRob70I, 어깨 균형 스프링 안(D06 0-3절에 모터만 안과 비교). 벽 있음·없음 결과가 같은 항목은 한 칸에 적었다.
+MuJoCo 4.0.1. 모듈은 ZeroErr eRob 브레이크 포함(J1·J2 eRob110I, J3~J5 eRob80I, J6 eRob70I), 어깨 **균형 스프링 확정**(영길이 스프링 2개, D06 0-3-1). v2.1: 화면이 얼굴 기울기를 따른다(기대 눕기 머리 +14° → 화면 틸트 +14°), 자세 바꿈 이동은 관절 공간 직선, R-09 8~10 kg 125 ms, 손목 쿠션 9.53 mm. 벽 있음·없음 결과가 같다.
 
-![v2.0 장면 전체](docs/img/scene_overview.png)
+![v2.1 옆 시점: 화면이 얼굴과 나란히](docs/img/scene_side_tilt.png)
 
 | R | 결과 | 값 (기준) |
 |---|---|---|
-| R-01~R-03 | PASS | 0.541~0.614 m, 높이 오차 0.0 mm(R-02 초안: 화면 중심 = 눈 높이), 각도 0.0° |
+| R-01~R-03 | PASS | 0.541~0.614 m, 시선선에서 0.0 mm(R-02 확정), 법선–얼굴 정면 0.0°(R-03 초안) |
 | R-04 | PASS | 3/3 |
-| R-05 자세 전환 5초 | **FAIL** | 서기 → 기대 눕기 6.22 s(이동 거리 0.645 m, 직선 상한만으로 5.06 s) |
+| R-05 자세 전환 5초 | PASS | 서기 → 기대 눕기 4.82~4.84 s(관절 직선, 가감속 0.15 s) |
 | R-06 피벗 8초 | PASS | 4.98~5.00 s |
-| R-07 | PASS | 0.2 mm |
-| R-08 | PASS | 5/5, 불일치 감지·유지 |
-| R-09 정지 버튼 100 ms | 2~6 kg PASS · **8~10 kg FAIL** | 6 kg 최대 99 ms, 8 kg 104~111 ms, 10 kg 114~123 ms (브레이크 체결 33~41 ms 뒤 흔들림) |
-| R-10 | PASS | 책상 최소 96 mm |
-| R-11 | PASS (스프링 +1 kg·10 kg 충돌 J4 20.1 > 20 N·m) | 137 mm/s, 0.49 rad/s, 쿠션 충돌 최대 62 N |
+| R-07 | PASS | 0.4 mm |
+| R-08 | PASS | 5/5 |
+| R-09 정지 버튼 | **FAIL: 서기 → 기대 눕기 이동 중** | 그 이동 4/6/8/10 kg 103/115/126/135 ms(기준 100 · 8~10 kg 125). 다른 구간은 통과(최대 120 ms) |
+| R-10 | PASS | 책상 최소 173 mm |
+| R-11 | PASS | 손목 충돌 10 kg + 1 kg J4 20.0 N·m, 화면 ≤ 148 mm/s |
 | R-12 | 판정 불가 | 인식 코드 없음 |
-| R-13 | PASS | 0.906 m |
-| R-14 | PASS | 컵·스피커·상자 3종·카메라 실패 가정 |
-| R-15 | PASS (벽 있음) · 벽 없음은 돌출 −1~+3 mm | 키프레임 최소 83 mm, 경로 80 mm, 후면 ToF 60 mm |
-| R-16 | PASS 2~10 kg | 감지 2~4 ms, 정지 39~65 ms, 되돌림 15 mm |
-| R-17 | PASS | 서기 포함 5자세 하단 3점 이상 |
-| R-18 | PASS | 목표의 23 %에서 멈춤, 경고 4.82 s |
+| R-13 · R-14 | PASS | 0.906 m · 10/10 |
+| R-15 | PASS(벽 있음) · 벽 없음 돌출 ≤ −4 mm | 경로 80 mm, 후면 ToF 60 mm |
+| R-16 | PASS | 정지 42~65 ms, 되돌림 15 mm |
+| R-17 | PASS | 5/5 |
+| R-18 | PASS | 목표의 17 %에서 멈춤, 경고 4.84 s |
 | R-19 | PASS | 105 mm |
 
 영상: [참고 영상 동작 '대기 → 다가옴 → 복귀'](docs/media/approach_demo.mp4) · [기대기 앞](docs/media/recline_front.mp4) · [기대기 뒷면](docs/media/recline_rear.mp4) · [피벗 뒷면](docs/media/pivot_rear.mp4) · [거북목](docs/media/turtle_warn_front.mp4) · [안전 시연](docs/media/safety_demo.mp4)
@@ -44,6 +43,7 @@ MuJoCo 4.0.1. 모듈은 ZeroErr eRob 브레이크 포함: J1·J2 eRob110I, J3·J
 
 ```sh
 uv run --with mujoco==4.0.1 --with numpy python scripts/build_scene_v2.py
+uv run --with mujoco==4.0.1 --with numpy python scripts/make_targets.py
 uv run --with mujoco==4.0.1 --with numpy python scripts/solve_keyframes.py
 uv run --with mujoco==4.0.1 --with numpy python scripts/vertical_kin.py
 uv run --with mujoco==4.0.1 --with numpy python scripts/module_sizing_v2.py
@@ -54,6 +54,7 @@ uv run --with mujoco==4.0.1 --with numpy --with pillow --with imageio --with ima
 uv run --with mujoco==4.0.1 --with numpy --with pillow --with imageio --with imageio-ffmpeg python scripts/video_motion.py
 uv run --with mujoco==4.0.1 --with numpy python scripts/load_sweep.py      # cushion_check · spring_check · estop_sweep도 같은 방식
 uv run --with mujoco==4.0.1 --with numpy --with pillow python scripts/render_scene.py
+uv run --with mujoco==4.0.1 --with numpy --with pillow python scripts/render_side.py
 uv run --with mujoco==4.0.1 --with numpy python scripts/export_blender.py
 ```
 

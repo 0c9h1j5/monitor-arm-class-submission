@@ -71,8 +71,8 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
     tag = "참고, R-01~R-03 적용 제외: R-18 거북목 정지 자세" if lean else None
     print(
         f"[{key:12s}] {'PASS' if ok else 'FAIL'}{' (R-18 판정)' if lean else ''} | 거리 {pm['dist_m']:.3f} m ({tag or 'R-01'}) | "
-        f"{pm['ref_label']} {pm['meas_z']:.3f}/목표 {pm['target_z']:.3f} m (오차 {pm['height_err_mm']:.1f} mm, {'참고' if lean else 'R-02'}) | "
-        f"각도차 {pm['angle_deg']:.1f}도 ({'참고' if lean else 'R-03'}) | 피벗 {pm['roll_deg']:.0f}도"
+        f"화면 중심 z {pm['meas_z']:.3f} m · 시선선에서 {pm['height_err_mm']:.1f} mm ({'참고' if lean else 'R-02'}) | "
+        f"법선–얼굴 정면 {pm['angle_deg']:.1f}도 ({'참고' if lean else 'R-03'}) | 머리 피치 {pm['head_pitch_deg']:+.1f}° · 화면 틸트 {pm['screen_tilt_deg']:+.1f}° | 피벗 {pm['roll_deg']:.0f}도"
     )
     print(
         f"{'':15s}책상여유 {cl['desk_mm']:.0f} mm · " + (f"뒤 돌출 {cl['protr_mm']:+.0f} mm(벽 없음) · " if A.NO_WALL else f"가상벽 여유 {cl['wall_mm']:.0f} mm({cl['wall_geom']}) · ") + f"접촉 {d.ncon}건 (R-10, R-15) | 팔꿈치 (x {elbow[0]:.3f}, y {elbow[1]:.3f}) · "

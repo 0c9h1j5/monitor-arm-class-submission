@@ -15,7 +15,7 @@ uv run --with mujoco==4.0.1 --with numpy python scripts/export_blender.py
 | `geometry.json` | 부품별 종류·치수(`size_m`: 박스는 반 길이 xyz, 원통·캡슐은 반지름·반 높이)·색·들어 있는 모듈, 자세별 월드 위치·쿼터니언(w, x, y, z) |
 | `poses.json` | 자세별 관절각(도·라디안)·관절 범위, 관절축 위치·방향(월드), 모니터 중심, 화면 법선, 사용자 눈 위치 |
 
-자세: `seated`(앉기), `lean_forward`(숙이기 — 거북목 경고 정지 자세, 목표의 23%), `reclined`(기대 눕기), `standing`(서기, 모션데스크 없음), `portrait`(세로 피벗 90°).
+자세: `seated`(앉기), `lean_forward`(숙이기 — 거북목 경고 정지 자세, 목표의 17%), `reclined`(기대 눕기), `standing`(서기, 모션데스크 없음), `portrait`(세로 피벗 90°).
 
 관절 모듈과 하우징(`geometry.json`의 `module`, v2.0):
 
@@ -28,7 +28,7 @@ uv run --with mujoco==4.0.1 --with numpy python scripts/export_blender.py
 | `cush_elbow` | 충돌 쿠션 PORON 4701-50-15 240 kg/m³ 4.78 mm (팔꿈치 하우징 겉) | cylinder [0.0478, 0.0369] |
 | `j4_housing` | J4 손목 요 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2) | cylinder [0.043, 0.0321] |
 | `j5_housing` | J5 손목 피치 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2) | cylinder [0.043, 0.0321] |
-| `cush_wrist` | 충돌 쿠션 PORON 4701-50-15 240 kg/m³ 4.78 mm (J5 손목 하우징 겉) | cylinder [0.0478, 0.0369] |
+| `cush_wrist` | 충돌 쿠션 PORON 4701-50 240 kg/m³ 9.53 mm (J5 손목 하우징 겉, v2.1) | cylinder [0.0478, 0.0369] |
 | `j6_housing` | J6 피벗 롤 ZeroErr eRob70I V5 1:100 브레이크 포함 (Φ70 x 71) | cylinder [0.039, 0.0355] |
 
 팔 링크: `upper_link`(윗팔 450 mm, 원관 Φ56) · `forearm_link`(앞팔 300 mm, Φ50) · `wrist_block`(손목 띄움 블록). 고정부: `arm_clamp`·`clamp_jaw`·`clamp_screw`(L자 받침 + C-클램프). 데스커형 부품(v1.8)은 지웠다.

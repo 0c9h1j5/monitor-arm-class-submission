@@ -302,22 +302,25 @@ def monitor_world_roll_deg(m, d) -> float:
 
 
 def pose_metrics(m: mujoco.MjModel, d: mujoco.MjData) -> dict:
-    """R-01 거리, R-02 화면 중심 높이 − 눈 높이, R-03 화면 법선과 눈 방향 각도차."""
+    """R-01 거리, R-02 화면 중심의 시선선 위 높이 오차, R-03 화면 법선과 얼굴 정면 방향 각도차.
+
+    v2.1(주인 결정): 시선선 = 눈에서 얼굴(머리) 정면 f로 뻗은 선. R-02는 화면 중심이 시선선에서 머리 위아래 방향(머리 +z)으로
+    벗어난 거리, R-03은 화면 법선(앞)과 −f 사이 각도. 머리 피치 0이면 v2.0(중심 z = 눈 z, 법선 → 눈)과 같다."""
     eye = d.site_xpos[m.site("eye_center").id].copy()
     center = d.site_xpos[m.site("monitor_center").id].copy()
     roll = monitor_world_roll_deg(m, d)
-    portrait = roll > 45.0
     dist = float(np.linalg.norm(eye - center))
-    # v2.0 R-02(초안, 주인 결정 2026-12-01): 화면 정중앙 높이 = 눈 높이(가로·세로 모두, ±15 mm).
-    # 예전(v1.x)은 가로는 상단을 시선 높이에, 세로는 상단 1/3을 눈 높이에 맞췄다
-    target_z, meas_z, label = float(eye[2]), float(center[2]), "화면 중심"
+    Rh = d.xmat[m.body("user_head").id].reshape(3, 3)
+    f, up = Rh[:, 1] / np.linalg.norm(Rh[:, 1]), Rh[:, 2] / np.linalg.norm(Rh[:, 2])
+    off = float((center - eye) @ up)  # 시선선 위(+)/아래(−)
     sm = d.site_xmat[m.site("monitor_center").id].reshape(3, 3)
     normal = -sm[:, 1]
-    to_eye = (eye - center) / np.linalg.norm(eye - center)
-    ang = math.degrees(math.acos(float(np.clip(normal @ to_eye, -1, 1))))
+    ang = math.degrees(math.acos(float(np.clip(normal @ (-f), -1, 1))))
+    pitch = math.degrees(math.atan2(f[2], math.hypot(f[0], f[1])))
+    tilt = math.degrees(math.atan2(-normal[2], math.hypot(normal[0], normal[1])))  # 화면 법선이 아래를 보는 각(+ = 위로 젖힘, 얼굴 피치와 같은 부호)
     return {
-        "dist_m": dist, "target_z": target_z, "meas_z": meas_z, "ref_label": label,
-        "height_err_mm": abs(meas_z - target_z) * 1000.0, "angle_deg": ang, "roll_deg": roll,
+        "dist_m": dist, "target_z": float(eye[2]), "meas_z": float(center[2]), "ref_label": "화면 중심(시선선)",
+        "height_err_mm": abs(off) * 1000.0, "angle_deg": ang, "roll_deg": roll, "head_pitch_deg": pitch, "screen_tilt_deg": tilt,
     }
 
 
@@ -508,8 +511,19 @@ def j3_cap(kg: float) -> float:
     return float(np.interp(kg, xs, ys)) if kg > xs[0] else W_ANG * 0.96
 
 
-def time_parameterize(m, d, Q: np.ndarray, slow_z=SAFE_LOW_Z + 0.006, band=0.030, t_acc=0.25,
-                      v=V_LIN * 0.85, w=W_ANG * 0.96, vd=V_DESC * 0.90, kg: float | None = None):
+# v2.1(주인 결정: R-05 5 s 유지, 속도·가속을 모듈 정격 안에서 올림): 가감속 시간·직선 여유를 상수로 뺐다.
+# 이전(v2.0) 0.25 s · 85 %. eRob 1:100 출력 정격 속도 30 rpm(3.1 rad/s)·가감속 토크(eRob110I 204 · eRob80I 70 N·m)는 R-11(0.5 rad/s)보다 훨씬 크다.
+T_ACC = 0.25  # 기본(피벗·하강·저장 위치 등): v2.0 그대로
+V_MARGIN = 0.85
+W_MARGIN = 0.96
+# 자세 바꿈 이동(서기 ↔ 앉기 ↔ 기대 눕기, R-05 대상, 관절 공간 직선)만 가감속 0.25 → 0.15 s로 줄인다.
+# 화면 직선 계획 속도는 R-11의 82 %: 관절 직선은 화면 속도가 고르지 않아 10 kg에서 서보가 7 %쯤 넘친다(85 %면 151 mm/s, 82 %면 148 mm/s).
+# 피벗은 기본(0.25 s · 85 %) 그대로: 빠르게 하면 회전 중 화면 151~160 mm/s(R-11 150)가 된다(D03 ⑨).
+FAST_MOVE = dict(t_acc=float(os.environ.get("MONITOR_ARM_TACC", "0.15")), v=V_LIN * float(os.environ.get("MONITOR_ARM_VMARGIN", "0.82")))
+
+
+def time_parameterize(m, d, Q: np.ndarray, slow_z=SAFE_LOW_Z + 0.006, band=0.030, t_acc=None,
+                      v=None, w=None, vd=V_DESC * 0.90, kg: float | None = None):
     """관절 경로 Q(n×6)에 시간을 붙인다. 화면 직선·각속도, 관절 각속도, 0.90 m 아래 하강 속도 상한 + 가감속.
 
     여유: 직선 속도 85%(서보 추종 넘침 약 11% 몫), 각속도 96%, 하강 90%. 0.90 m 위 30 mm 구간에서
@@ -517,6 +531,9 @@ def time_parameterize(m, d, Q: np.ndarray, slow_z=SAFE_LOW_Z + 0.006, band=0.030
     (감속 중 서보가 기준보다 1~2 mm 앞서므로 0.906 m에서 다 줄인다). 가감속 0.25 s는
     D03 수치 근거의 가정(직선 약 0.5 m/s², 각 2 rad/s²)과 같은 크기다.
     """
+    t_acc = T_ACC if t_acc is None else t_acc
+    v = V_LIN * V_MARGIN if v is None else v
+    w = W_ANG * W_MARGIN if w is None else w
     n = len(Q)
     P, Rs, Z = [], [], []
     for q in Q:

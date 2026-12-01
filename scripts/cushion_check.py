@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sys
 
+import armlib as A
 import sim_safety as S
 
 
@@ -16,7 +17,8 @@ def main():
     kgs = (2.0, 4.0, 6.0, 8.0, 10.0)
     Es = (S.CUSHION["E"][0], S.CUSHION["E"][2])
     es = (S.CUSHION["e"][0], S.CUSHION["e"][2])
-    print(f"쿠션 PORON 4701-50-15 240 kg/m³ 두께 {S.CUSHION['t'] * 1000:.1f} mm · E {Es[0] / 1e3:.0f}~{Es[1] / 1e3:.0f} kPa · 반발 계수 {es[0]}~{es[1]}")
+    m0 = A.load_model()
+    print(f"쿠션 PORON 4701-50 240 kg/m³ 두께 손목 {S.cush_t(m0, 'cush_wrist') * 1000:.2f} mm · 팔꿈치 {S.cush_t(m0, 'cush_elbow') * 1000:.2f} mm · E {Es[0] / 1e3:.0f}~{Es[1] / 1e3:.0f} kPa · 반발 계수 {es[0]}~{es[1]}")
     print("| 접점 | 모니터 | E kPa | e | 접촉력 최대 N | 쿠션 변형률 | 감지 → 시작 / 20 ms 확인 ms | 되돌림 mm | 관절 토크 최대 N·m | 판정 |")
     print("|---|---|---|---|---|---|---|---|---|---|")
     ok_all = True
