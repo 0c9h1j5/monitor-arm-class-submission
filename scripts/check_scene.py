@@ -5,16 +5,16 @@
 """
 from pathlib import Path
 import math
+import sys
 import numpy as np
 import mujoco
 
+# 판정 기준과 PASS/FAIL 계산은 src/judge.py(D03 기준)에 둔다. 여기서는 재기만 한다.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+import judge  # noqa: E402
+
 SCENE = Path(__file__).resolve().parent.parent / "scenes" / "monitor_arm.xml"
 
-# R-01, R-02, R-03, R-10 기준
-DIST_MIN_M, DIST_MAX_M = 0.50, 0.70
-TOP_TOL_MM = 15.0
-ANGLE_MAX_DEG = 10.0
-CLEAR_MIN_MM = 50.0
 
 
 def monitor_extents(m: mujoco.MjModel, d: mujoco.MjData) -> tuple[float, float, float]:
@@ -108,14 +108,15 @@ def check_pose(m: mujoco.MjModel, key_name: str) -> bool:
     desk_clear_mm = (min_z - desk_z) * 1000.0
     wall_clear_mm = (wall_y - arm_max_y(m, d)) * 1000.0
 
-    ok = (
-        DIST_MIN_M <= dist_m <= DIST_MAX_M
-        and height_err_mm <= TOP_TOL_MM
-        and angle_deg <= ANGLE_MAX_DEG
-        and desk_clear_mm >= CLEAR_MIN_MM
-        and wall_clear_mm >= CLEAR_MIN_MM
-        and d.ncon == 0
+    result = dict(
+        dist_m=dist_m,
+        height_err_mm=height_err_mm,
+        angle_deg=angle_deg,
+        desk_clear_mm=desk_clear_mm,
+        wall_clear_mm=wall_clear_mm,
+        contacts=int(d.ncon),
     )
+    ok = all(judge.judge_pose(result).values())
     status = "PASS" if ok else "FAIL"
     print(
         f"[{key_name:12s}] {status} | 거리 {dist_m:.3f} m (R-01) | "
@@ -140,6 +141,13 @@ def main() -> None:
     moving_mass = round(sum(float(m.body(n).mass[0]) for n in moving), 3)
     monitor_mass = round(float(m.body("monitor_mount").mass[0]), 3)
 
+    d0 = mujoco.MjData(m)
+    mujoco.mj_forward(m, d0)
+    desk_z0 = float(d0.site_xpos[m.site("desk_surface").id][2])
+    # 박스는 size[2], 원기둥은 size[1]이 반높이다. 두 geom 모두 위를 향해 서 있다(회전 없음).
+    half_h = {"arm_clamp": float(m.geom_size[m.geom("arm_clamp").id][2]),
+              "base_pedestal": float(m.geom_size[m.geom("base_pedestal").id][1])}
+    clamp_top = max(float(d0.geom_xpos[m.geom(n).id][2]) + h for n, h in half_h.items()) - desk_z0
     print(f"모델: {SCENE.name} (MuJoCo {mujoco.__version__})")
     print(
         f"관절 {m.njnt}개 {[m.joint(i).name for i in range(m.njnt)]}, "
@@ -150,7 +158,9 @@ def main() -> None:
 
     assert m.njnt == 6 and m.nu == 6, "6축(관절 6, 액추에이터 6) 구성이 아님"
 
-    all_ok = True
+    clamp_ok = judge.judge_r19(clamp_top)
+    print(f"[고정부 높이  ] {'PASS' if clamp_ok else 'FAIL'} | 책상면 위 {clamp_top * 1000:.0f} mm (R-19, 150 mm 이하)")
+    all_ok = clamp_ok
     for key in ("seated", "lean_forward", "reclined", "standing", "portrait"):
         all_ok &= check_pose(m, key)
     if not all_ok:

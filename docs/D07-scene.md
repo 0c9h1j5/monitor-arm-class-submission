@@ -41,12 +41,15 @@ $ uv run python scripts/check_scene.py
 모델: monitor_arm.xml (MuJoCo 4.0.1)
 관절 6개 ['base_yaw', 'shoulder_pitch', 'elbow_pitch', 'wrist_yaw', 'wrist_pitch', 'wrist_roll'], 액추에이터 6개 ['act_base_yaw', 'act_shoulder_pitch', 'act_elbow_pitch', 'act_wrist_yaw', 'act_wrist_pitch', 'act_wrist_roll'], 카메라 1개 ['webcam']
 구동부 질량 합 7.7 kg (모니터+VESA 4.8 kg)
+[고정부 높이  ] PASS | 책상면 위 75 mm (R-19, 150 mm 이하)
 [seated      ] PASS | 거리 0.614 m (R-01) | 상단 1.200/목표 1.200 m (오차 0.1 mm, R-02) | 각도차 5.2도 (R-03) | 피벗 0도 | 책상여유 121 mm · 벽여유 123 mm · 접촉 0건 (R-10)
 [lean_forward] PASS | 거리 0.507 m (R-01) | 상단 1.152/목표 1.152 m (오차 0.7 mm, R-02) | 각도차 7.6도 (R-03) | 피벗 0도 | 책상여유 74 mm · 벽여유 102 mm · 접촉 0건 (R-10)
 [reclined    ] PASS | 거리 0.541 m (R-01) | 상단 1.137/목표 1.132 m (오차 4.4 mm, R-02) | 각도차 9.4도 (R-03) | 피벗 0도 | 책상여유 58 mm · 벽여유 299 mm · 접촉 0건 (R-10)
 [standing    ] PASS | 거리 0.614 m (R-01) | 상단 1.560/목표 1.560 m (오차 0.1 mm, R-02) | 각도차 5.2도 (R-03) | 피벗 0도 | 책상여유 481 mm · 벽여유 126 mm · 접촉 0건 (R-10)
 [portrait    ] PASS | 거리 0.596 m (R-01) | 상단1/3 1.200/목표 1.200 m (오차 0.1 mm, R-02) | 각도차 2.7도 (R-03) | 피벗 90도 | 책상여유 74 mm · 벽여유 109 mm · 접촉 0건 (R-10)
 ```
+
+PASS/FAIL 기준은 `src/judge.py`(D03 기준)에 있고, `check_scene.py`는 재서 값을 넘기기만 한다. 판정 시험은 `tests/test_judge.py`다([D04](D04-traceability.md)).
 
 ## 4. 자세·피벗별 장면 스크린샷 (5종)
 

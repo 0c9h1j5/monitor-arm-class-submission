@@ -2,14 +2,16 @@
 
 register · 작성 1인 팀 · 상태 작성 · v0.1 · 5일차 기준
 
+일차별 정리는 [day1](day1/README.md) · [day2](day2/README.md) · [day3](day3/README.md) · [day4](day4/README.md) · [day5](day5/README.md), 교안 대조는 [deliverables.md](deliverables.md).
+
 1인 팀이라 작성·검토가 같은 사람이다. 상태는 작성 → 초안 → 검토 → 승인 순서로 올린다. 4일차 결과물(D06·D07·D08)은 교안대로 '초안'으로 올렸다. 6·7·8·9일차에 설계 결과로 고친다.
 
 | ID | 이름 | 파일 | 스테이지 | 작성 | 검토 | 상태 | 버전 | 다음에 |
 |---|---|---|---|---|---|---|---|---|
-| D01 | 팀 차터 | [D01-charter.md](D01-charter.md) | 01 | 1인 팀 | 1인 팀 | 승인 | 머리말 없음 | — |
-| D02 | 문제 정의서 | [D02-problem.md](D02-problem.md) | 01 | 1인 팀 | 1인 팀 | 검토 | 머리말 없음 | 충돌 장면 추가(이번 PR) |
-| D03 | 요구사항 명세 | [D03-requirements.md](D03-requirements.md) | 02 | 1인 팀 | 1인 팀 | 검토 | 머리말 없음 | R-19(고정부 높이) 추가함. 확인 칸 T 번호, 시험 목록은 9일차 |
-| D04 | 요구사항 추적표 | 아직 없음 (R → F 표는 [functions.md](functions.md) 3절) | 02 | 1인 팀 | 1인 팀 | — | — | 9일차 시험 목록과 같이 |
+| D01 | 팀 차터 | [D01-charter.md](D01-charter.md) | 01 | 1인 팀 | 1인 팀 | 승인 | 머리말 없음 | Out·플랫폼 결정·일하는 방식 절 추가함 |
+| D02 | 문제 정의서 | [D02-problem.md](D02-problem.md) | 01 | 1인 팀 | 1인 팀 | 검토 | 머리말 없음 | 충돌 장면 추가함, As-Is 순서도·불편 지표·검사표 추가함 |
+| D03 | 요구사항 명세 | [D03-requirements.md](D03-requirements.md) | 02 | 1인 팀 | 1인 팀 | 검토 | 머리말 없음 | R-19(고정부 높이) 추가함. 확인 칸에 T 번호 넣음, 시험 목록은 9일차 |
+| D04 | 요구사항 추적표 | [D04-traceability.md](D04-traceability.md) (R → F 표는 [functions.md](functions.md) 3절) | 02 | 1인 팀 | 1인 팀 | 작성 | v0.1 | 코드 없음 시험은 9일차 시험 목록과 같이 |
 | D05 | 계획·WBS·위험 목록 | 아직 없음 (형태 선택 위험은 [concept.md](concept.md) 4절) | 02 | 1인 팀 | 1인 팀 | — | — | 9일차 상세 WBS |
 | D06 | 시스템 구조 | [D06-architecture.md](D06-architecture.md) 1~4절 | 03 | 1인 팀 | 1인 팀 | 초안 | v0.5 | 9일차 인터페이스 |
 | D07 | 장면 구성표 | [D07-scene.md](D07-scene.md), `scenes/monitor_arm.xml` | 03 | 1인 팀 | 1인 팀 | 초안 | v0.4 (장면 v3) | 6일차 기구, 7일차 센서 |
