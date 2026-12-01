@@ -43,7 +43,8 @@ def rep(s, a, b):
 def xml(p, W=1600, H=1000, wall=True):
     L1, L2, hs, ox, w = (p[k] for k in ("L1", "L2", "hs", "ox", "w"))
     v = p.get("v", 0.0)  # 손목이 화면 중심보다 v 위를 잡는다(CyboPal 사진처럼 중심 위쪽 뒤)
-    s = rep(OLD, '<body name="arm_base" pos="0.38 0.32 0.72">', f'<body name="arm_base" pos="{BX} 0.32 0.72">')
+    fwd = p.get("fwd", 0.0)  # 클램프를 책상 뒤 끝에서 사용자 쪽으로 fwd m(0이면 뒤 끝 C 클램프)
+    s = rep(OLD, '<body name="arm_base" pos="0.38 0.32 0.72">', f'<body name="arm_base" pos="{BX} {0.32 - fwd:.4f} 0.72">')
     s = rep(s, 'size="0.305 0.015 0.18"\n                        mass="4.5"', 'size="0.305 0.015 0.18"\n                        mass="5.7"')
     s = rep(s, 'offwidth="1600" offheight="1000"', f'offwidth="{W}" offheight="{H}"')
     col = max(hs - 0.06, 0.02)  # 고정 기둥(턴테이블 아래) 반높이 계산용
