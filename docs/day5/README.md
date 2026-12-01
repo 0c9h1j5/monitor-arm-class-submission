@@ -13,6 +13,10 @@
 - 이 선택으로 생긴 위험 여섯 가지를 적었다. 맨 위는 정전 때 모니터 추락(브레이크 필요)이다.
 - 환경: 과정 공통 표를 옮기고, 이 저장소에서 돌린 환경(macOS, MuJoCo 4.0.1)과의 차이를 적었다([env.md](../env.md)).
 
+## 주요 그림
+
+![기능 흐름](../img/functions.png)
+
 ## 산출물
 
 | 교안 산출물 | 우리 파일 | 상태 |
@@ -21,7 +25,7 @@
 | 개념 설계서 | [concept.md](../concept.md) | 있음 |
 | 개발 환경 명세 | [env.md](../env.md) | 있음 |
 | 산출물 목록(4일차 결과 '초안' 등록) | [register.md](../register.md) | 있음 |
-| 기능 블록도 `functions.png` | — | 없음. 문서 안 mermaid로 대신함 |
+| 기능 블록도 `functions.png` | [functions.png](../img/functions.png) | 있음 |
 
 ## 메모
 

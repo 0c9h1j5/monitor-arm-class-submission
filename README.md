@@ -1,6 +1,6 @@
 # 눈높이 자동 맞춤 모니터암
 
-새싹 로보틱스 팀프로젝트 제출물(1인 팀, 1~5일차 기준). 앉기·앞으로 숙이기·기대 눕기·서기처럼 작업 자세가 바뀔 때, 웹캠으로 얼굴·눈 위치를 추적해 수직 다관절 6축 모니터암이 화면의 거리·높이·기울기와 가로·세로 피벗을 자동으로 맞추는 프로젝트다. 책상 위에 기둥 없이 C-클램프에서 바로 팔이 시작하고, 클램프에 단 보조 카메라로 목 자세와 모니터 아래 책상을 같이 본다. 지금은 MuJoCo 장면과 설계 문서까지 만들었고, 제어·인식 코드는 아직 없다.
+새싹 로보틱스 팀프로젝트 제출물(1인 팀, 1~5일차 기준). 앉기·앞으로 숙이기·기대 눕기·서기처럼 작업 자세가 바뀔 때, 웹캠으로 얼굴·눈 위치를 추적해 수직 다관절 6축 모니터암이 화면의 거리·높이·기울기와 가로·세로 피벗을 자동으로 맞추는 프로젝트다. 책상 위에 기둥 없이 C-클램프에서 바로 팔이 시작하고, 클램프에 단 보조 카메라로 목 자세와 모니터 아래 책상을 같이 본다. 지금은 MuJoCo 장면, 설계 문서, 키프레임 판정 코드까지 만들었고, 제어·인식 코드는 아직 없다.
 
 ## 1~5일차 한눈에
 
@@ -8,13 +8,13 @@
 
 | 일차 | 교안 산출물 | 우리 파일 | 한 줄 요약 |
 |---|---|---|---|
-| [1일차](docs/day1/README.md) 팀 차터와 저장소 | 팀 차터, 산출물 목록, 저장소 | [D01 팀 차터](docs/D01-charter.md), [산출물 목록](docs/register.md) | 1인 팀, 높이 자동 맞춤을 목표로 잡고 범위를 정함. 차터의 Out·일하는 방식 칸은 비어 있음 |
-| [2일차](docs/day2/README.md) 문제 정의 | 문제 정의서(페르소나, As-Is 순서도, 불편 숫자, 로봇 검사표) | [D02 문제 정의](docs/D02-problem.md) | 불편 세 가지와 충돌 장면 두 가지를 적음. 순서도·숫자 표·검사표는 없음 |
-| [3일차](docs/day3/README.md) 요구사항 명세 | 요구사항 명세, 판정 테스트, 판정 함수 | [D03 요구사항 명세](docs/D03-requirements.md) | R-01~R-19, 숫자 기준과 근거 포함. 판정 코드는 없음 |
+| [1일차](docs/day1/README.md) 팀 차터와 저장소 | 팀 차터, 산출물 목록, 저장소 | [D01 팀 차터](docs/D01-charter.md), [산출물 목록](docs/register.md) | 1인 팀, 높이 자동 맞춤을 목표로 잡고 범위 안팎·플랫폼(MuJoCo 4.0.1, macOS)·일하는 방식을 정함 |
+| [2일차](docs/day2/README.md) 문제 정의 | 문제 정의서(페르소나, As-Is 순서도, 불편 숫자, 로봇 검사표) | [D02 문제 정의](docs/D02-problem.md) | 불편 세 가지와 충돌 장면 두 가지, As-Is 순서도, 불편 지표(측정 전 표시), 로봇 검사표 |
+| [3일차](docs/day3/README.md) 요구사항 명세 | 요구사항 명세, 판정 테스트, 판정 함수 | [D03 요구사항 명세](docs/D03-requirements.md), [D04 추적표](docs/D04-traceability.md), [judge.py](src/judge.py), [test_judge.py](tests/test_judge.py) | R-01~R-19와 계층 표, 시험 T-01~T-19. 키프레임 값으로 판정되는 R만 판정 코드가 있고 pytest 12개 통과 |
 | [4일차](docs/day4/README.md) 장면과 시스템 구조 | 장면 구성표, 장면 XML과 스크린샷, 시스템 구조, 안전 개념 | [D07 장면 구성표](docs/D07-scene.md), [scenes/monitor_arm.xml](scenes/monitor_arm.xml), [D06·D08](docs/D06-architecture.md) | 6축 암·카메라 2대·ToF 센서 구성, 자세 5종 장면, 안전 규칙 S-01~S-12 |
-| [5일차](docs/day5/README.md) 기능 분해와 개념 설계 | 기능 분해서, 개념 설계서, 개발 환경 명세, 산출물 목록 | [기능 분해](docs/functions.md), [개념 설계](docs/concept.md), [개발 환경](docs/env.md), [산출물 목록](docs/register.md) | 기능 19개(F-01~F-19), 형태 후보 3개 중 6축 선택, 환경 차이 정리 |
+| [5일차](docs/day5/README.md) 기능 분해와 개념 설계 | 기능 분해서, 개념 설계서, 개발 환경 명세, 산출물 목록 | [기능 분해](docs/functions.md), [개념 설계](docs/concept.md), [개발 환경](docs/env.md), [산출물 목록](docs/register.md) | 기능 19개(F-01~F-19)와 흐름 그림, 형태 후보 3개 중 6축 선택, 환경 차이 정리 |
 
-교안이 일차마다 요구한 산출물과 우리 파일을 짝지은 표는 [docs/deliverables.md](docs/deliverables.md)에 있다.
+교안이 일차마다 요구한 산출물과 우리 파일을 짝지은 표는 [docs/deliverables.md](docs/deliverables.md)에 있다. 비어 있는 것은 2일차 바꿔 읽기(1인 팀)뿐이고, 불편 지표의 현재 값과 제어 관련 시험 코드는 아직 측정 전·코드 없음이다.
 
 ## 핵심 결정
 
@@ -38,15 +38,20 @@ docs/
   D01-charter.md          팀 차터
   D02-problem.md          문제 정의
   D03-requirements.md     요구사항 명세
+  D04-traceability.md     요구사항 추적표(R ↔ T)
   D06-architecture.md     시스템 구조(D06) · 안전 개념(D08)
   D07-scene.md            장면 구성표
   functions.md            기능 분해서
   concept.md              개념 설계서
   env.md                  개발 환경 명세
   register.md             산출물 목록(작성자·상태·버전)
-  img/                    장면 스크린샷 5장
+  img/                    장면 스크린샷 5장, 기능 흐름 그림
 scenes/monitor_arm.xml    MuJoCo 장면
-scripts/                  장면 확인(check_scene.py)·렌더(render_scene.py)
+scripts/                  장면 확인·렌더·기능 흐름 그림(check_scene.py, render_scene.py, draw_functions.py)
+src/judge.py              요구사항 판정 함수
+tests/test_judge.py       판정 함수 시험
+logs/                     실행 기록 자리(아직 비어 있음)
+pyproject.toml            uv 환경(mujoco 4.0.1, numpy 2.5.5)
 ```
 
-src/, tests/, logs/는 아직 없다(제어 코드와 판정 테스트를 쓰는 단계에서 만든다).
+`uv sync` 뒤 `uv run pytest -q`로 시험, `uv run python scripts/check_scene.py`로 장면 확인을 돌린다.

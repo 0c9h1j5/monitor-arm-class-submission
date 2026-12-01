@@ -1,0 +1,17 @@
+[project]
+name = "monitor-arm"
+version = "0.1.0"
+description = "눈높이 자동 맞춤 모니터암 (MuJoCo 장면, 판정 코드)"
+requires-python = ">=3.12"
+dependencies = [
+    "mujoco==4.0.1",
+    "numpy==2.5.5",
+    "pillow",
+]
+
+[dependency-groups]
+dev = ["pytest", "matplotlib"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

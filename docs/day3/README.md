@@ -18,14 +18,25 @@
 
 | 교안 산출물 | 우리 파일 | 상태 |
 |---|---|---|
-| 요구사항 명세 | [D03 요구사항 명세](../D03-requirements.md) | 일부 |
-| 요구사항 계층 표 | — | 없음(맨 위 두 줄 요약만) |
-| 확인 칸 T 번호, 추적표(D04) | — | 없음. R → F 표는 [functions.md](../functions.md) 3절 |
-| `tests/test_judge.py`, `src/judge.py` | — | 없음 |
+| 요구사항 명세 | [D03 요구사항 명세](../D03-requirements.md) | 있음 |
+| 요구사항 계층 표 | D03 "요구사항 계층" | 있음 |
+| 확인 칸 T 번호, 추적표(D04) | [D04 추적표](../D04-traceability.md) | 있음. T-01~T-19 |
+| `src/judge.py`, `tests/test_judge.py` | [judge.py](../../src/judge.py), [test_judge.py](../../tests/test_judge.py) | 일부. 키프레임 값으로 판정할 수 있는 R만(아래) |
+
+## 판정 코드
+
+[judge.py](../../src/judge.py)는 키프레임 하나의 측정값 dict(거리, 높이 오차, 각도, 책상 여유, 벽 여유, 접촉 수)를 받아 R별 PASS/FAIL을 낸다. R-01~R-03, R-10, R-15, R-19와 4자세 전체를 보는 R-04를 판정한다. 값이 빠져 있으면 오류 없이 FAIL이다. 기존 [check_scene.py](../../scripts/check_scene.py)는 재기만 하고, PASS/FAIL 기준은 judge.py를 불러 쓰도록 연결했다. 나머지 R(속도, 정지, 카메라 등)은 제어·인식 코드가 없어 판정 코드도 없다.
+
+```text
+$ uv run pytest -q
+............
+12 passed
+```
 
 ## 메모
 
 - 처음 제출한 D03은 R-01~R-04 네 줄이었다. R-05 이후와 수치 근거는 뒤의 개정에서 늘었다.
-- 시험 목록(T 번호)은 5일차 교안이 9일차에 모은다고 해서 미뤘다. 판정 코드는 04 개발 단계로 넘어간 상태다.
+- 시험 목록 정리는 5일차 교안이 9일차에 모은다고 해서 미뤘다. D04에는 T 번호와 시나리오까지만 적었고, 코드 없음으로 표시한 시험이 더 많다.
+- pytest 통과는 판정 로직이 맞다는 뜻이다. 로봇이 요구사항을 만족한다는 증거는 장면 키프레임 정지 값(check_scene.py)까지다.
 
 [← 2일차](../day2/README.md) · [전체 대조표](../deliverables.md) · [4일차 →](../day4/README.md)
