@@ -36,14 +36,16 @@ ARM_BODIES = ("j1_link", "j2_link", "j3_link", "j4_wrist", "j5_wrist", "monitor_
 FIXED_ROTATING_GEOMS = ("j1_hub", "shoulder_yoke", "j2_housing")
 # v2.2 주인 결정: 모니터에는 센서를 붙이지 않는다(하단 ToF·모니터 뒤·팔꿈치·손목 ToF 6개 뺌).
 # 벽 거리는 VESA 판 뒷면 ToF 2개, 책상 물건은 베이스 앞면 카메라(R-14·R-17), 피벗은 올리고 돌리기(R-13), 닿으면 토크 이상 정지(R-16)와 쿠션
-BOTTOM_TOFS: tuple[str, ...] = ()
+# v2.3: VESA가 아래쪽인 기준 모니터라 VESA 판 아래 끝에 ToF 3개(앞 10°, 바깥 둘 옆 15°). 빛이 모니터 아래 끝 밑으로 빠져 책상을 본다.
+# 패널에 가리는 광선은 버린다(bottom_gap). 정지 조건: 본 물건 윗면이 모니터 최저점 아래 40 mm 안(R-14)
+BOTTOM_TOFS: tuple[str, ...] = ("tof_vesa_bot_l", "tof_vesa_bot_c", "tof_vesa_bot_r")
 REAR_TOFS = ("tof_vesa_rear_l", "tof_vesa_rear_r")
 JOINT_NAMES = ("j1_base_yaw", "j2_shoulder_pitch", "j3_elbow_pitch", "j4_wrist_yaw", "j5_wrist_pitch", "j6_pivot_roll")
 # 관절 모듈 (v2.0, D06 1-3절, ZeroErr 파라미터표, 모두 브레이크 포함 1:100):
 # J1·J2 eRob110I V6, J3·J4·J5 eRob80I V6, J6 eRob70I V5 (어깨 균형 스프링 안. 모터만 안은 D06 1-3절 표)
-RATED = np.array([87.0, 87.0, 31.0, 31.0, 31.0, 10.0])  # 연속 정격
-PEAK = np.array([204.0, 204.0, 70.0, 70.0, 70.0, 36.0])  # 가감속(시작·정지) 최대
-MOMENTARY = np.array([369.0, 369.0, 143.0, 143.0, 143.0, 70.0])  # 순간 최대
+RATED = np.array([87.0, 87.0, 31.0, 31.0, 31.0, 31.0])  # 연속 정격 (v2.3: J6 eRob70I → eRob80I)
+PEAK = np.array([204.0, 204.0, 70.0, 70.0, 70.0, 70.0])  # 가감속(시작·정지) 최대
+MOMENTARY = np.array([369.0, 369.0, 143.0, 143.0, 143.0, 143.0])  # 순간 최대
 # D03 R-11 관절 토크 한도: 베이스·팔꿈치 45, 어깨 60, 손목 3축 20 N·m (v2.0: J1 베이스 · J2 어깨 · J3 팔꿈치 · J4~J6 손목)
 R11_TAU = np.array([45.0, 60.0, 45.0, 20.0, 20.0, 20.0])
 # 참고 실험용: MONITOR_ARM_R11_WRIST=30이면 손목 3축 한도를 바꿔 본다(v2.0 주인 결정 대기, 기본 20 그대로)
@@ -347,6 +349,44 @@ def _cone_dirs(axis: np.ndarray, half: float) -> list[np.ndarray]:
     return dirs
 
 
+def bottom_tof_hits(m: mujoco.MjModel, d: mujoco.MjData, self_bodies: set[int], max_range=1.3) -> list[np.ndarray]:
+    """v2.3 VESA 판 아래 ToF(아래를 볼 때만)의 원뿔 광선이 맞힌 점(팔·모니터 자기 몸 무시, 패널에 가리는 광선은 버림)."""
+    pan = m.geom("monitor_panel").id
+    pp, Rp = d.geom_xpos[pan].copy(), d.geom_xmat[pan].copy()
+    gid = np.array([-1], dtype=np.int32)
+    hits = []
+    for site in BOTTOM_TOFS:
+        sid = m.site(site).id
+        axis = d.site_xmat[sid].reshape(3, 3)[:, 2].copy()
+        if axis[2] > -0.7:
+            continue
+        p0 = d.site_xpos[sid].copy()
+        for v in _cone_dirs(axis, TOF_HALF_FOV):
+            if mujoco.mju_rayGeom(pp, Rp, m.geom_size[pan], p0, v, mujoco.mjtGeom.mjGEOM_BOX) >= 0:
+                continue  # 모니터 뒤판·아래 끝에 가림
+            p, travelled = p0.copy(), 0.0
+            for _ in range(4):
+                r = mujoco.mj_ray(m, d, p, v, None, 1, m.site_bodyid[sid], gid)
+                if r < 0:
+                    break
+                if m.geom_bodyid[gid[0]] in self_bodies:
+                    travelled += r + 1e-4
+                    p = p + v * (r + 1e-4)
+                    continue
+                if travelled + r < max_range:
+                    hits.append(p + v * r)
+                break
+    return hits
+
+
+def bottom_gap(m: mujoco.MjModel, d: mujoco.MjData, self_bodies: set[int]) -> float:
+    """VESA 판 아래 ToF가 본 가장 높은 물체 윗면과 모니터 최저점의 높이 차(m). 본 것이 없으면 inf."""
+    hits = bottom_tof_hits(m, d, self_bodies)
+    if not hits:
+        return math.inf
+    return monitor_min_z(m, d) - max(h[2] for h in hits)
+
+
 def tof_cone(m: mujoco.MjModel, d: mujoco.MjData, site: str, self_bodies: set[int], max_range=1.3) -> float:
     """시야 27도 원뿔을 광선 19개로 샘플해 가장 가까운 거리. 팔 자기 몸은 무시(알려진 기하로 마스크한다고 가정)."""
     sid = m.site(site).id
@@ -517,11 +557,14 @@ def j3_cap(kg: float) -> float:
 # 이전(v2.0) 0.25 s · 85 %. eRob 1:100 출력 정격 속도 30 rpm(3.1 rad/s)·가감속 토크(eRob110I 204 · eRob80I 70 N·m)는 R-11(0.5 rad/s)보다 훨씬 크다.
 T_ACC = 0.25  # 기본(피벗·하강·저장 위치 등): v2.0 그대로
 V_MARGIN = 0.85
-W_MARGIN = 0.96
+W_MARGIN = 0.92  # v2.3: VESA가 아래쪽인 모니터는 피벗 때 무게중심이 축에서 85 mm 떨어져 10 kg에서 관절이 0.51 rad/s로 넘쳐 96 → 92 %
 # 자세 바꿈 이동(서기 ↔ 앉기 ↔ 기대 눕기, R-05 대상, 관절 공간 직선)만 가감속 0.25 → 0.15 s로 줄인다.
 # 화면 직선 계획 속도는 R-11의 82 %: 관절 직선은 화면 속도가 고르지 않아 10 kg에서 서보가 7 %쯤 넘친다(85 %면 151 mm/s, 82 %면 148 mm/s).
 # 피벗은 기본(0.25 s · 85 %) 그대로: 빠르게 하면 회전 중 화면 151~160 mm/s(R-11 150)가 된다(D03 ⑨).
-FAST_MOVE = dict(t_acc=float(os.environ.get("MONITOR_ARM_TACC", "0.15")), v=V_LIN * float(os.environ.get("MONITOR_ARM_VMARGIN", "0.82")))
+FAST_MOVE = dict(t_acc=float(os.environ.get("MONITOR_ARM_TACC", "0.15")), v=V_LIN * float(os.environ.get("MONITOR_ARM_VMARGIN", "0.80")))
+# v2.3: 피벗(상승·회전·하강)과 책상 쪽 하강은 느린 계획. VESA가 아래쪽인 모니터는 세로일 때 무게중심이 J6 축에서 옆으로 85 mm라
+# 손목 J4·J5가 R-11 20 N·m 가까이 정지 부하를 들고 있어 정지 버튼 제동 몫이 작다(10 kg 피벗 하강 133 ms). R-06(8 s)은 여유가 크다
+PIVOT_MOVE = dict(v=V_LIN * 0.60, w=W_ANG * 0.70, vd=V_DESC * 0.50)
 
 
 def time_parameterize(m, d, Q: np.ndarray, slow_z=SAFE_LOW_Z + 0.006, band=0.030, t_acc=None,

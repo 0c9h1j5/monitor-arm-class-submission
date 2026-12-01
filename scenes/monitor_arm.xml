@@ -156,26 +156,30 @@
                       contype="0" conaffinity="0" mass="0.03" rgba="0.92 0.93 0.94 1"/>
                 <body name="monitor_mount" pos="0 -0.1000 -0.0800" gravcomp="1">
                       <joint name="j6_pivot_roll" type="hinge" axis="0 1 0" range="-3.1416 3.1416" damping="1.5"/>
-                      <geom name="j6_housing" type="cylinder" pos="0 0.0395 0" euler="1.5708 0 0" size="0.039 0.0355" mass="0.88" material="mat_joint"/>
+                      <geom name="j6_housing" type="cylinder" pos="0 0.0361 0" euler="1.5708 0 0" size="0.043 0.0321" mass="1.09" material="mat_joint"/>
                       <geom name="vesa_plate" type="box" pos="0 -0.012 0" size="0.055 0.008 0.055"
                             contype="0" conaffinity="0" mass="0.3" material="mat_metal"/>
-                      <geom name="monitor_panel" type="box" pos="0 -0.032 0" size="0.305 0.015 0.18"
+                      <geom name="monitor_panel" type="box" pos="0 -0.032 0.0850" size="0.305 0.015 0.18"
                             mass="5.7" material="mat_arm"/>
-                      <geom name="monitor_screen" type="box" pos="0 -0.0475 0" size="0.293 0.001 0.168"
+                      <geom name="monitor_screen" type="box" pos="0 -0.0475 0.0850" size="0.293 0.001 0.168"
                             contype="0" conaffinity="0" mass="0.0" material="mat_screen"/>
-                      <site name="monitor_center" pos="0 -0.049 0" size="0.009" rgba="0.95 0.85 0.15 1"/>
-                      <site name="monitor_top" pos="0 -0.049 0.18" size="0.012" rgba="0.12 0.78 0.36 1"/>
-                      <site name="monitor_bottom" pos="0 -0.049 -0.18" size="0.010" rgba="0.95 0.55 0.12 1"/>
-                      <site name="monitor_top_portrait" pos="-0.305 -0.049 0" size="0.010" rgba="0.12 0.78 0.36 0.7"/>
-                      <site name="monitor_back" pos="0 -0.017 0" size="0.008" rgba="0.6 0.6 0.6 0.6"/>
+                      <site name="monitor_center" pos="0 -0.049 0.0850" size="0.009" rgba="0.95 0.85 0.15 1"/>
+                      <site name="monitor_top" pos="0 -0.049 0.2650" size="0.012" rgba="0.12 0.78 0.36 1"/>
+                      <site name="monitor_bottom" pos="0 -0.049 -0.0950" size="0.010" rgba="0.95 0.55 0.12 1"/>
+                      <site name="monitor_top_portrait" pos="-0.305 -0.049 0.0850" size="0.010" rgba="0.12 0.78 0.36 0.7"/>
+                      <site name="monitor_back" pos="0 -0.017 0.0850" size="0.008" rgba="0.6 0.6 0.6 0.6"/>
                       <site name="wrist_ft" pos="0 0 0" size="0.006" rgba="0.6 0.6 0.6 0"/>
-                      <!-- v2.2 주인 결정: 모니터에는 센서를 붙이지 않는다. ToF는 VESA 판 뒷면(팔 쪽) 아래 두 모서리에 2개, 벽 쪽을 본다. 정지 60 mm (R-15).
-                           J6 모듈(반지름 39 mm)이 VESA 판 가운데 뒤에 있어 모서리(가운데에서 64 mm)에 둔다 -->
                       <site name="tof_vesa_rear_l" pos="-0.045 -0.003 -0.045" zaxis="0 1 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
                       <site name="tof_vesa_rear_r" pos="0.045 -0.003 -0.045" zaxis="0 1 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
+                      <!-- v2.3 주인 결정: VESA가 모니터 아래쪽(아래 끝에서 95 mm, 가정)이라 VESA 판 아래 끝(모니터 아래 끝 위 40 mm, 패널 뒷면 뒤 15 mm)에
+                           ToF 3개를 달고 앞으로 10°, 바깥 둘은 옆으로 15° 벌려 아래를 본다. 빛이 모니터 아래 끝 밑으로 빠져 화면 아래·앞 책상을 본다.
+                           각도·개수는 scripts/tof_design.py(서기 책상 띠 100 % 덮음). 모니터 몸체에는 아무것도 안 붙인다 -->
+                      <site name="tof_vesa_bot_l" pos="-0.045 -0.002 -0.055" zaxis="-0.2551 -0.1679 -0.9522" size="0.007" rgba="0.95 0.20 0.70 1"/>
+                      <site name="tof_vesa_bot_c" pos="0 -0.002 -0.055" zaxis="0.0000 -0.1736 -0.9848" size="0.007" rgba="0.95 0.20 0.70 1"/>
+                      <site name="tof_vesa_bot_r" pos="0.045 -0.002 -0.055" zaxis="0.2551 -0.1679 -0.9522" size="0.007" rgba="0.95 0.20 0.70 1"/>
 
                       <!-- 모니터 상단 웹캠 (가로형 상단, 세로형 전환 시 측면 배치·90도 영상 보정 가정) -->
-                      <body name="webcam_unit" pos="0 -0.032 0.195" gravcomp="1">
+                      <body name="webcam_unit" pos="0 -0.032 0.2800" gravcomp="1">
                         <geom name="webcam_body" type="box" pos="0 0 0" size="0.04 0.015 0.015"
                               contype="0" conaffinity="0" mass="0.1" material="mat_metal"/>
                         <geom name="webcam_lens_geom" type="cylinder" pos="0 -0.016 0" euler="1.5708 0 0"
@@ -299,36 +303,39 @@
     <framepos name="eye_center_pos" objtype="site" objname="eye_center"/>
     <force name="wrist_ft_force" site="wrist_ft"/>
     <torque name="wrist_ft_torque" site="wrist_ft"/>
-    <!-- ToF 2개 (v2.2: VESA 판 뒷면, VL53L1X급 가정, 사이트 +Z 방향 광선 1개. 시야 27도 원뿔은 스크립트에서 mj_ray로 샘플) -->
+    <!-- ToF 2개(v2.2: VESA 판 뒷면) (VL53L1X급 가정, 사이트 +Z 방향 광선 1개. 시야 27도 원뿔은 스크립트에서 mj_ray로 샘플) -->
     <rangefinder name="tof_vesa_rear_l" site="tof_vesa_rear_l" cutoff="1.3"/>
     <rangefinder name="tof_vesa_rear_r" site="tof_vesa_rear_r" cutoff="1.3"/>
+    <rangefinder name="tof_vesa_bot_l" site="tof_vesa_bot_l" cutoff="1.3"/>
+    <rangefinder name="tof_vesa_bot_c" site="tof_vesa_bot_c" cutoff="1.3"/>
+    <rangefinder name="tof_vesa_bot_r" site="tof_vesa_bot_r" cutoff="1.3"/>
   </sensor>
   <keyframe>
     <!-- qpos 6칸: j1_base_yaw, j2_shoulder_pitch, j3_elbow_pitch, j4_wrist_yaw, j5_wrist_pitch, j6_pivot_roll.
          값은 scripts/solve_keyframes.py가 scenes/monitor_targets.json(화면 중심 = 눈 높이, v2.0)의 화면 목표로 풀어 넣는다 -->
     <key name="seated"
-         qpos="1.6097 -0.2332 2.1751 1.5849 -3.1778 1.1995"
-         ctrl="1.6097 -0.2332 2.1751 1.5849 -3.1778 1.1995"
+         qpos="1.6073 -0.1130 2.3409 1.5931 -3.1705 0.9134"
+         ctrl="1.6073 -0.1130 2.3409 1.5931 -3.1705 0.9134"
          mpos="0 -0.58 1.20  0 -0.58 0.54  0 -0.58 0.50  0 -0.17 0.49  0 -0.58 0.00  0 -0.78 0.45"
          mquat="1 0 0 0  1 0 0 0  0.7071 0.7071 0 0  1 0 0 0  1 0 0 0  1 0 0 0"/>
     <key name="lean_forward"
-         qpos="1.6976 -0.1992 2.2301 1.6006 -3.2684 1.1107"
-         ctrl="1.6976 -0.1992 2.2301 1.6006 -3.2684 1.1107"
+         qpos="1.6908 -0.0421 2.3919 1.6304 -3.2515 0.7905"
+         ctrl="1.6908 -0.0421 2.3919 1.6304 -3.2515 0.7905"
          mpos="0 -0.376 1.168  0 -0.58 0.54  0 -0.58 0.50  0 -0.17 0.49  0 -0.58 0.00  0 -0.78 0.45"
          mquat="0.9962 -0.0872 0 0  0.9877 -0.1564 0 0  0.7071 0.7071 0 0  1 0 0 0  1 0 0 0  1 0 0 0"/>
     <key name="reclined"
-         qpos="0.4653 0.2926 1.7221 1.2311 -2.0507 1.0708"
-         ctrl="0.4653 0.2926 1.7221 1.2311 -2.0507 1.0708"
+         qpos="0.5189 0.3550 1.8705 0.9824 -2.1877 0.7479"
+         ctrl="0.5189 0.3550 1.8705 0.9824 -2.1877 0.7479"
          mpos="0 -0.84 0.975  0 -0.47 0.46  0 -0.47 0.46  0 -0.06 0.49  0 -0.54 0.00  0 -0.62 0.45"
          mquat="0.9925 0.1219 0 0  0.9455 0.3256 0 0  0.7071 0.7071 0 0  0.9945 0.1045 0 0  1 0 0 0  0.9455 0.3256 0 0"/>
     <key name="standing"
-         qpos="1.4992 -0.1410 1.1123 1.6112 -3.0825 2.1714"
-         ctrl="1.4992 -0.1410 1.1123 1.6112 -3.0825 2.1714"
+         qpos="1.4957 -0.2330 1.4347 1.5979 -3.0716 1.9408"
+         ctrl="1.4957 -0.2330 1.4347 1.5979 -3.0716 1.9408"
          mpos="0 -0.60 1.56  0 -0.60 0.90  0 -0.60 0.90  0 -0.60 0.49  -0.68 -0.86 0.00  -0.82 -1.00 0.45"
          mquat="1 0 0 0  1 0 0 0  1 0 0 0  1 0 0 0  0.9239 0 0 -0.3827  0.9239 0 0 -0.3827"/>
     <key name="portrait"
-         qpos="1.5062 -0.2326 2.1746 1.5473 -3.0814 2.7697"
-         ctrl="1.5062 -0.2326 2.1746 1.5473 -3.0814 2.7697"
+         qpos="1.4425 -0.4606 2.3057 1.5359 -3.0182 2.8651"
+         ctrl="1.4425 -0.4606 2.3057 1.5359 -3.0182 2.8651"
          mpos="0 -0.58 1.20  0 -0.58 0.54  0 -0.58 0.50  0 -0.17 0.49  0 -0.58 0.00  0 -0.78 0.45"
          mquat="1 0 0 0  1 0 0 0  0.7071 0.7071 0 0  1 0 0 0  1 0 0 0  1 0 0 0"/>
   </keyframe>

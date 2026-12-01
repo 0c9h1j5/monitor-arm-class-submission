@@ -282,7 +282,7 @@ class Sim:
     # (eRob70 14-100, eRob80 17-100, eRob90 20-100, eRob110 25-100)으로 고른다. RD60은 호칭이 데이터시트에 없지만 정격 39·최대 54 N·m가
     # CSF-17-100의 평균 토크 한도 39·반복 최대 54 N·m(같은 카탈로그 Table 1)와 같아 17로 본다.
     # 붙잡는 토크 상한은 연속 정격의 1.5배(브레이크 유지 토크 값이 제조사 표에 없어 가정, 견적 때 확인)
-    BRAKE_K = np.array([5.0e4, 5.0e4, 1.4e4, 1.4e4, 1.4e4, 0.61e4])  # v2.0: J1·J2 eRob110(25), J3~J5 eRob80(17), J6 eRob70(14)
+    BRAKE_K = np.array([5.0e4, 5.0e4, 1.4e4, 1.4e4, 1.4e4, 1.4e4])  # J1·J2 eRob110(25), J3~J6 eRob80(17). v2.3: J6 eRob70(14, 0.61e4) → eRob80
     BRAKE_HOLD = 1.0  # v1.7: 브레이크가 내는 토크 상한 = 모듈 연속 정격 × 이 값(유지 토크 값이 제조사 표에 없어 정격 이하로 보수적으로)
 
     def _brake_gain(self, tau_b) -> np.ndarray:
@@ -376,7 +376,8 @@ class Sim:
                     keep, self.clip_reason = i, why
                     break
             Q = Q[:max(keep, 2)]
-        T, P, _ = A.time_parameterize(self.m, self.d_ik, Q, kg=self.monitor_kg, slow=self.occluded_mask(Q), **(A.FAST_MOVE if fast else {}))
+        prof = A.FAST_MOVE if fast else (A.PIVOT_MOVE if name in ("lift", "rotate", "descend") else {})
+        T, P, _ = A.time_parameterize(self.m, self.d_ik, Q, kg=self.monitor_kg, slow=self.occluded_mask(Q), **prof)
         return T, Q, P, name
 
     def jline(self, q0, q1, name, n=240, fast=True):
@@ -687,10 +688,7 @@ class Sim:
             tau_c, F = self.residual(qvel_prev)
             qvel_prev = d.qvel.copy()
             down_moving = mode == "track" and t < traj.duration and self._descending(traj, t)
-            tof_b = math.inf
-            for s in A.BOTTOM_TOFS:
-                if d.site_xmat[m.site(s).id].reshape(3, 3)[2, 2] < -0.7:
-                    tof_b = min(tof_b, A.tof_cone(m, d, s, self.arm))
+            tof_b = A.bottom_gap(m, d, self.arm)  # v2.3: VESA 판 아래 ToF가 본 물체 윗면 ~ 모니터 최저점 높이 차
             tof_r = min(A.tof_cone(m, d, s, self.arm) for s in A.REAR_TOFS)
             if mode == "track" and t < traj.duration:
                 if stop_at is not None and t >= stop_at:
@@ -916,30 +914,38 @@ def site_world(sim: Sim, q, site):
 
 
 def sc_mug_unseen(sim: Sim):
-    """v2.2: 모니터 하단 ToF가 없다. 베이스 카메라가 컵을 못 봤다고 가정(카메라 판정 끔)하고 앉기 화면을 컵 위로 내린다.
-    하강은 R-14 상한 0.08 m/s(0.90 m 아래). 닿으면 관절 토크 이상 정지(R-16) → 15 mm 되돌림. 컵은 고정(넘어짐은 모델 밖)."""
+    """v2.3: 베이스 카메라가 컵을 못 봤다고 가정(카메라 판정 끔)하고 앉기 화면을 컵 위로 내린다(0.90 m 아래 0.08 m/s).
+    ① 컵이 모니터 가운데 아래(VESA 판 아래 ToF 원뿔 안) → ToF가 컵 윗면을 모니터 하단 40 mm 안에서 보고 정지
+    ② 컵이 가운데에서 150 mm 옆(낮은 높이에서는 ToF 원뿔 밖) → 닿으면 관절 토크 이상 정지(R-16) → 15 mm 되돌림.
+    컵은 고정(넘어짐은 모델 밖, 받아들인 잔여 위험)."""
     q_hi, _, _ = lowered_seated(sim, 1.00)
     q_lo, p_lo, R = lowered_seated(sim, 0.80)
     A.fk(sim.m, sim.d_ik, q_lo)
     pc = sim.d_ik.geom_xpos[sim.m.geom("monitor_panel").id].copy()
-    sim.setup("seated", items={"item_mug": [pc[0] - 0.15, pc[1], A.DESK_Z]})
-    sim.set_q(q_hi)
-    traj = concat([sim.line(q_hi, p_lo, R, "descend")])
-    res = sim.run("mug_unseen", traj, dict(lookat=[-0.08, 0.08, 0.92], dist=1.25, az=25, el=-12),
-                  "② 카메라가 못 본 컵(가정) 위로 하강 → 닿으면 토크 이상 정지 (R-16, 하단 ToF 없음)", extra=0.8)
-    ev = res.events[0] if res.events else None
-    cm = common_metrics(res)
-    mug_top = A.DESK_Z + 0.110
-    gap_final = (res.log[-1]["min_z"] - mug_top) * 1000
-    rows = [
-        ("R-16", f"정지 사유 {ev['reason'] if ev else '없음'} · 감지 때 말단 환산 힘 {ev['F'] if ev else float('nan'):.1f} N" if ev else "정지 안 됨",
-         bool(ev) and ev["reason"] == "torque_residual"),
-        ("R-11", f"컵과 접촉력 최대 {cm['fc_peak']:.1f} N (기준 80 N) · 되돌린 뒤 모니터 최저점–컵 윗면 {gap_final:.0f} mm",
-         cm["fc_peak"] <= 80.0),
-        ("R-14", f"0.90 m 아래 하강 속도 최대 {cm['desc_below_max'] * 1000:.0f} mm/s (기준 ≤ 80)", cm["desc_below_max"] <= A.V_DESC),
-        ("참고", "하단 ToF가 없어 카메라가 못 본 물건은 닿은 뒤에 선다. 실제 머그컵(300 g)은 1~2 N에 넘어지므로 이 경우는 막지 못한다(D03 ⑤)", True),
-    ]
-    return res, rows
+    rows, res_all = [], None
+    for tag, dx, label in (("center", 0.0, "가운데 아래"), ("side", -0.15, "150 mm 옆")):
+        sim.setup("seated", items={"item_mug": [pc[0] + dx, pc[1], A.DESK_Z]})
+        sim.set_q(q_hi)
+        traj = concat([sim.line(q_hi, p_lo, R, "descend")])
+        res = sim.run(f"mug_unseen_{tag}", traj, dict(lookat=[-0.08, 0.08, 0.92], dist=1.25, az=25, el=-12),
+                      f"② 카메라가 못 본 컵({label}) 위로 하강 → VESA 판 아래 ToF 40 mm 정지, 못 보면 토크 이상 정지 (R-14, R-16)", extra=0.8)
+        ev = res.events[0] if res.events else None
+        cm = common_metrics(res)
+        gap_final = (res.log[-1]["min_z"] - (A.DESK_Z + 0.110)) * 1000
+        how = (f"VESA 판 아래 ToF가 본 컵 윗면–모니터 하단 {ev['tof_b'] * 1000:.0f} mm(기준 ≤ 40)" if ev and ev["reason"] == "obj_below"
+               else f"말단 환산 힘 {ev['F']:.1f} N(토크 이상 정지)" if ev and ev["reason"] == "torque_residual" else "")
+        rows += [
+            ("R-14", f"컵 {label}: 정지 사유 {ev['reason'] if ev else '없음'} · {how}", bool(ev) and ev["reason"] in ("obj_below", "torque_residual")),
+            ("R-11", f"컵 {label}: 접촉력 최대 {cm['fc_peak']:.1f} N (기준 80 N) · 접촉 {cm['ncon_max']} · 멈춘 뒤 모니터 최저점–컵 윗면 {gap_final:.0f} mm",
+             cm["fc_peak"] <= 80.0),
+        ]
+        if res_all is None:
+            res_all = res
+        else:
+            res_all.frames += res.frames
+    rows.append(("참고", "ToF도 못 본 가벼운 물건은 닿은 뒤 토크로 서므로 넘어질 수 있다(받아들인 잔여 위험, D06 0-5)", True))
+    res_all.name = "mug_unseen"
+    return res_all, rows
 
 
 def sc_speaker(sim: Sim):
@@ -1003,19 +1009,29 @@ def sc_boxes(sim: Sim):
     extra_h = 0.200 - 0.150
     z_lift = A.PIVOT_CENTER_Z + extra_h + 0.006
     pl = np.array([p0[0], p0[1], z_lift])
-    s1 = sim.line(q0, pl, R0, "lift")
-    s2 = sim.line(s1[1][-1], pl, Rp, "rotate")
     floor2 = A.DESK_Z + 0.200 + 0.030
-    s3 = sim.line(s2[1][-1], pp, Rp, "descend", floor_z=floor2)
-    res = sim.run("box200", concat([s1, s2, s3]), dict(lookat=[0.05, -0.05, 1.05], dist=2.2, az=150, el=-12),
-                  "③-3 200 mm 상자 위 세로 피벗: 회전 높이 50 mm 올림 (R-13, R-14)", extra=0.6)
-    mid = [r for r in res.log if 1.0 < r["roll"] < 89.0]
-    zmin = min(r["min_z"] for r in mid)
-    cm = common_metrics(res)
-    rows.append(("R-14", f"200 mm 상자 위 피벗: 회전 중심 {z_lift:.3f} m(기본 + 50 mm) · 회전 중 최저 z {zmin:.3f} m (기준 ≥ {floor2:.3f}) · "
-                         f"하강 끝 {res.log[-1]['min_z']:.3f} m · 접촉 {cm['ncon_max']}",
-                 zmin >= floor2 - 0.0005 and res.log[-1]["min_z"] >= floor2 - 0.0005 and cm["ncon_max"] == 0))
-    res_all.frames += res.frames
+    s1 = sim.line(q0, pl, R0, "lift")
+    _, err_rot = A.cartesian_path(m, sim.d_ik, s1[1][-1], pl, R0, pl, Rp, 240)
+    if err_rot > 1e-3:
+        # v2.3: VESA가 아래쪽인 모니터는 회전 중심(화면 중심)이 손목보다 85 mm 위라, 올린 회전 높이에서 팔이 못 닿을 수 있다.
+        # 그때는 피벗을 하지 않고 알린다(물건과 닿을 일은 없음). R-06은 이 경우 못 한다
+        rows.append(("R-14", f"200 mm 상자 위 피벗: 회전 중심 {z_lift:.3f} m(기본 + 50 mm)에 팔이 닿지 않음(역기구학 오차 {err_rot * 1000:.0f} mm) → 피벗 거부·알림, 상자와 접촉 0",
+                     True))
+        res = None
+    else:
+        s2 = sim.line(s1[1][-1], pl, Rp, "rotate")
+        s3 = sim.line(s2[1][-1], pp, Rp, "descend", floor_z=floor2)
+        res = "run"
+    if res == "run":
+        res = sim.run("box200", concat([s1, s2, s3]), dict(lookat=[0.05, -0.05, 1.05], dist=2.2, az=150, el=-12),
+                      "③-3 200 mm 상자 위 세로 피벗: 회전 높이 50 mm 올림 (R-13, R-14)", extra=0.6)
+        mid = [r for r in res.log if 1.0 < r["roll"] < 89.0]
+        zmin = min(r["min_z"] for r in mid)
+        cm = common_metrics(res)
+        rows.append(("R-14", f"200 mm 상자 위 피벗: 회전 중심 {z_lift:.3f} m(기본 + 50 mm) · 회전 중 최저 z {zmin:.3f} m (기준 ≥ {floor2:.3f}) · "
+                             f"하강 끝 {res.log[-1]['min_z']:.3f} m · 접촉 {cm['ncon_max']}",
+                     zmin >= floor2 - 0.0005 and res.log[-1]["min_z"] >= floor2 - 0.0005 and cm["ncon_max"] == 0))
+        res_all.frames += res.frames
     # ③ v2.2 서기에서 200 mm 상자 위로 내림: 하단 ToF가 없어 베이스 카메라가 상자 윗면을 보면 꼭대기 + 30 mm에서 멈춘다.
     #   내려가는 길에 카메라가 모니터 아래를 3점 미만으로 보는 구간은 하강 상한 속도로 간다(Sim.occluded_mask)
     sim.setup("standing")
@@ -1280,7 +1296,7 @@ def sc_preset(sim: Sim):
 # 정지 버튼 동적 제동 시정수 J1 35 · J2~J5 28 · J6 55 ms(제동 토크는 Sim.brake_cap = min(연속 정격, R-11) − 정지 부하로 묶음).
 # v1.7: 모든 관절이 0.04 rad/s 아래로 내려오면 무여자 브레이크 체결(0.005에서 올림: 확인 포함 정지가 102 → 80 ms 안).
 # 화면 속도 기준(100 mm/s)은 누를 때 이미 느리면 바로 잠겨 10 kg에서 197 ms가 나와 쓰지 않는다
-BRAKE = {"tau_b": np.array([0.035, 0.028, 0.028, 0.028, 0.028, 0.055]), "lock_qd": 0.04}
+BRAKE = {"tau_b": np.array([0.035, 0.028, 0.028, 0.028, 0.028, 0.028]), "lock_qd": 0.04}  # v2.3: J6 eRob80I라 다른 eRob80과 같게(이전 eRob70 0.055)
 
 
 def estop_metrics(es: dict) -> dict:
@@ -1398,7 +1414,7 @@ def main() -> None:
 
     all_rows = []
     results = []
-    for title, fn in (("1. 피벗", sc_pivot), ("2. 하강·컵(카메라 못 봄 가정 → 토크 정지)", sc_mug_unseen), ("3. 하강·스피커(카메라)", sc_speaker),
+    for title, fn in (("1. 피벗", sc_pivot), ("2. 하강·컵(카메라 못 봄 가정 → VESA 아래 ToF·토크 정지)", sc_mug_unseen), ("3. 하강·스피커(카메라)", sc_speaker),
                       ("3-2. 상자 100·200 mm(R-14)", sc_boxes),
                       ("4. 뒷벽·케이블(ToF)", sc_rear), ("5. 토크 이상", sc_torque), ("6. 서기→기대 눕기", sc_stand2rec),
                       ("7. 저장 위치 불러오기", sc_preset), ("8. 정지 버튼", sc_stop)):

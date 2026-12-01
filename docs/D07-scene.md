@@ -1,6 +1,49 @@
 # D07 장면 구성표
 
-D07 · 장면 구성표 · 작성 1인 팀 · 상태 개정 · v2.2 · 파일 `scenes/monitor_arm.xml`(v2.0 사진형 수직 다관절 V3, 벽 있음·없음) · 관련 [D03 요구사항 명세](D03-requirements.md)(R-01~R-19), [D06·D08 시스템 구조·안전 개념](D06-architecture.md)
+D07 · 장면 구성표 · 작성 1인 팀 · 상태 개정 · v2.3 · 파일 `scenes/monitor_arm.xml`(v2.0 사진형 수직 다관절 V3, 벽 있음·없음) · 관련 [D03 요구사항 명세](D03-requirements.md)(R-01~R-19), [D06·D08 시스템 구조·안전 개념](D06-architecture.md)
+
+## v2.3 장면: 기준 모니터(VESA 아래쪽) · VESA 판 아래 ToF · R-20 · R-21
+
+### 기준 모니터 조사 (실제 27인치 제품, 제조사 치수 도면)
+
+| 제품 | 머리 크기 W × H × D(스탠드 뺌) | 무게(스탠드 뺌) | VESA | VESA 중심: 아래 끝에서 | 패널 중심과 차이 | 출처 |
+|---|---|---|---|---|---|---|
+| EIZO FlexScan EV2720S | 611.6 × 364.3 × 59.7 mm | 5.7 kg | 100 × 100 | 189.0 mm(위 끝 → 위 구멍 줄 125.3, 구멍 간격 100) | 7 mm 아래 | 제품 페이지 https://www.eizo.com/products/flexscan/ev2720s/ · 치수 도면 https://www.eizo.com/prodeizo/media/contentassets/2026/09/14/DebWtw3_EV2720S_03V60967A1.pdf |
+| EIZO FlexScan EV2785 | 611.4 × 356.3 × 50 mm | 4.9 kg(제품 페이지 요약, 확인 필요) | 100 × 100 | 181.1 mm(아래 끝 → 아래 구멍 줄 131.1) | 3 mm 위 | https://www.eizoglobal.com/products/flexscan/ev2785/index.html · 도면 https://www.eizoglobal.com/support/db/files/dimensions/EV2785_03V27067A1.pdf |
+
+**VESA가 아래쪽에 있는 27인치 제품의 숫자는 찾지 못했다.** 찾은 두 제품은 VESA가 거의 가운데다. 그래서 장면 기준 모니터는 **가정**이다: 크기·무게는 EV2720S에 맞춘 근사(장면 610 × 360 × 30 mm 판, 패널 5.7 kg + VESA 판 0.3 kg = 6 kg, 실제 두께 59.7 mm는 가운데 불룩한 곳이라 30 mm 판으로 둠), **VESA 중심은 아래 끝에서 95 mm(패널 중심보다 85 mm 아래, 가정)**. 실제 제품을 정하면 표의 숫자로 바꾼다.
+
+### 바뀐 것
+- **장면**: 패널·화면·웹캠·화면 사이트를 VESA(J6 축)보다 85 mm 위로(`scenes/monitor_arm.xml`), 키프레임 다시 풂. J6 모듈 eRob70I → **eRob80I**(무게중심이 J6 축에서 85 mm 떨어져 10 kg 정지 부하 8.4 N·m, eRob70I 연속 10 N·m로는 제동 몫이 1.6 N·m뿐).
+- **VESA 판 아래 ToF 3개**(`tof_vesa_bot_l/c/r`): VESA 판 아래 끝(모니터 아래 끝 위 40 mm, 패널 뒷면 뒤 15 mm), 앞(화면 쪽) 10°, 바깥 둘 옆 ±15°. `scripts/tof_design.py`로 고름: 서기 책상 띠 100 % 덮음(1개 52~59 %, 2개 67~78 %, 앞 20° 넘으면 패널 아래 모서리에 걸림). 패널에 가리는 광선은 버린다(`armlib.bottom_tof_hits`). 모니터 몸체에는 아무것도 없다.
+- **속도**: 자세 바꿈 화면 계획 82 → 80 %, 관절 각속도 계획 96 → 92 %, 피벗(상승·회전·하강)과 책상 쪽 하강은 화면 60 %·각 70 %·하강 50 %(`armlib.PIVOT_MOVE`). 무게중심이 85 mm 떨어져 서보가 넘치고 손목 제동 몫이 줄었기 때문.
+- **R-20**(`src/trigger.py`, `scripts/sim_trigger.py`), **R-21**(`scripts/sim_register.py`), 판정 `src/judge.py`, pytest 19개 통과.
+
+### v2.3 R-01~R-21 결과 (벽 있음 · 벽 없음 — 모든 스크립트 결과가 같음, 벽 없음은 뒤 돌출만 다름)
+
+| ID | 결과 | 숫자 |
+|---|---|---|
+| R-01~R-04 | PASS | 0.541~0.614 m, 시선선 0.0 mm, 0.0°, 3/3 |
+| R-05 | PASS | 4.90 s(2~10 kg, 스프링 ±1 kg) |
+| R-06 | PASS | 7.74 s(기준 8 s, 피벗 느린 계획) |
+| R-07 · R-08 | PASS | 저장 위치 · 5/5 |
+| R-09 | **FAIL 1건** | 전 구간 훑기: 10 kg 서기 → 기대 눕기 **147 ms(기준 140)**. 그 밖 통과(앉기 → 서기 73~124, 피벗 60~119, 서기 → 기대 눕기 2~8 kg 89~136 ms) |
+| R-10 | PASS | 책상 최소 174 mm, 접촉 0 |
+| R-11 | PASS | 화면 ≤ 148 mm/s, 관절 ≤ 0.49 rad/s, 못 본 컵 접촉 65.1 N(80 N) |
+| R-12 | 판정 불가 | 인식 코드 없음 |
+| R-13 | PASS | 회전 중 최저 0.906 m |
+| R-14 | PASS | 가운데 컵: VESA 판 아래 ToF가 40 mm에서 세움(접촉 0) · 150 mm 옆 컵: ToF 원뿔 밖 → 닿은 뒤 토크 이상 정지 · 100 mm 상자 39 mm · 서기 200 mm 상자 40 mm · **200 mm 상자 위 피벗은 올린 회전 높이(1.31 m)에 팔이 안 닿아 피벗 거부** |
+| R-15 | PASS(벽 있음) · 벽 없음 돌출 −15~−3 mm | 경로 80 mm, VESA 판 뒤 ToF 60 mm 정지 |
+| R-16 | PASS | 2~10 kg 손목 40~61 · 팔꿈치 55~85 ms, 되돌림 15 mm |
+| R-17 | **PASS 5/5** | 서기: 카메라 하단 2/5(앞팔 가림) → VESA 판 아래 ToF 3개가 모서리 밑 책상을 봄(광선 48/57) |
+| R-18 | PASS | 목표의 20 %, 경고 4.88 s |
+| R-19 | PASS | 105 mm |
+| R-20 | PASS | 1초 30° 고개 돌림 → 안 움직임 · 앉기 → 기대 눕기 → 기준 넘은 지 2.00 s에 시작, 끝 0.0 mm · 0.0° |
+| R-21 | PASS | 무게 추정 오차 −61~−62 g(팔 질량 모델 오차 3 % 가정), 무게중심 오차 ≤ 4.2 mm, 정지 기준 4/4 맞음(8 kg 경계는 0.2 kg 여유), 40 mm 틀린 입력 알림 |
+
+**주인이 정할 것.** 10 kg 서기 → 기대 눕기 정지 147 ms(기준 140): 손목 J4·J5·J6 제동이 R-11 20 N·m에 걸려 속도를 75 %로 낮춰도 143 ms. 고를 것: 이 경우 기준(예: 150 ms), R-11 손목 한도, 또는 J6 균형(무게중심 85 mm 몫) 보조.
+
+그림: `docs/img/scene_{seated,lean_forward,reclined,standing,portrait,overview}.png`(분홍 점 = VESA 판 ToF 5개), `docs/img/scene_side_tilt.png`, `docs/img/sim_mug_unseen.png`, `docs/img/sim_boxes.png`, `docs/img/sim_rear.png`, `docs/img/sim_pivot_steps.png`, `docs/img/motion_*.png`, 영상 `docs/media/*`.
 
 ## v2.2 장면: R-09 서기 → 기대 눕기 140 ms · 모니터 센서 없음
 

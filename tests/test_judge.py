@@ -1,5 +1,6 @@
 """src/judge.py 시험. 값은 scripts/check_scene.py가 낸 실제 결과(D07 3절)에서 가져왔다."""
-from judge import judge_pose, judge_keyframes, judge_r19, judge_r09, r09_stop_limit_ms
+from judge import judge_pose, judge_keyframes, judge_r19, judge_r09, r09_stop_limit_ms, judge_r20, r21_remeasure, r21_stop_limit_from_estimate
+from trigger import MoveTrigger
 
 # check_scene.py 실행 결과(MuJoCo 4.0.1)를 옮긴 것
 REAL = {
@@ -97,3 +98,47 @@ def test_r09_edges_and_missing():
     assert judge_r09(140.0, 10.0, "stand2rec") and not judge_r09(140.1, 10.0, "stand2rec")
     assert not judge_r09(None, 6.0)
     assert not judge_r09(float("nan"), 6.0)
+
+
+def _trace(segments, moving_from=None, dt=0.02):
+    """segments: [(길이 s, 거리 차 mm, 각도 차 °)] → trace. moving_from 시각부터 움직임."""
+    out, t = [], 0.0
+    for dur, e_mm, e_deg in segments:
+        for _ in range(int(round(dur / dt))):
+            out.append((t, e_mm, e_deg, moving_from is not None and t >= moving_from))
+            t += dt
+    return out
+
+
+def test_r20_short_head_turn_does_not_move():
+    """1초 고개 돌림(차이 80 mm·30°) 뒤 돌아옴 → 움직이지 않아야 PASS, 움직이면 FAIL."""
+    seg = [(1.0, 0, 0), (1.0, 80, 30), (2.0, 0, 0)]
+    assert judge_r20(_trace(seg))
+    assert not judge_r20(_trace(seg, moving_from=1.5))
+
+
+def test_r20_long_posture_change_moves_after_2s():
+    seg = [(1.0, 0, 0), (4.0, 120, 14)]
+    assert judge_r20(_trace(seg, moving_from=3.02))       # 1.0 s에 시작 → 3.0 s에 움직임
+    assert not judge_r20(_trace(seg, moving_from=2.5))    # 2초 전에 움직임
+    assert not judge_r20(_trace(seg))                     # 끝내 안 움직임
+
+
+def test_r20_small_difference_never_moves():
+    assert judge_r20(_trace([(5.0, 14.9, 9.9)]))
+    assert not judge_r20(_trace([(5.0, 14.9, 9.9)], moving_from=3.0))
+
+
+def test_trigger_fires_once_after_hold():
+    tr = MoveTrigger()
+    fired = [t for t in [i * 0.02 for i in range(200)] if tr.update(t, 50.0 if t >= 1.0 else 0.0, 0.0)]
+    assert len(fired) == 1 and abs(fired[0] - 3.0) < 0.021
+
+
+def test_r21_remeasure_and_stop_limit():
+    assert not r21_remeasure((0.0, 85.0), (5.0, 70.0))   # 16 mm 차이 → 그대로
+    assert r21_remeasure((0.0, 85.0), (0.0, 50.0))       # 35 mm 차이 → 다시 재기
+    assert r21_stop_limit_from_estimate(5.7) == 100.0
+    assert r21_stop_limit_from_estimate(8.3) == 125.0
+    assert r21_stop_limit_from_estimate(7.85) == 125.0   # 경계 아래 0.2 kg 안 → 무거운 쪽
+    assert r21_stop_limit_from_estimate(7.7) == 100.0

@@ -84,6 +84,57 @@ def judge_r09(stop_ms, monitor_kg: float, move: str | None = None) -> bool:
     return stop_ms <= r09_stop_limit_ms(monitor_kg, move)
 
 
+# R-20 (v2.3): 새 자세가 2초 넘게 이어지고 목표와 차이가 15 mm 또는 10°를 넘을 때만 움직인다.
+R20_HOLD_S = 2.0
+R20_POS_TOL_MM = 15.0
+R20_ANG_TOL_DEG = 10.0
+R20_START_LATE_S = 0.10   # 조건을 채운 뒤 이 시간 안에 움직이기 시작해야 한다(제어 주기 몫)
+
+
+def judge_r20(trace: list[tuple[float, float, float, bool]]) -> bool:
+    """trace = [(t, 목표와 거리 차 mm, 각도 차 °, 팔이 움직이는 중인지)] 시간순.
+    PASS: ① 차이가 기준을 넘은 상태가 2초가 안 됐는데 팔이 움직이기 시작한 적이 없고
+          ② 2초 넘게 이어진 경우는 2초 + 0.1 s 안에 움직이기 시작했다."""
+    if not trace:
+        return False
+    t_since, prev_moving = None, False
+    for t, e_mm, e_deg, moving in trace:
+        over = e_mm > R20_POS_TOL_MM or e_deg > R20_ANG_TOL_DEG
+        if not prev_moving:
+            if over and t_since is None:
+                t_since = t
+            elif not over:
+                t_since = None
+            if moving and (t_since is None or t - t_since < R20_HOLD_S - 1e-9):
+                return False  # 너무 일찍(또는 이유 없이) 움직임
+            if not moving and t_since is not None and t - t_since > R20_HOLD_S + R20_START_LATE_S:
+                return False  # 2초 넘게 이어졌는데 안 움직임
+        else:
+            t_since = None
+        prev_moving = moving
+    return True
+
+
+# R-21 (v2.3): 설치·등록. 무게는 관절 토크로 추정해 정지 기준을 고르고, 입력한 VESA–화면 차이와 추정 무게중심이 30 mm 넘게 다르면 다시 재라고 알린다.
+R21_COM_TOL_MM = 30.0
+
+
+def r21_remeasure(input_offset_mm: tuple[float, float], com_offset_mm: tuple[float, float]) -> bool:
+    """입력한 VESA → 화면 중심 차이(dx, dz)와 토크로 추정한 무게중심(x, z)이 30 mm 넘게 다르면 True(다시 재라고 알림)."""
+    dx = input_offset_mm[0] - com_offset_mm[0]
+    dz = input_offset_mm[1] - com_offset_mm[1]
+    return (dx * dx + dz * dz) ** 0.5 > R21_COM_TOL_MM
+
+
+R21_MASS_MARGIN_KG = 0.2  # 토크 무게 추정 오차(시뮬 약 −0.06 kg, 팔 질량 모델 오차 3 % 가정)보다 넉넉히
+
+
+def r21_stop_limit_from_estimate(est_kg: float, move: str | None = None) -> float:
+    """추정한 모니터 무게로 R-09 정지 기준을 고른다(2~7 kg 100 ms, 8~10 kg 125 ms, 서기 → 기대 눕기 140 ms).
+    추정 무게가 8 kg 경계 아래 0.2 kg 안이면 무거운 쪽(8~10 kg)으로 본다: 추정이 실제보다 조금 작게 나와도 실제 무게의 기준을 고르게."""
+    return r09_stop_limit_ms(est_kg + R21_MASS_MARGIN_KG, move)
+
+
 def judge_pose(result: dict) -> dict[str, bool]:
     """키프레임 하나의 측정값 → {R 번호: 통과 여부} (이 값으로 판정할 수 있는 R만)."""
     return {

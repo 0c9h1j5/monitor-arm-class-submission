@@ -28,7 +28,7 @@ MODULE = {  # 하우징 geom → 들어 있는 관절 모듈 (v2.0 사진형 수
     "j3_housing": "J3 팔꿈치 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2)",
     "j4_housing": "J4 손목 요 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2)",
     "j5_housing": "J5 손목 피치 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2)",
-    "j6_housing": "J6 피벗 롤 ZeroErr eRob70I V5 1:100 브레이크 포함 (Φ70 x 71)",
+    "j6_housing": "J6 피벗 롤 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2, v2.3)",
     "cush_elbow": "충돌 쿠션 PORON 4701-50-15 240 kg/m³ 4.78 mm (팔꿈치 하우징 겉)",
     "cush_wrist": "충돌 쿠션 PORON 4701-50 240 kg/m³ 9.53 mm (J5 손목 하우징 겉, v2.1)",
     "arm_clamp": "L자 받침 + 책상 뒤 끝 C 클램프(책상 위 점유 145 mm)",

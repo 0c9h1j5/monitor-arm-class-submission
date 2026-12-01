@@ -48,7 +48,7 @@ def pick(req: float) -> tuple:
     return ("없음(연속 87 N·m 넘음)", 0, 0, 0, 0, "")
 
 
-SCENE_MODULES = ["eRob110I V6", "eRob110I V6", "eRob80I V6", "eRob80I V6", "eRob80I V6", "eRob70I V5"]  # 장면(균형 스프링 안)
+SCENE_MODULES = ["eRob110I V6", "eRob110I V6", "eRob80I V6", "eRob80I V6", "eRob80I V6", "eRob80I V6"]  # v2.3: J6 eRob80I  # 장면(균형 스프링 안)
 
 
 def main():

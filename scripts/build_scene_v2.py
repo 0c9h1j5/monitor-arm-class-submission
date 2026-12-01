@@ -5,7 +5,7 @@
   · 손목 띄움 100 mm(손목 중심 → 모니터 뒤판) · 손목이 화면 중심 위 80 mm를 잡음 · 어깨 ±110° · 손목 3축 ±210°
   · 클램프: 책상 뒤 끝 C 클램프 + L자 받침, 베이스 축은 책상 뒤 끝에서 80 mm 안(옆 x −250 mm), 책상 위 점유 145 mm.
 관절: J1 베이스 요(수직) · J2 어깨 피치 · J3 팔꿈치 피치 · J4 손목 요(앞팔 축) · J5 손목 피치 · J6 피벗 롤(화면 법선, VESA 중심).
-모듈(D06 1-3절): J1·J2 eRob110I V6 · J3·J4·J5 eRob80I V6 · J6 eRob70I V5, 모두 브레이크 포함(어깨 균형 스프링 안 기준).
+모듈(D06 1-3절): J1·J2 eRob110I V6 · J3·J4·J5·J6 eRob80I V6(v2.3: J6은 VESA가 아래쪽인 모니터의 무게중심이 축에서 85 mm 떨어져 eRob70I → eRob80I), 모두 브레이크 포함(어깨 균형 스프링 안 기준).
 
 방 · 책상 · 사람 · 모니터(VESA 판 · 패널 · 웹캠 · ToF 사이트)는 지금 장면에서 그대로 가져온다.
 팔 블록은 '<body name="arm_base"'부터 사람 머리 주석 앞까지를 통째로 바꾸므로 여러 번 돌려도 같다.
@@ -53,7 +53,7 @@ def monitor_subtree(s: str) -> str:
     sub = s[i:j]
     sub = re.sub(r'<body name="monitor_mount" pos="[^"]*"', '<body name="monitor_mount" pos="0 {MY} {MZ}"', sub, count=1)
     sub = re.sub(r'<joint name="j6_pivot_roll"[^>]*/>', '<joint name="j6_pivot_roll" type="hinge" axis="0 1 0" range="{J6R}" damping="1.5"/>', sub)
-    sub = re.sub(r'<geom name="j6_housing"[^>]*/>', '<geom name="j6_housing" type="cylinder" pos="0 0.0395 0" euler="1.5708 0 0" size="0.039 0.0355" mass="0.88" material="mat_joint"/>', sub, flags=re.S)
+    sub = re.sub(r'<geom name="j6_housing"[^>]*/>', '<geom name="j6_housing" type="cylinder" pos="0 0.0361 0" euler="1.5708 0 0" size="0.043 0.0321" mass="1.09" material="mat_joint"/>', sub, flags=re.S)
     sub = re.sub(r"<!--[^>]*J6[^>]*-->\s*", "", sub)
     return sub
 
@@ -165,6 +165,9 @@ TAIL = '''  <contact>
     <!-- ToF 2개(v2.2: VESA 판 뒷면) (VL53L1X급 가정, 사이트 +Z 방향 광선 1개. 시야 27도 원뿔은 스크립트에서 mj_ray로 샘플) -->
     <rangefinder name="tof_vesa_rear_l" site="tof_vesa_rear_l" cutoff="1.3"/>
     <rangefinder name="tof_vesa_rear_r" site="tof_vesa_rear_r" cutoff="1.3"/>
+    <rangefinder name="tof_vesa_bot_l" site="tof_vesa_bot_l" cutoff="1.3"/>
+    <rangefinder name="tof_vesa_bot_c" site="tof_vesa_bot_c" cutoff="1.3"/>
+    <rangefinder name="tof_vesa_bot_r" site="tof_vesa_bot_r" cutoff="1.3"/>
   </sensor>
   <keyframe>
     <!-- qpos 6칸: j1_base_yaw, j2_shoulder_pitch, j3_elbow_pitch, j4_wrist_yaw, j5_wrist_pitch, j6_pivot_roll.
