@@ -1,5 +1,5 @@
 """src/judge.py 시험. 값은 scripts/check_scene.py가 낸 실제 결과(D07 3절)에서 가져왔다."""
-from judge import judge_pose, judge_keyframes, judge_r19
+from judge import judge_pose, judge_keyframes, judge_r19, judge_r09, r09_stop_limit_ms
 
 # check_scene.py 실행 결과(MuJoCo 4.0.1)를 옮긴 것
 REAL = {
@@ -79,3 +79,21 @@ def test_clamp_height_r19():
     assert judge_r19(0.150)
     assert not judge_r19(0.151)
     assert not judge_r19(None)
+
+
+def test_r09_limits_by_weight_and_move():
+    """D03 R-09: 2~7 kg 100 ms, 8~10 kg 125 ms(v2.1), 서기 → 기대 눕기 이동 중은 140 ms(v2.2)."""
+    assert r09_stop_limit_ms(2.0) == 100.0
+    assert r09_stop_limit_ms(7.0) == 100.0
+    assert r09_stop_limit_ms(8.0) == 125.0
+    assert r09_stop_limit_ms(10.0) == 125.0
+    assert r09_stop_limit_ms(4.0, "stand2rec") == 140.0
+    assert r09_stop_limit_ms(10.0, "stand2rec") == 140.0
+
+
+def test_r09_edges_and_missing():
+    assert judge_r09(100.0, 6.0) and not judge_r09(100.1, 6.0)
+    assert judge_r09(125.0, 10.0) and not judge_r09(125.1, 10.0)
+    assert judge_r09(140.0, 10.0, "stand2rec") and not judge_r09(140.1, 10.0, "stand2rec")
+    assert not judge_r09(None, 6.0)
+    assert not judge_r09(float("nan"), 6.0)

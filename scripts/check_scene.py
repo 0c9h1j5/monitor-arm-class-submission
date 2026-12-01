@@ -67,12 +67,6 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
     vis.update(seg_counts(m, seg))
     ok_r17 = vis["ok"]
     r17_how = "카메라"
-    if key == "standing" and not ok_r17:
-        # v1.3 주인 결정: 서기에서 베이스 카메라가 가려지면 하단 ToF 2개로만 모니터 아래를 감시한다
-        tofs = [tof[s_] for s_ in ("tof_bottom_l", "tof_bottom_r")]
-        ok_r17 = len(down) >= 2 and all(np.isfinite(t) and t > A.TOF_BOTTOM_STOP for t in tofs)
-        r17_how = f"카메라 가림 → 하단 ToF 2개 {tofs[0] * 1000:.0f}·{tofs[1] * 1000:.0f} mm"
-
     elbow = d.xpos[m.body("j3_link").id]
     lean = key == "lean_forward"  # v1.3: 숙이기는 거북목 경고 정지 자세(R-18). R-01~R-04 대상이 아니다
     ok = (ok_pose or lean) and ok_r10 and tof_ok
@@ -91,7 +85,7 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
         f"{s.replace('tof_', '')} {tof[s] * 1000:.0f}" if np.isfinite(tof[s]) else f"{s.replace('tof_', '')} -"
         for s in A.BOTTOM_TOFS + A.REAR_TOFS
     )
-    print(f"{'':15s}ToF(mm, 아래향 {len(down)}개) {tof_txt} → {'정지 안 걸림' if tof_ok else '정지 걸림'}")
+    print(f"{'':15s}ToF(mm, VESA 판 뒤 {len(A.REAR_TOFS)}개) {tof_txt} → {'정지 안 걸림' if tof_ok else '정지 걸림'}")
     eyes = int(vis["eye_left_site"]) + int(vis["eye_right_site"])
     print(
         f"{'':15s}{'PASS' if ok_r17 else 'FAIL'} [{r17_how}] 베이스 카메라(clamp_cam) 모니터 하단 {vis['bottom']}/{vis['bottom_n']}점 · "
@@ -149,7 +143,7 @@ def main() -> None:
     print(f"ToF {len(rf)}개 {rf}")
     print(f"관절 토크 센서 {len(tq)}개 {tq}")
     assert m.nu == 6 and m.njnt == 6 and m.neq == 0, "v2.0 수직 다관절 6축(구동 6, 종속 관절 없음) 구성이 아님"
-    ok = record("센서", f"카메라 {m.ncam} · ToF {len(rf)} · 토크 {len(tq)}", {"webcam", "clamp_cam"} <= {m.camera(i).name for i in range(m.ncam)} and len(rf) == 6 and len(tq) == 6)
+    ok = record("센서", f"카메라 {m.ncam} · ToF {len(rf)} · 토크 {len(tq)}", {"webcam", "clamp_cam"} <= {m.camera(i).name for i in range(m.ncam)} and len(rf) == len(A.REAR_TOFS) == 2 and len(tq) == 6)
 
     seg_r = mujoco.Renderer(m, 720, 1280)
     seg_r.enable_segmentation_rendering()

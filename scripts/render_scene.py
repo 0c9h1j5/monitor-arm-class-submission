@@ -134,7 +134,7 @@ def render_pose(m: mujoco.MjModel, key_name: str, label: str, out_name: str) -> 
         f_title,
     )
     draw_tag(dr, (18, h_main - 40),
-             "빨간 점: 눈 · 노란 점: 화면 중심 · 분홍 점: ToF 6개 · 주황 반투명 면: 가상 벽 80 mm", f_sub)
+             "빨간 점: 눈 · 노란 점: 화면 중심 · 분홍 점: ToF 2개(VESA 판 뒤) · 주황 반투명 면: 가상 벽 80 mm", f_sub)
     draw_tag(dr, (w_main + 18, 16), cam_label, f_title)
     draw_tag(dr, (18, h_main + 14), f"베이스 앞면 카메라 (clamp_cam, fovy 75°) — 초록 원: 보임 · 빨간 X: 가림 (눈·목) · 주황 네모: 모니터 하단 · 눈 {int(vis['eye_left_site']) + int(vis['eye_right_site'])}/2 목 {'O' if vis['neck'] else 'X'}", f_sub)
 
@@ -151,9 +151,8 @@ def render_pose(m: mujoco.MjModel, key_name: str, label: str, out_name: str) -> 
         (f"화면 법선–시선 {pm['angle_deg']:.1f}° (R-03)", False),
         (f"책상 여유 {cl['desk_mm']:.0f} mm (R-10)", False),
         (f"가상 벽 여유 {cl['wall_mm']:.0f} mm (R-15, {cl['wall_geom']})", False),
-        ("ToF (원뿔 27°)", True),
-        (f"하단 좌 {mm(tof['tof_bottom_l'])} · 우 {mm(tof['tof_bottom_r'])} · 세로 {mm(tof['tof_bottom_portrait'])}", False),
-        (f"뒤: 팔꿈치 {mm(tof['tof_elbow_rear'])} · 손목 {mm(tof['tof_wrist_rear'])} · 모니터 {mm(tof['tof_monitor_rear'])}", False),
+        ("ToF (원뿔 27°, v2.2)", True),
+        (f"VESA 판 뒤(벽 쪽): 왼쪽 {mm(tof['tof_vesa_rear_l'])} · 오른쪽 {mm(tof['tof_vesa_rear_r'])}", False),
     ]
     y = h_main + 24
     for text, head in lines:
@@ -178,7 +177,7 @@ def render_overview(m: mujoco.MjModel) -> None:
     im = Image.fromarray(r.render())
     r.close()
     dr = ImageDraw.Draw(im, "RGBA")
-    draw_tag(dr, (18, 16), "장면 v2.0 수직 다관절 V3 — 책상 물품 3개 · 케이블 막대 · 베이스 앞면 카메라 · ToF 6개 · 가상 벽 80 mm", load_font(22))
+    draw_tag(dr, (18, 16), "장면 v2.0 수직 다관절 V3 — 책상 물품 3개 · 케이블 막대 · 베이스 앞면 카메라 · ToF 2개(VESA 판 뒤) · 가상 벽 80 mm", load_font(22))
     im.save(OUT / "scene_overview.png")
 
 

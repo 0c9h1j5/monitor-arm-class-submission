@@ -61,6 +61,29 @@ def judge_r19(clamp_top_above_desk_m) -> bool:
     )
 
 
+# R-09 정지 버튼: 누름 → 모니터 모든 점 5 mm/s 이하가 20 ms 이어진 시각(ms) 기준.
+# v2.1 주인 결정: 모니터 8~10 kg은 125 ms. v2.2 주인 결정: 서기 → 기대 눕기 이동 중 정지는 무게와 관계없이 140 ms(D03 R-09 ⑧·⑩).
+R09_STOP_MS = 100.0
+R09_STOP_MS_HEAVY = 125.0       # 8~10 kg
+R09_HEAVY_KG = 8.0
+R09_STOP_MS_STAND2REC = 140.0   # 서기 → 기대 눕기 이동 중
+R09_MOVE_STAND2REC = "stand2rec"
+
+
+def r09_stop_limit_ms(monitor_kg: float, move: str | None = None) -> float:
+    """R-09 정지 기준 ms. move가 'stand2rec'(서기 → 기대 눕기 이동 중)이면 140, 아니면 8 kg 이상 125, 그 밖 100."""
+    if move == R09_MOVE_STAND2REC:
+        return R09_STOP_MS_STAND2REC
+    return R09_STOP_MS_HEAVY if monitor_kg >= R09_HEAVY_KG - 1e-9 else R09_STOP_MS
+
+
+def judge_r09(stop_ms, monitor_kg: float, move: str | None = None) -> bool:
+    """정지 버튼 누름 → 20 ms 확인 정지 시간이 기준 이하. 재지 못했으면(None·NaN) FAIL."""
+    if not isinstance(stop_ms, (int, float)) or isinstance(stop_ms, bool) or stop_ms != stop_ms:
+        return False
+    return stop_ms <= r09_stop_limit_ms(monitor_kg, move)
+
+
 def judge_pose(result: dict) -> dict[str, bool]:
     """키프레임 하나의 측정값 → {R 번호: 통과 여부} (이 값으로 판정할 수 있는 R만)."""
     return {

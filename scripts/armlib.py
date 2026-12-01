@@ -34,8 +34,10 @@ POSES = ("seated", "lean_forward", "reclined", "standing", "portrait")
 ARM_BODIES = ("j1_link", "j2_link", "j3_link", "j4_wrist", "j5_wrist", "monitor_mount", "webcam_unit")
 # 제자리에서만 도는 베이스 쪽 부품(턴테이블·어깨 요크·어깨 모듈). 경로 점이 아니라 R-15 경로 판정에서 빼고 따로 적는다
 FIXED_ROTATING_GEOMS = ("j1_hub", "shoulder_yoke", "j2_housing")
-BOTTOM_TOFS = ("tof_bottom_l", "tof_bottom_r", "tof_bottom_portrait")
-REAR_TOFS = ("tof_elbow_rear", "tof_monitor_rear", "tof_wrist_rear")
+# v2.2 주인 결정: 모니터에는 센서를 붙이지 않는다(하단 ToF·모니터 뒤·팔꿈치·손목 ToF 6개 뺌).
+# 벽 거리는 VESA 판 뒷면 ToF 2개, 책상 물건은 베이스 앞면 카메라(R-14·R-17), 피벗은 올리고 돌리기(R-13), 닿으면 토크 이상 정지(R-16)와 쿠션
+BOTTOM_TOFS: tuple[str, ...] = ()
+REAR_TOFS = ("tof_vesa_rear_l", "tof_vesa_rear_r")
 JOINT_NAMES = ("j1_base_yaw", "j2_shoulder_pitch", "j3_elbow_pitch", "j4_wrist_yaw", "j5_wrist_pitch", "j6_pivot_roll")
 # 관절 모듈 (v2.0, D06 1-3절, ZeroErr 파라미터표, 모두 브레이크 포함 1:100):
 # J1·J2 eRob110I V6, J3·J4·J5 eRob80I V6, J6 eRob70I V5 (어깨 균형 스프링 안. 모터만 안은 D06 1-3절 표)
@@ -523,7 +525,7 @@ FAST_MOVE = dict(t_acc=float(os.environ.get("MONITOR_ARM_TACC", "0.15")), v=V_LI
 
 
 def time_parameterize(m, d, Q: np.ndarray, slow_z=SAFE_LOW_Z + 0.006, band=0.030, t_acc=None,
-                      v=None, w=None, vd=V_DESC * 0.90, kg: float | None = None):
+                      v=None, w=None, vd=V_DESC * 0.90, kg: float | None = None, slow=None):
     """관절 경로 Q(n×6)에 시간을 붙인다. 화면 직선·각속도, 관절 각속도, 0.90 m 아래 하강 속도 상한 + 가감속.
 
     여유: 직선 속도 85%(서보 추종 넘침 약 11% 몫), 각속도 96%, 하강 90%. 0.90 m 위 30 mm 구간에서
@@ -553,6 +555,8 @@ def time_parameterize(m, d, Q: np.ndarray, slow_z=SAFE_LOW_Z + 0.006, band=0.030
             zm = 0.5 * (Z[i] + Z[i - 1])
             k = min(1.0, max(0.0, (zm - slow_z) / band))
             cand.append((Z[i - 1] - Z[i]) / (vd + k * (v - vd)))
+        if slow is not None and slow[i]:  # v2.2: 베이스 카메라가 모니터 아래를 못 보는 점은 화면 직선·하강 모두 하강 상한(0.08 m/s × 90 %)으로
+            cand += [dp / vd]
         e[i] = max(cand)
     a = 1.0 / t_acc
     u = np.ones(n)

@@ -2,7 +2,7 @@
 
 네 시험 구간(앉기 → 서기, 서기 → 기대 눕기, 피벗 상승 + 회전, 피벗 하강)의 10 ms 격자 × 모니터 2·4·6·8·10 kg, gravcomp 이상 보상. 정지 버튼 없이 한 번 돌리며 10 ms마다
 물리 상태를 저장하고, 각 시점에서 그 상태로 돌아가 정지 버튼을 눌러 0.4 s 돌린다. 시점마다
-  - 모니터 모든 점(꼭짓점 8개) 5 mm/s 이하가 된 시각(시작)과 그 상태가 20 ms 이어진 시각(정지, R-09 판정: 2~7 kg 100 ms · 8~10 kg 125 ms, v2.1)
+  - 모니터 모든 점(꼭짓점 8개) 5 mm/s 이하가 된 시각(시작)과 그 상태가 20 ms 이어진 시각(정지, R-09 판정: 2~7 kg 100 ms · 8~10 kg 125 ms, 서기→기대 눕기 이동 중 140 ms(v2.2))
   - 관절별 모터 토크(서보 + 동적 제동) 최대 + 그 하중의 남는 정지 부하 → 연속 정격·R-11 한도와 비교
   - 접촉 수
 를 잰다. 체결 뒤 흐름(2 s 유지)은 sim_safety의 기본 세 시점에서 본다.
@@ -77,7 +77,7 @@ def summarize(out: dict) -> tuple[list, bool]:
         tq = np.array([r["tau"] for r in rows])
         imax = int(np.nanargmax(st))
         jmax = tq.max(axis=0)
-        ok = bool(np.all(np.isfinite(st)) and st.max() <= S.r09_stop_limit(out['kg']) and np.all(jmax <= lim_c + 1e-6) and max(r["ncon"] for r in rows) == 0)
+        ok = bool(np.all(np.isfinite(st)) and st.max() <= S.r09_stop_limit(out['kg'], 'stand2rec' if label.startswith('서기→기대 눕기') else None) and np.all(jmax <= lim_c + 1e-6) and max(r["ncon"] for r in rows) == 0)
         ok_all &= ok
         lines.append(f"| {out['kg']:.0f} kg | {label} | {len(rows)} | {rows[imax]['start_ms']:.0f} / {np.nanmax(st):.0f} ms (누름 {rows[imax]['t']:.2f} s) | "
                      f"{' · '.join(f'{x:.1f}' for x in jmax)} | {'PASS' if ok else 'FAIL'} |")
