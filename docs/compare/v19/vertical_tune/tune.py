@@ -66,6 +66,10 @@ def xml(p, W=1600, H=1000, wall=True):
             i = s.index(a_)
             k = s.index('range="-3.1416 3.1416"', i)
             s = s[:k] + f'range="{-r:.4f} {r:.4f}"' + s[k + len('range="-3.1416 3.1416"'):]
+    if "sh_deg" in p:  # 어깨 피치 범위(기본 예전 ±86°)
+        r = math.radians(p["sh_deg"])
+        s = rep(s, 'name="shoulder_pitch" type="hinge" axis="1 0 0" range="-1.50 1.50"',
+                f'name="shoulder_pitch" type="hinge" axis="1 0 0" range="{-r:.4f} {r:.4f}"')
     if not wall:
         s = rep(s, '<body name="wall" pos="0 0.44 1.0">', '<body name="wall" pos="0 9.0 1.0">')
         s = rep(s, '<body name="cable_rod" pos="0.316 0.408 0">', '<body name="cable_rod" pos="0.316 9.0 0">')
@@ -259,6 +263,29 @@ def evaluate(p, n_seed=40, full=True):
                         r["standing"] = rec(s2, wall, rise_mm=dz * 1000, dz=dz)
                         break
         if full and r["seated"]["margin"] >= 0:
+            # 앉기 시작 자세 고르기: 통과하는 서로 다른 해(관절 0.2 rad 넘게 다른 것) 최대 6개로 앉기 → 기대기 이동과 숙이기를 해 보고
+            # 이동이 끝까지 되는 해, 그다음 숙이기를 많이 따라가는 해를 쓴다(제어기가 앉기 자세를 고를 수 있으므로).
+            ii = 1 if wall else 2
+            cands = []
+            for s_ in sorted([s_ for s_ in sols["seated"] if s_[ii] >= 0], key=lambda s_: -s_[ii]):
+                if all(np.abs(s_[0] - c[0]).max() > 0.2 for c in cands):
+                    cands.append(s_)
+                if len(cands) >= 12:
+                    break
+            ps0, Rs0 = T("seated")
+            pr0, Rr0 = T("reclined")
+            pl0, Rl0 = T("lean_forward")
+            best_c, best_sc, tried = None, None, []
+            for c in cands:
+                jp, _, _ = chain(arm, "reclined", [D.slerp(ps0, Rs0, pr0, Rr0, k / 40) for k in range(41)], c[0], wall)
+                jl, _, _ = chain(arm, "lean_forward", [D.slerp(ps0, Rs0, pl0, Rl0, k / 100) for k in range(101)], c[0], wall, keep=3.0)
+                sc_ = (jp == 40, jl)
+                tried.append(dict(path_ok=jp == 40, path_upto=jp / 40, lean_frac=max(jl, 0) / 100, margin=float(c[ii])))
+                if best_sc is None or sc_ > best_sc:
+                    best_c, best_sc = c, sc_
+            r["seated_branches"] = tried
+            if best_c is not None:
+                r["seated"] = rec(best_c, wall, n_start_tried=len(cands))
             ps, Rs = T("seated")
             pl, Rl = T("lean_forward")
             tg = [D.slerp(ps, Rs, pl, Rl, j / 100) for j in range(101)]
@@ -366,8 +393,22 @@ def video_motion(arm, rng):
             continue
         go = [D.slerp(sc, sR, ac, aR, k / 40) for k in range(41)]
         path = go + go[::-1][1:]
-        j, recs, why = chain(arm, "seated", path, st[0], wall, stop_at_fail=False)
         i = 1 if wall else 2
+        # 대기 자세도 통과하는 서로 다른 해 최대 6개를 해 보고 왕복이 가장 잘 되는 해를 쓴다
+        cands = []
+        for s_ in sorted([s_ for s_ in sols if s_[i] >= 0], key=lambda s_: -s_[i]) or [st]:
+            if all(np.abs(s_[0] - c[0]).max() > 0.2 for c in cands):
+                cands.append(s_)
+            if len(cands) >= 6:
+                break
+        best = None
+        for c in cands:
+            j, recs, why = chain(arm, "seated", path, c[0], wall, stop_at_fail=False)
+            wm = min((s_[i] for s_ in recs), default=-997)
+            sc_ = (j == len(path) - 1, wm if j == len(path) - 1 else j)
+            if best is None or sc_ > best[0]:
+                best = (sc_, j, recs, why)
+        _, j, recs, why = best
         worst = min(recs, key=lambda s: s[i]) if recs else None
         done = j == len(path) - 1
         res["wall" if wall else "nowall"] = dict(
