@@ -1,7 +1,12 @@
-"""데스커형 전동 6관절: scenes/monitor_targets.json의 5개 화면 목표를 역기구학으로 풀어 키프레임에 넣는다.
+"""v2.0 사진형 수직 다관절: scenes/monitor_targets.json(화면 중심 = 눈 높이)의 5개 화면 목표를 수치 역기구학으로 풀어 키프레임에 넣는다.
 
-자세마다 임의 시작점에서 역기구학을 여러 번 풀고, 벽 80 mm·책상 50 mm·자기 여유 5 mm·접촉 0 여유가
-가장 큰 해를 고른다. 세로 피벗이 J6(360도)만으로 되도록 seated와 portrait는 J1~J5가 가까운 해를 짝지어 고른다.
+판정(뒷벽 있는 장면 = 더 엄격한 쪽으로 고른다, 벽 없으면 벽 조건만 빠지므로 그대로 통과):
+  벽 80 mm · 책상 50 mm · 팔–모니터 자기 여유 5 mm · 접촉 0 · 관절 한도.
+고르는 법:
+  - 앉기: 통과하는 서로 다른 해 중 앉기 → 기대기 직선 이동(40등분, 연속 해)이 끝까지 되고, 그다음 숙이기를 가장 많이 따라가는 해.
+  - 숙이기(거북목 경고, R-18): 앉기에서 숙이기 목표로 1 %씩 따라가다 여유(추종 몫 3 mm 더)를 못 지키는 점 바로 앞에서 멈춘 자세.
+  - 기대기: 앉기 → 기대기 이동의 끝 자세. 서기: 여유가 가장 큰 해. 세로: J1~J5가 앉기와 가장 가까운 해.
+결과: 키프레임 qpos·ctrl, scenes/lean_hold.json.
 
 실행 예:
     uv run --with mujoco==4.0.1 --with numpy python scripts/solve_keyframes.py
@@ -15,103 +20,92 @@ import mujoco
 import numpy as np
 
 import armlib as A
-import desker_kin as K
+import vertical_kin as VK
 
 TARGETS = json.load(open(A.ROOT / "scenes" / "monitor_targets.json", encoding="utf-8"))["targets"]
 
 
-def margin(m, d, q, key):
+def margin(m, d, q, key, keep=0.0):
     kid = m.key(key).id
     d.qpos[:] = A.q7(q)
     d.mocap_pos[:] = m.key_mpos[kid].reshape(-1, 3)
     d.mocap_quat[:] = m.key_mquat[kid].reshape(-1, 4)
     mujoco.mj_forward(m, d)
+    lo, hi = A.act_range(m)[:, 0], A.act_range(m)[:, 1]
     cl = A.clearances(m, d)
     sc = A.self_clearance(m, d) * 1000
-    mg = min(cl["wall_mm"] - 80, cl["desk_mm"] - 50, sc - 5) if d.ncon == 0 else -999.0
-    return mg, cl, sc
+    if np.any(q < lo - 1e-9) or np.any(q > hi + 1e-9):
+        return -998.0, cl, sc
+    if d.ncon:
+        return -999.0, cl, sc
+    return min(cl["wall_mm"] - 80, cl["desk_mm"] - 50, sc - 5) - keep, cl, sc
 
 
-def slerp_target(a: str, b: str, s: float):
-    """두 화면 목표 사이: 중심은 직선, 자세는 쿼터니언 slerp."""
-    pa, pb = np.array(TARGETS[a]["center"]), np.array(TARGETS[b]["center"])
-    qa, qb = np.zeros(4), np.zeros(4)
-    mujoco.mju_mat2Quat(qa, np.array(TARGETS[a]["R"]).flatten())
-    mujoco.mju_mat2Quat(qb, np.array(TARGETS[b]["R"]).flatten())
-    if qa @ qb < 0:
-        qb = -qb
-    w = np.arccos(np.clip(qa @ qb, -1, 1))
-    q = qa if w < 1e-9 else (np.sin((1 - s) * w) * qa + np.sin(s * w) * qb) / np.sin(w)
-    Rm = np.zeros(9)
-    mujoco.mju_quat2Mat(Rm, q / np.linalg.norm(q))
-    return (1 - s) * pa + s * pb, Rm.reshape(3, 3)
+def T(key):
+    return np.array(TARGETS[key]["center"]), np.array(TARGETS[key]["R"])
 
 
-def lean_hold(m, sign: float, step: float = 0.01, keep: float = 3.0):
-    """숙이기(v1.3, 거북목 경고): 앉기 화면 목표에서 숙이기 목표 쪽으로 따라가다
-    벽 80 mm·책상 50 mm·자기 여유 5 mm·관절 한도를 (추종 오차 몫 keep mm를 더해) 처음 못 지키는 점 바로 앞에서 멈춘 자세. (s, q, 판정)"""
-    last = None
-    s = 0.0
-    while s <= 1.0 + 1e-9:
-        p, Rm = slerp_target("seated", "lean_forward", s)
-        out = [o for o in solutions(m, "lean_forward", p, Rm) if np.sign(o[0][1]) == sign and o[1] >= keep]  # 추종 오차 몫 3 mm 더
-        if not out:
-            break
-        last = (s, out[0])
-        s += step
-    return last
+def slerp_target(a, b, s):
+    pa, Ra = (T(a) if isinstance(a, str) else a)
+    pb, Rb = (T(b) if isinstance(b, str) else b)
+    return (1 - s) * pa + s * pb, A.slerp_R(Ra, Rb, s)
 
 
-def solutions(m, key, p=None, R=None):
-    """닫힌 해 역기구학(팔꿈치 두 해)을 장면에서 판정해 여유 순으로. p·R을 주면 그 화면 목표로."""
+def chain(m, d, key, targets, q0, keep=0.0, stop=True):
+    """연속 역기구학으로 따라가기. (마지막 통과 인덱스, 관절 열)"""
+    q, qs = np.asarray(q0, float), []
+    for j, (p, R) in enumerate(targets):
+        q2, err = A.ik(m, d, q, p, R, iters=300)
+        if err > 1e-4 or np.abs(q2 - q).max() > 0.35:
+            return j - 1, qs
+        mg = margin(m, d, q2, key, keep)[0]
+        if mg < 0 and stop:
+            return j - 1, qs
+        qs.append(q2)
+        q = q2
+    return len(targets) - 1, qs
+
+
+def solutions(m, key, p=None, R=None, n=80):
     d = mujoco.MjData(m)
-    g = K.geometry(m)
-    p = np.array(TARGETS[key]["center"]) if p is None else p
-    R = np.array(TARGETS[key]["R"]) if R is None else R
-    sols, H = K.ik(g, p, R)
-    out = []
-    lo, hi = A.act_range(m)[:, 0], A.act_range(m)[:, 1]
-    for q in sols:
-        inside = bool(np.all(q >= lo - 1e-9) and np.all(q <= hi + 1e-9))
-        mg, cl, sc = margin(m, d, q, key)
-        out.append((q, mg if inside else -998.0, cl["wall_mm"], cl["desk_mm"], sc, cl["wall_geom"], inside))
+    p, R = (T(key) if p is None else (p, R))
+    sols = VK.ik_multi(m, p, R, VK.default_seeds(m, n=n))
+    out = [(q, margin(m, d, q, key)[0]) for q in sols]
     return sorted(out, key=lambda o: -o[1])
 
 
 def main():
-    m = A.load_model()
-    sols = {k: solutions(m, k) for k in A.POSES}
-    for k, v in sols.items():
-        for o in v:
-            print(f"{k:12s} 여유 {o[1]:6.0f} | 벽 {o[2]:5.0f} mm({o[5]}) · 책상 {o[3]:4.0f} · 자기 {o[4]:4.0f} · 한도 안 {o[6]} | q {np.round(o[0], 2).tolist()}")
-    sols = {k: [o for o in v if o[1] >= -0.5] for k, v in sols.items()}
-    pick = {k: v[0][0] for k, v in sols.items() if v}
-    # 팔꿈치 접힘 방향(J2 부호)을 seated와 같은 해로 맞춘다: 자세를 오갈 때 팔꿈치가 반대로 뒤집히지 않게
-    if "seated" in pick:
-        sg = np.sign(pick["seated"][1])
-        for k, v in sols.items():
-            same = [o for o in v if np.sign(o[0][1]) == sg]
-            if same:
-                pick[k] = same[0][0]
-    # 숙이기: 목표까지 못 가면(벽·자기 충돌·한도) 갈 수 있는 끝에서 멈추고 거북목 경고(R-18)
-    if "seated" in pick:
-        hold = lean_hold(m, np.sign(pick["seated"][1]))
-        if hold and (hold[0] < 1.0 - 1e-9 or "lean_forward" not in pick):
-            pick["lean_forward"] = hold[1][0]
-            print(f"숙이기: 목표의 {hold[0] * 100:.0f}% 지점에서 멈춤(여유 {hold[1][1]:.0f} mm), 나머지는 거북목 경고")
-            json.dump({"lean_hold_fraction": round(hold[0], 3)}, open(A.ROOT / "scenes" / "lean_hold.json", "w"))
-    # 세로 피벗: portrait 해 중 seated와 J1~J5가 가장 가까운 것
-    if sols["portrait"] and "seated" in pick:
-        qs = pick["seated"]
-        best = min(sols["portrait"], key=lambda o: np.max(np.abs(o[0][:5] - qs[:5])) - 0.001 * o[1])
-        pick["portrait"] = best[0]
+    m = A.load_model(no_wall=False)
+    d = mujoco.MjData(m)
+    seat = [o for o in solutions(m, "seated") if o[1] >= 0]
+    assert seat, "앉기 해 없음"
+    to_recl = [slerp_target("seated", "reclined", k / 40) for k in range(41)]
+    to_lean = [slerp_target("seated", "lean_forward", k / 100) for k in range(101)]
+    best = None
+    for q, mg in seat:
+        jp, path = chain(m, d, "reclined", to_recl, q)
+        jl, lean = chain(m, d, "lean_forward", to_lean, q, keep=3.0)
+        sc = (jp == 40, jl)
+        print(f"앉기 해 여유 {mg:5.1f} mm · 기대기 이동 {'통과' if jp == 40 else f'{jp / 40 * 100:.0f}%에서 막힘'} · 숙이기 {max(jl, 0)}%")
+        if best is None or sc > best[0]:
+            best = (sc, q, path, lean, jl)
+    _, q_seat, path, lean, jl = best
+    pick = {"seated": q_seat, "reclined": path[-1] if len(path) == 41 else max(solutions(m, "reclined"), key=lambda o: o[1])[0]}
+    pick["lean_forward"] = lean[-1] if lean else q_seat
+    frac = max(jl, 0) / 100
+    stand = [o for o in solutions(m, "standing") if o[1] >= 0]
+    pick["standing"] = (stand[0][0] if stand else solutions(m, "standing")[0][0])
+    port = [o for o in solutions(m, "portrait") if o[1] >= 0] or solutions(m, "portrait")
+    pick["portrait"] = min(port, key=lambda o: np.abs(o[0][:5] - q_seat[:5]).max() - 0.001 * o[1])[0]
     s = open(A.SCENE, encoding="utf-8").read()
     for k, q in pick.items():
-        q7_ = " ".join(f"{x:.4f}" for x in A.q7(q))
-        q6_ = " ".join(f"{x:.4f}" for x in q)
-        s = re.sub(rf'(<key name="{k}"\s+qpos=")[^"]*("\s+ctrl=")[^"]*(")', rf"\g<1>{q7_}\g<2>{q6_}\g<3>", s)
-        print(k, "q =", np.round(q, 3).tolist())
+        mg, cl, sc = margin(m, d, q, k)
+        print(f"{k:13s} 여유 {mg:6.1f} mm · 벽 {cl['wall_mm']:.0f} · 책상 {cl['desk_mm']:.0f} · 자기 {sc:.1f} · q(°) {np.round(np.degrees(q)).tolist()}")
+        q_ = " ".join(f"{x:.4f}" for x in q)
+        s = re.sub(rf'(<key name="{k}"\s+qpos=")[^"]*("\s+ctrl=")[^"]*(")', rf"\g<1>{q_}\g<2>{q_}\g<3>", s)
     open(A.SCENE, "w", encoding="utf-8").write(s)
+    json.dump({"lean_hold_fraction": round(frac, 3)}, open(A.ROOT / "scenes" / "lean_hold.json", "w"))
+    print(f"숙이기: 목표의 {frac * 100:.0f}% 지점에서 멈춤(거북목 경고)")
 
 
 if __name__ == "__main__":

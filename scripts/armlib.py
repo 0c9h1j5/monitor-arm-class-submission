@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import math
+import os
 
 import mujoco
 import numpy as np
@@ -28,60 +29,52 @@ TOF_REAR_STOP = 0.060  # R-15
 TOF_HALF_FOV = math.radians(13.5)  # VL53L1X 시야 27도
 
 POSES = ("seated", "lean_forward", "reclined", "standing", "portrait")
-ARM_BODIES = (
-    "j1_link", "j2_link", "j3_lift", "head_post", "j4_swivel", "j5_tilt", "monitor_mount", "webcam_unit",
-)
-# 제자리에서만 도는 베이스 쪽 부품. 경로 점이 아니라 R-15 경로 판정에서 빼고 따로 적는다
-FIXED_ROTATING_GEOMS = ("j1_hub",)
+# v2.0 사진형 수직 다관절 6축 V3(D06 1절): J1 베이스 요 · J2 어깨 피치 · J3 팔꿈치 피치 · J4 손목 요 · J5 손목 피치 · J6 피벗 롤
+ARM_BODIES = ("j1_link", "j2_link", "j3_link", "j4_wrist", "j5_wrist", "monitor_mount", "webcam_unit")
+# 제자리에서만 도는 베이스 쪽 부품(턴테이블·어깨 요크·어깨 모듈). 경로 점이 아니라 R-15 경로 판정에서 빼고 따로 적는다
+FIXED_ROTATING_GEOMS = ("j1_hub", "shoulder_yoke", "j2_housing")
 BOTTOM_TOFS = ("tof_bottom_l", "tof_bottom_r", "tof_bottom_portrait")
-REAR_TOFS = ("tof_head_rear", "tof_monitor_rear")
-JOINT_NAMES = ("j1_base_yaw", "j2_elbow_yaw", "j3_lift_pitch", "j4_swivel_yaw", "j5_tilt_pitch", "j6_pivot_roll")
-# 관절 모터 (v1.6, D06 1-3절, ZeroErr 파라미터표·Rozum 데이터시트): J1 eRob110I V6 1:100, J2 Rozum RDrive 60,
-# J3 eRob110I V6 1:100, J4·J5 eRob80I V6 1:100, J6 eRob70I V5 1:100 (eRob는 모두 브레이크 포함 구성)
-RATED = np.array([87.0, 39.0, 87.0, 31.0, 31.0, 10.0])  # 연속 정격
-PEAK = np.array([204.0, 54.0, 204.0, 70.0, 70.0, 36.0])  # 가감속(시작·정지) 최대
-MOMENTARY = np.array([369.0, 54.0, 369.0, 143.0, 143.0, 70.0])  # 순간 최대
-# D03 R-11 관절 토크 한도: 베이스·팔꿈치 45, 어깨(J3 들어올림) 60, 손목 3축(J4~J6) 20 N·m
-R11_TAU = np.array([45.0, 45.0, 60.0, 20.0, 20.0, 20.0])
+REAR_TOFS = ("tof_elbow_rear", "tof_monitor_rear")
+JOINT_NAMES = ("j1_base_yaw", "j2_shoulder_pitch", "j3_elbow_pitch", "j4_wrist_yaw", "j5_wrist_pitch", "j6_pivot_roll")
+# 관절 모듈 (v2.0, D06 1-3절, ZeroErr 파라미터표, 모두 브레이크 포함 1:100):
+# J1·J2 eRob110I V6, J3·J4·J5 eRob80I V6, J6 eRob70I V5 (어깨 균형 스프링 안. 모터만 안은 D06 1-3절 표)
+RATED = np.array([87.0, 87.0, 31.0, 31.0, 31.0, 10.0])  # 연속 정격
+PEAK = np.array([204.0, 204.0, 70.0, 70.0, 70.0, 36.0])  # 가감속(시작·정지) 최대
+MOMENTARY = np.array([369.0, 369.0, 143.0, 143.0, 143.0, 70.0])  # 순간 최대
+# D03 R-11 관절 토크 한도: 베이스·팔꿈치 45, 어깨 60, 손목 3축 20 N·m (v2.0: J1 베이스 · J2 어깨 · J3 팔꿈치 · J4~J6 손목)
+R11_TAU = np.array([45.0, 60.0, 45.0, 20.0, 20.0, 20.0])
 R11_FORCE = 80.0  # D03 R-11 말단 접촉력 N
-# 기준(6 kg) 남는 정지 부하. 하중별 값은 static_reserve(m)으로 계산한다(J3 스프링 1 kg 오차, J5 틸트 중력 최대, J6)
-STATIC_RESERVE = np.array([0.0, 0.0, 5.6, 0.0, 8.1, 0.2])
+# 기준(6 kg, 균형 스프링 있음) 남는 정지 부하 참고값. 하중·스프링 안별 값은 static_reserve(m)으로 계산한다
+STATIC_RESERVE = np.array([0.0, 12.0, 10.0, 8.0, 8.0, 0.3])
 TORQUE_LIMITS = MOMENTARY - STATIC_RESERVE  # 참고(순간 최대 - 정지 부하)
 
-# 데스커형: 평행사변형 끝판 관절(j3b_follow)은 J3의 -1배로 묶인 종속 관절이다.
-# qpos는 7칸, 구동 관절은 6칸. 아래 함수로 서로 바꾼다.
-ACT_DOF = np.array([0, 1, 2, 4, 5, 6])
-FOLLOW_DOF, LIFT_DOF = 3, 2
-JC = np.zeros((7, 6))  # dq7 = JC @ dq6
-for _k, _i in enumerate(ACT_DOF):
-    JC[_i, _k] = 1.0
-JC[FOLLOW_DOF, 2] = -1.0
+# v2.0: 6관절 모두 구동, 종속 관절 없음. 예전(데스커형 7칸) 코드와 맞추려고 q7/q6/JC 이름은 그대로 두고 항등으로 쓴다
+ACT_DOF = np.arange(6)
+FOLLOW_DOF, LIFT_DOF = None, 1
+JC = np.eye(6)
 
 
 def q7(q):
-    q = np.asarray(q, float)
-    if q.shape[0] == 7:
-        return q
-    out = np.zeros(7)
-    out[ACT_DOF] = q
-    out[FOLLOW_DOF] = -q[2]
-    return out
+    """구동 6칸 → qpos(v2.0은 같다)."""
+    return np.asarray(q, float)
 
 
 def q6(q):
     q = np.asarray(q, float)
-    return q[ACT_DOF] if q.shape[0] == 7 else q
+    return q
 
 
 def act_range(m):
     return m.jnt_range[ACT_DOF]
 
 
-# 윗팔 평행사변형 가스 스프링(기계식, 장력 나사로 2~10 kg 맞춤). 머리가 늘 수직이라 J3 중력 토크는 정확히 K·cos(q3) 꼴이고
-# K는 motor_sizing.py가 장면에서 다시 계산한다(v1.6 값은 D06 1-3절). 1 kg마다 5.6 N·m. 장면은 gravcomp(제어기 중력 보상)로 무게를 빼고 돌리므로
-# 스프링 오차는 static_reserve(정지 부하)로 더하고, 오차가 동역학에 실제로 들어간 경우는 scripts/spring_check.py로 따로 본다.
-SPRING_K = None  # 고정값을 두지 않는다(이전 69.7은 v1.3 값)
-SPRING_K_PER_KG = 5.6
+# v2.0 중력 보상 두 안(D06 1-3절, 주인 결정 대기). 환경 변수 MONITOR_ARM_SPRING으로 고른다:
+#   "balancer"(기본): 어깨에 영길이 스프링 2개 + 평행 링크(팔꿈치 절대각 전달)로 아래·위 링크와 모니터 무게를 정적 균형.
+#                     남는 몫 = 균형식 a·sin q2 + b·cos q2 + c·sin(q2+q3) + d·cos(q2+q3) 맞춤 잔차(손목 띄움 때문) + 장력 설정 오차 1 kg.
+#   "none": 스프링 없이 모터만(CyboPal형). 남는 몫 = 중력 토크 전부.
+# 장면은 gravcomp(제어기 중력 보상)로 무게를 빼고 돌리므로 실제 모터 토크 = 장면 구동 토크 + 이 남는 몫이다.
+SPRING_MODE = os.environ.get("MONITOR_ARM_SPRING", "balancer")
+SPRING_K_PER_KG = 0.0  # 예전(데스커형 J3 K·cos) 이름. v2.0은 load_error_torque()를 쓴다
 
 
 MONITOR_KG = 6.0  # 기준 모니터(패널 5.7 + VESA 판 0.3 kg). 지원 범위 2~10 kg
@@ -89,22 +82,55 @@ MONITOR_KG = 6.0  # 기준 모니터(패널 5.7 + VESA 판 0.3 kg). 지원 범�
 _RESERVE_CACHE: dict = {}
 
 
-def static_reserve(m: mujoco.MjModel) -> np.ndarray:
-    """그 모델(모니터 무게)의 남는 정지 부하 N·m: J3 스프링 조정 오차 1 kg(5.6), J5 틸트 중력(관절 범위 400점 최대), J6 0.2.
-    장면은 gravcomp로 무게를 빼므로 실제 모터 토크 = 장면 구동 토크 + 이 값이다."""
-    key = round(float(m.body_mass[m.body("monitor_mount").id]), 4)
+def workspace_samples(m: mujoco.MjModel, n: int = 1500, seed: int = 3) -> np.ndarray:
+    """정지 부하를 잴 작업 공간 자세: 키프레임 + 관절 범위 임의 자세 중 화면 중심이 책상 위 작업 공간(z 0.85~1.70 m, y −0.45~0.35 m)인 것."""
+    d = mujoco.MjData(m)
+    r = act_range(m)
+    rng = np.random.default_rng(seed)
+    out = [m.key_qpos[i][ACT_DOF].copy() for i in range(m.nkey) if np.any(m.key_qpos[i])]
+    sid = m.site("monitor_center").id
+    for _ in range(n):
+        q = r[:, 0] + (r[:, 1] - r[:, 0]) * rng.random(6)
+        d.qpos[:] = q7(q)
+        mujoco.mj_kinematics(m, d)
+        p = d.site_xpos[sid]
+        if 0.85 <= p[2] <= 1.70 and -0.45 <= p[1] <= 0.35:
+            out.append(q)
+    return np.array(out)
+
+
+def load_error_torque(m: mujoco.MjModel, d: mujoco.MjData, dkg: float = 1.0) -> np.ndarray:
+    """지금 자세에서 모니터 무게가 dkg 다를 때 관절 정지 토크(장력 설정 오차). 모니터 무게 중심에 dkg·g를 건 J^T F."""
+    jp = np.zeros((3, m.nv))
+    mujoco.mj_jacSubtreeCom(m, d, jp, m.body("monitor_mount").id)
+    return (jp.T @ np.array([0.0, 0.0, 9.81 * dkg]))[ACT_DOF]
+
+
+def static_reserve(m: mujoco.MjModel, mode: str | None = None) -> np.ndarray:
+    """그 모델(모니터 무게)·중력 보상 안의 남는 정지 부하 N·m(관절별 작업 공간 최대)."""
+    mode = mode or SPRING_MODE
+    key = (round(float(m.body_subtreemass[m.body("monitor_mount").id]), 4), mode)
     if key in _RESERVE_CACHE:
         return _RESERVE_CACHE[key]
     d = mujoco.MjData(m)
-    r = act_range(m)
-    rng = np.random.default_rng(3)
-    j5 = 0.0
-    for _ in range(400):
-        q = r[:, 0] + (r[:, 1] - r[:, 0]) * rng.random(6)
+    Q = workspace_samples(m)
+    G, E = [], []
+    for q in Q:
         d.qpos[:] = q7(q)
+        d.qvel[:] = 0
         mujoco.mj_forward(m, d)
-        j5 = max(j5, abs(float((JC.T @ d.qfrc_bias)[4])))
-    out = np.array([0.0, 0.0, SPRING_K_PER_KG * 1.0, 0.0, j5, 0.2])
+        G.append(d.qfrc_bias[ACT_DOF].copy())
+        E.append(np.abs(load_error_torque(m, d)))
+    G, E = np.array(G), np.array(E)
+    out = np.abs(G).max(0)
+    out[0] = 0.0
+    if mode == "balancer":
+        a, b = Q[:, 1], Q[:, 1] + Q[:, 2]
+        X2 = np.stack([np.sin(a), np.cos(a), np.sin(b), np.cos(b)], 1)
+        X3 = np.stack([np.sin(b), np.cos(b)], 1)
+        for j, X in ((1, X2), (2, X3)):
+            c, *_ = np.linalg.lstsq(X, G[:, j], rcond=None)
+            out[j] = float(np.abs(G[:, j] - X @ c).max() + E[:, j].max())
     _RESERVE_CACHE[key] = out
     return out
 
@@ -118,15 +144,27 @@ def drive_caps(m: mujoco.MjModel) -> tuple[np.ndarray, np.ndarray]:
     return servo, brake
 
 
-def load_model(monitor_kg: float | None = None) -> mujoco.MjModel:
-    """monitor_kg를 주면 모니터 패널 질량을 바꾼 장면(610 x 360 x 30 mm 균일판, 관성도 같이 바뀐다)."""
-    if monitor_kg is None or abs(monitor_kg - MONITOR_KG) < 1e-9:
-        return mujoco.MjModel.from_xml_path(str(SCENE))
+# v2.0: 뒷벽은 있을 수도 없을 수도 있다. MONITOR_ARM_NOWALL=1이면 뒷벽과 벽 앞 케이블 막대를 치운 장면으로 판정한다(D03·D07)
+NO_WALL = os.environ.get("MONITOR_ARM_NOWALL", "0") == "1"
+
+
+def scene_xml(monitor_kg: float | None = None, no_wall: bool | None = None) -> str:
     s = SCENE.read_text(encoding="utf-8")
-    a = 'size="0.305 0.015 0.18"\n                            mass="5.7"'
-    assert s.count(a) == 1
-    s = s.replace(a, f'size="0.305 0.015 0.18"\n                            mass="{monitor_kg - 0.3:.3f}"')
-    return mujoco.MjModel.from_xml_string(s.replace('file="', f'file="{SCENE.parent}/'))
+    if monitor_kg is not None and abs(monitor_kg - MONITOR_KG) > 1e-9:
+        a = 'size="0.305 0.015 0.18"\n                            mass="5.7"'
+        assert s.count(a) == 1
+        s = s.replace(a, f'size="0.305 0.015 0.18"\n                            mass="{monitor_kg - 0.3:.3f}"')
+    if NO_WALL if no_wall is None else no_wall:
+        for a, b in (('<body name="wall" pos="0 0.44 1.0">', '<body name="wall" pos="0 9.0 1.0">'),
+                     ('<body name="cable_rod" pos="0.45 0.408 0">', '<body name="cable_rod" pos="0.45 9.0 0">')):
+            assert s.count(a) == 1, a
+            s = s.replace(a, b)
+    return s.replace('file="', f'file="{SCENE.parent}/')
+
+
+def load_model(monitor_kg: float | None = None, no_wall: bool | None = None) -> mujoco.MjModel:
+    """monitor_kg를 주면 모니터 패널 질량을 바꾼 장면(610 x 360 x 30 mm 균일판, 관성도 같이 바뀐다). no_wall은 기본 MONITOR_ARM_NOWALL."""
+    return mujoco.MjModel.from_xml_string(scene_xml(monitor_kg, no_wall))
 
 
 def reset_to_key(m: mujoco.MjModel, d: mujoco.MjData, key: str) -> None:
@@ -301,19 +339,19 @@ def tof_cone(m: mujoco.MjModel, d: mujoco.MjData, site: str, self_bodies: set[in
     return best
 
 
-SELF_LINK = ("lower_arm", "j2_hub", "cush_j2", "lift_bar_top", "lift_bar_top_a", "lift_bar_top_b", "lift_bar_bottom", "lift_actuator")
-SELF_HEAD = ("head_arm", "j5_housing", "j5_hub", "head_hub")
+SELF_LINK = ("upper_link", "j3_housing", "cush_elbow", "forearm_link", "j4_housing")
+SELF_HEAD = ("j5_housing", "wrist_block", "cush_wrist")
 
 
 def self_pairs(m: mujoco.MjModel) -> list[tuple[int, int]]:
-    """자기 여유를 재는 짝(v1.4): ① 팔 링크 ↔ 모니터·웹캠, ② 팔 링크 ↔ 머리 팔·J5 하우징·틸트 요크,
-    ③ 머리 팔·J5 하우징 ↔ 모니터 쪽(J6 하우징·VESA 판·패널·웹캠)."""
+    """자기 여유를 재는 짝(v2.0): ① 팔(아래 링크·팔꿈치·위 링크·J4) ↔ 모니터·웹캠, ② 아래 링크·팔꿈치 ↔ 손목(J5·손목 블록),
+    ③ J5 하우징 ↔ 모니터 쪽(VESA 판·패널·웹캠, 손목 블록에 붙은 J6 모듈은 뺌)."""
     link = [m.geom(n).id for n in SELF_LINK]
     head = [m.geom(n).id for n in SELF_HEAD]
     mon_bodies = {m.body("monitor_mount").id, m.body("webcam_unit").id}
     mon = [g for g in range(m.ngeom) if m.geom_bodyid[g] in mon_bodies]
-    return ([(a, b) for a in link for b in mon] + [(a, b) for a in link for b in head]
-            + [(a, b) for a in head if m.geom(a).name in ("head_arm", "j5_housing") for b in mon])
+    return ([(a, b) for a in link for b in mon] + [(a, b) for a in link for b in head if m.geom(a).name not in ("j4_housing", "forearm_link")]
+            + [(a, b) for a in head if m.geom(a).name == "j5_housing" for b in mon if m.geom(b).name != "j6_housing"])  # J6 모듈은 손목 블록에 붙은 구조
 
 
 def self_clearance(m: mujoco.MjModel, d: mujoco.MjData, detail: bool = False):
