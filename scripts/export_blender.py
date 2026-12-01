@@ -22,16 +22,16 @@ import armlib as A
 
 OUT = A.ROOT / "docs" / "blender"
 BODIES = ("arm_base",) + A.ARM_BODIES + ("desk",)
-MODULE = {  # 하우징 geom → 들어 있는 관절 모듈
-    "base_pedestal": "J1 ZeroErr eRob110I V6 1:100 브레이크 포함 (Φ110 x 80.2)",
-    "j2_hub": "J2 Rozum RDrive 60 (Φ63 x 89) + 무여자 브레이크(Φ56 x 25, 추정)",
-    "cush_j3": "충돌 쿠션 PORON 4701-50-15 240 kg/m³ 4.78 mm (J3 하우징 겉)",
-    "cush_j2": "충돌 쿠션 PORON 4701-50-15 240 kg/m³ 4.78 mm (팔꿈치 하우징 겉)",
-    "j3_housing": "J3 ZeroErr eRob110I V6 1:100 브레이크 포함 (Φ110 x 80.2)",
-    "head_post_geom": "J4 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2)",
-    "j5_housing": "J5 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2)",
-    "j6_housing": "J6 ZeroErr eRob70I V5 1:100 브레이크 포함 (Φ70 x 71)",
-    "lift_actuator": "가스 스프링(기계식, 장력 나사 2~10 kg)",
+MODULE = {  # 하우징 geom → 들어 있는 관절 모듈 (v2.0 사진형 수직 다관절)
+    "base_pedestal": "J1 ZeroErr eRob110I V6 1:100 브레이크 포함 (Φ110 x 80.2), 고정 기둥 안",
+    "j2_housing": "J2 어깨 ZeroErr eRob110I V6 1:100 브레이크 포함 (Φ110 x 80.2)",
+    "j3_housing": "J3 팔꿈치 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2)",
+    "j4_housing": "J4 손목 요 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2)",
+    "j5_housing": "J5 손목 피치 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2)",
+    "j6_housing": "J6 피벗 롤 ZeroErr eRob70I V5 1:100 브레이크 포함 (Φ70 x 71)",
+    "cush_elbow": "충돌 쿠션 PORON 4701-50-15 240 kg/m³ 4.78 mm (팔꿈치 하우징 겉)",
+    "cush_wrist": "충돌 쿠션 PORON 4701-50-15 240 kg/m³ 4.78 mm (J5 손목 하우징 겉)",
+    "arm_clamp": "L자 받침 + 책상 뒤 끝 C 클램프(책상 위 점유 145 mm)",
 }
 SEG = 48
 
@@ -147,11 +147,11 @@ def main():
                           "range_deg": np.round(np.degrees(m.jnt_range[jid]), 1).tolist()}
         c = d.site_xpos[m.site("monitor_center").id]
         n = -d.site_xmat[m.site("monitor_center").id].reshape(3, 3)[:, 1]
-        poses[key] = {"joints": joints, "follower_j3b_deg": round(math.degrees(float(d.qpos[A.FOLLOW_DOF])), 2),
+        poses[key] = {"joints": joints,
                       "monitor_center": np.round(c, 4).tolist(), "screen_normal": np.round(n, 4).tolist(),
                       "eye_center": np.round(d.site_xpos[m.site("eye_center").id], 4).tolist(), "obj": f"poses/{key}.obj"}
-    poses["_note"] = ("lean_forward는 숙이기(거북목) 목표까지 가지 않고 벽·자기 여유 한계에서 멈춘 자세다(R-18). "
-                      "J3' 끝판(j3b_follow)은 평행사변형 종속 관절로 항상 −J3다.")
+    poses["_note"] = ("v2.0 사진형 수직 다관절 6축(J1 베이스 요 · J2 어깨 · J3 팔꿈치 · J4 손목 요 · J5 손목 피치 · J6 피벗 롤). "
+                      "lean_forward는 숙이기(거북목) 목표까지 가지 않고 벽·자기 여유 한계에서 멈춘 자세다(R-18).")
     (OUT / "geometry.json").write_text(json.dumps(geo, ensure_ascii=False, indent=1))
     (OUT / "poses.json").write_text(json.dumps(poses, ensure_ascii=False, indent=1))
     print("parts", len(geoms), "→", OUT / "parts", "| poses", list(A.POSES))

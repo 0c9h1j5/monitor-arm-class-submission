@@ -29,12 +29,12 @@ OUT_IMG = A.ROOT / "docs" / "img"
 OUT_MEDIA = A.ROOT / "docs" / "media"
 
 JOINTS = [
-    ("j1_base_yaw", "J1 베이스 선회", (230, 70, 60)),
-    ("j2_elbow_yaw", "J2 팔꿈치 선회", (245, 150, 30)),
-    ("j3_lift_pitch", "J3 평행사변형 높이", (225, 200, 40)),
-    ("j4_swivel_yaw", "J4 머리 스위블", (60, 185, 90)),
-    ("j5_tilt_pitch", "J5 틸트", (60, 140, 235)),
-    ("j6_pivot_roll", "J6 피벗", (165, 90, 220)),
+    ("j1_base_yaw", "J1 베이스 요", (230, 70, 60)),
+    ("j2_shoulder_pitch", "J2 어깨 피치", (245, 150, 30)),
+    ("j3_elbow_pitch", "J3 팔꿈치 피치", (225, 200, 40)),
+    ("j4_wrist_yaw", "J4 손목 요", (60, 185, 90)),
+    ("j5_wrist_pitch", "J5 손목 피치", (60, 140, 235)),
+    ("j6_pivot_roll", "J6 피벗 롤", (165, 90, 220)),
 ]
 
 

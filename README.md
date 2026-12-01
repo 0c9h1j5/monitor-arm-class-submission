@@ -1,6 +1,6 @@
 # 눈높이 자동 맞춤 모니터암
 
-앉기·앞으로 숙이기·기대 눕기·서기처럼 작업 자세가 바뀔 때, 웹캠으로 얼굴·눈 위치를 추적해 데스커형 전동 6관절 모니터암으로 화면의 거리·높이·기울기와 가로·세로 피벗을 자동으로 맞추는 프로젝트다. 데스커 싱글 모니터암처럼 책상 뒤 가운데 클램프에서 아래팔·팔꿈치가 수평으로 돌고, 스프링 평행사변형 윗팔이 높이를 맡는다. 관절마다 모터가 들어간다([개념 설계](docs/concept.md) ④, [D06 1절](docs/D06-architecture.md)). 모니터 위 웹캠이 눈·거리를 맡고, 클램프 기둥 앞면 카메라가 모니터 아래 책상 위 물건을 보면서, 피벗·하강·후진할 때 책상 위 물건과 뒷벽에 부딪히지 않게 한다.
+앉기·앞으로 숙이기·기대 눕기·서기처럼 작업 자세가 바뀔 때, 웹캠으로 얼굴·눈 위치를 추적해 전동 6축 모니터암으로 화면의 거리·높이·기울기와 가로·세로 피벗을 자동으로 맞추는 프로젝트다. **v2.0 확정 구조는 사진형 수직 다관절 V3**다: 책상 뒤 끝에서 50 mm 앞, 왼쪽(x −250 mm)에 L자 받침 클램프, 어깨·팔꿈치 피치(윗팔 450 · 앞팔 300 mm), 모니터에서 100 mm 띄운 손목 3축, 관절마다 브레이크 달린 코봇 관절 모듈([개념 설계](docs/concept.md) ⑤, [D06 0절](docs/D06-architecture.md)). 화면 기준은 '화면 중심 = 눈 높이'이고, 뒷벽이 있을 때와 없을 때를 다 판정한다. 모니터 위 웹캠이 눈·거리를 맡고, 베이스 앞면 카메라가 모니터 아래 책상 위 물건을 보면서, 피벗·하강·후진할 때 책상 위 물건과 뒷벽에 부딪히지 않게 한다. 데스커형 전동 6관절(v0.9~v1.8)은 이력이다.
 
 1. [D01 팀 차터](docs/D01-charter.md)
 2. [D02 문제 정의](docs/D02-problem.md)
@@ -12,7 +12,54 @@
 8. [개발 환경 명세](docs/env.md) — 5일차, 과정 공통
 9. [산출물 목록](docs/register.md) — 작성자·상태·버전
 
-## 데스커형 전동 6관절 시뮬 결과 (D07 v1.6, 지원 하중 2~10 kg)
+## v2.0 사진형 수직 다관절 V3 시뮬 결과 (D07 v2.0, 벽 있음 · 없음, 2~10 kg)
+
+MuJoCo 4.0.1. 모듈은 ZeroErr eRob 브레이크 포함: J1·J2 eRob110I, J3·J4·J5 eRob80I, J6 eRob70I, 어깨 균형 스프링 안(D06 0-3절에 모터만 안과 비교). 벽 있음·없음 결과가 같은 항목은 한 칸에 적었다.
+
+![v2.0 장면 전체](docs/img/scene_overview.png)
+
+| R | 결과 | 값 (기준) |
+|---|---|---|
+| R-01~R-03 | PASS | 0.541~0.614 m, 높이 오차 0.0 mm(R-02 초안: 화면 중심 = 눈 높이), 각도 0.0° |
+| R-04 | PASS | 3/3 |
+| R-05 자세 전환 5초 | **FAIL** | 서기 → 기대 눕기 6.22 s(이동 거리 0.645 m, 직선 상한만으로 5.06 s) |
+| R-06 피벗 8초 | PASS | 4.98~5.00 s |
+| R-07 | PASS | 0.2 mm |
+| R-08 | PASS | 5/5, 불일치 감지·유지 |
+| R-09 정지 버튼 100 ms | 2~6 kg PASS · **8~10 kg FAIL** | 6 kg 최대 99 ms, 8 kg 104~111 ms, 10 kg 114~123 ms (브레이크 체결 33~41 ms 뒤 흔들림) |
+| R-10 | PASS | 책상 최소 96 mm |
+| R-11 | PASS (스프링 +1 kg·10 kg 충돌 J4 20.1 > 20 N·m) | 137 mm/s, 0.49 rad/s, 쿠션 충돌 최대 62 N |
+| R-12 | 판정 불가 | 인식 코드 없음 |
+| R-13 | PASS | 0.906 m |
+| R-14 | PASS | 컵·스피커·상자 3종·카메라 실패 가정 |
+| R-15 | PASS (벽 있음) · 벽 없음은 돌출 −1~+3 mm | 키프레임 최소 83 mm, 경로 80 mm, 후면 ToF 60 mm |
+| R-16 | PASS 2~10 kg | 감지 2~4 ms, 정지 39~65 ms, 되돌림 15 mm |
+| R-17 | PASS | 서기 포함 5자세 하단 3점 이상 |
+| R-18 | PASS | 목표의 23 %에서 멈춤, 경고 4.82 s |
+| R-19 | PASS | 105 mm |
+
+영상: [참고 영상 동작 '대기 → 다가옴 → 복귀'](docs/media/approach_demo.mp4) · [기대기 앞](docs/media/recline_front.mp4) · [기대기 뒷면](docs/media/recline_rear.mp4) · [피벗 뒷면](docs/media/pivot_rear.mp4) · [거북목](docs/media/turtle_warn_front.mp4) · [안전 시연](docs/media/safety_demo.mp4)
+
+다시 돌리기(벽 없음은 앞에 `MONITOR_ARM_NOWALL=1`, 모터만 안은 `MONITOR_ARM_SPRING=none`):
+
+```sh
+uv run --with mujoco==4.0.1 --with numpy python scripts/build_scene_v2.py
+uv run --with mujoco==4.0.1 --with numpy python scripts/solve_keyframes.py
+uv run --with mujoco==4.0.1 --with numpy python scripts/vertical_kin.py
+uv run --with mujoco==4.0.1 --with numpy python scripts/module_sizing_v2.py
+uv run --with mujoco==4.0.1 --with numpy python scripts/check_scene.py
+uv run --with mujoco==4.0.1 --with numpy --with pillow --with imageio --with imageio-ffmpeg python scripts/sim_safety.py
+uv run --with mujoco==4.0.1 --with numpy python scripts/check_cameras.py
+uv run --with mujoco==4.0.1 --with numpy --with pillow --with imageio --with imageio-ffmpeg python scripts/sim_motion.py
+uv run --with mujoco==4.0.1 --with numpy --with pillow --with imageio --with imageio-ffmpeg python scripts/video_motion.py
+uv run --with mujoco==4.0.1 --with numpy python scripts/load_sweep.py      # cushion_check · spring_check · estop_sweep도 같은 방식
+uv run --with mujoco==4.0.1 --with numpy --with pillow python scripts/render_scene.py
+uv run --with mujoco==4.0.1 --with numpy python scripts/export_blender.py
+```
+
+## [이력] 데스커형 전동 6관절 시뮬 결과 (D07 v1.6, 지원 하중 2~10 kg)
+
+> 아래는 v1.8까지의 데스커형 결과다. 그림·영상 파일은 v2.0 장면으로 다시 만들어 숫자와 다를 수 있다. 옛 스크립트는 `scripts/history/`.
 
 MuJoCo 4.0.1 장면에서 판정했다. 팔 1,140 mm, 모듈은 **J1·J3 eRob110I V6**, J2 RDrive 60, J4·J5 eRob80I V6, J6 eRob70I V5(모두 브레이크 포함 구성, 합계 9.32 kg, 견적 약 $12,500 추정)이다. v1.6에서 J1을 올리고 제동 토크를 관절마다 min(연속 정격, R-11 한도)로 묶었다. v1.7에서 정지를 20 ms 확인 시각으로 재고, 충돌 쿠션을 실제 제품 PORON 4701-50-15(240 kg/m³, 4.78 mm)로 바꿔 CFD 범위 양 끝에서 쟀다. 기구·모듈·쿠션은 [D06 1절](docs/D06-architecture.md), 값과 그림은 [D07](docs/D07-scene.md)에 있다.
 
@@ -63,9 +110,7 @@ Blender용 형상·관절각: [docs/blender](docs/blender/README.md) · 팔 길�
 다시 돌리기:
 
 ```sh
-uv run --with mujoco==4.0.1 --with numpy python scripts/desker_kin.py
-uv run --with mujoco==4.0.1 --with numpy python scripts/motor_sizing.py
-uv run --with mujoco==4.0.1 --with numpy python scripts/joint_module_sizing.py
+# 이력(v1.8 장면 필요): scripts/history/desker_kin.py · motor_sizing.py · joint_module_sizing.py
 uv run --with mujoco==4.0.1 --with numpy python scripts/export_blender.py
 uv run --with mujoco==4.0.1 --with numpy python scripts/check_scene.py
 uv run --with mujoco==4.0.1 --with numpy --with pillow --with imageio --with imageio-ffmpeg python scripts/sim_safety.py

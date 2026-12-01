@@ -43,7 +43,7 @@ FAST = {"hz": 1000, "n": 3, "noise": 0.05, "reflex": True, "lock_v": 0.15}  # �
 # 감쇠는 Hunt–Crossley 꼴 p·(1 + α·δ̇), α = 1.5(1−e)/v, v = 0.15 m/s(R-11 최대 속도), 반발 계수 e 0.1~0.6(자료 없음 → 넓게 잡음).
 # δ가 두께에 닿으면 안쪽 강체 하우징이 MuJoCo 접촉으로 닿는다(바닥 닿음).
 CUSHION = {"t": 0.00478, "E": (220e3, 276e3, 388e3), "e": (0.1, 0.3, 0.6), "v_ref": 0.15,
-           "geoms": ("cush_j3", "cush_j2")}
+           "geoms": ("cush_wrist", "cush_elbow")}  # v2.0: J5 손목 하우징 · J3 팔꿈치 하우징
 STEPS_PER_TICK = 10
 FPS = 25
 OUT_IMG = A.ROOT / "docs" / "img"
@@ -135,7 +135,7 @@ class Sim:
         self._cush_cache = {}
         # 스프링 조정 오차(kg). 0이면 gravcomp로 무게를 정확히 뺀 '이상 보상'. ±면 J3에 ∓오차·5.6·cos(q3) N·m를 실제로 건다(scripts/spring_check.py)
         self.spring_err = 0.0
-        self.spring_comp = 0.0  # 제어기가 찾은 스프링 오차 보상 계수 N·m (set_spring으로 정한다)
+        self.spring_comp = 0.0  # 제어기가 찾은 균형 스프링 설정 오차 kg (set_spring으로 정한다, 0이면 보상 없음)
         if video:
             self.r_main = mujoco.Renderer(m, 540, 960)
             self.r_clamp = mujoco.Renderer(m, 216, 384)
@@ -143,12 +143,12 @@ class Sim:
             self.opt.sitegroup[:] = 1
 
     def set_spring(self, err: float):
-        """스프링 조정 오차 err kg를 동역학에 실제 힘으로 넣고, 제어기가 설치 때 찾은 보상(같은 값)을 건다.
-        그 오차는 이제 모터가 실제로 내므로 남는 정지 부하 J3 몫(5.6)은 따로 더하지 않는다."""
+        """균형 스프링 장력 설정 오차 err kg(스프링이 모니터를 err kg 더 들어 올림)를 동역학에 실제 힘으로 넣고,
+        제어기가 설치 때 멈춘 자세 토크 잔차로 찾은 보상(같은 값)을 건다. 그 오차는 이제 모터가 실제로 내므로
+        남는 정지 부하에서 1 kg 오차 몫은 뺀다(v2.0: 모니터 무게 중심에 err·g를 건 J^T F, 어깨·팔꿈치·손목 모두)."""
         self.spring_err = err
-        self.spring_comp = err * A.SPRING_K_PER_KG
-        self.reserve = self.reserve.copy()
-        self.reserve[2] = 0.0
+        self.spring_comp = err
+        self.reserve = np.maximum(self.reserve - A.load_error_max(self.m), 0.0)
         self.servo_cap = 0.95 * np.minimum(A.R11_TAU, A.PEAK) - self.reserve
         self.brake_cap = np.minimum(A.R11_TAU, A.RATED) - self.reserve
         self.m.actuator_forcerange[:, 0] = -self.servo_cap
@@ -264,7 +264,7 @@ class Sim:
     # (eRob70 14-100, eRob80 17-100, eRob90 20-100, eRob110 25-100)으로 고른다. RD60은 호칭이 데이터시트에 없지만 정격 39·최대 54 N·m가
     # CSF-17-100의 평균 토크 한도 39·반복 최대 54 N·m(같은 카탈로그 Table 1)와 같아 17로 본다.
     # 붙잡는 토크 상한은 연속 정격의 1.5배(브레이크 유지 토크 값이 제조사 표에 없어 가정, 견적 때 확인)
-    BRAKE_K = np.array([5.0e4, 1.4e4, 5.0e4, 1.4e4, 1.4e4, 0.61e4])
+    BRAKE_K = np.array([5.0e4, 5.0e4, 1.4e4, 1.4e4, 1.4e4, 0.61e4])  # v2.0: J1·J2 eRob110(25), J3~J5 eRob80(17), J6 eRob70(14)
     BRAKE_HOLD = 1.0  # v1.7: 브레이크가 내는 토크 상한 = 모듈 연속 정격 × 이 값(유지 토크 값이 제조사 표에 없어 정격 이하로 보수적으로)
 
     def _brake_gain(self, tau_b) -> np.ndarray:
@@ -362,14 +362,20 @@ class Sim:
         mujoco.mj_jacSite(m, d, jp, None, m.site("monitor_center").id)
         # 7칸(종속 관절 포함) → 구동 관절 6칸: JC^T로 투영하면 평행사변형 내부 구속력은 빠진다
         tau_exp = A.JC.T @ (de.qfrc_inverse + jp.T @ np.array([0, 0, -0.5 * 9.81]))
+        if self.spring_comp:  # v2.0: 설치 보정으로 아는 균형 스프링 설정 오차 몫은 예상 토크에서 뺀다(제어기가 아는 값)
+            tau_exp = tau_exp - A.load_error_torque(m, d, self.spring_comp)
         tau_c = tau_exp - tau_meas
         # 외력을 접촉 후보점 세 곳(화면 중심·머리 끝판·팔꿈치)에서 각각 추정해 가장 큰 값을 쓴다.
-        # 데스커형은 접힌 자세에서 팔 방향 힘이 관절 토크에 작게 보여, 화면 중심 하나로만 추정하면 놓친다(D07)
-        best = np.linalg.lstsq((jp @ A.JC).T, tau_c, rcond=None)[0]
-        for bname in ("head_post", "j2_link"):
+        # 접힌 팔은 팔 방향 힘이 관절 토크에 작게 보여, 화면 중심 하나로만 추정하면 놓친다(D07)
+        # v2.0: 감쇠 최소제곱 F = (J Jᵀ + λI)⁻¹ J τ, λ = 0.01 m². 지렛대가 0.1 m보다 짧은 방향은 잡음 토크를 큰 힘으로 부풀리지 않게 누른다
+        # (수직 다관절은 손목 근처 점의 야코비안이 나빠 보통 최소제곱이면 1 N·m 잔차가 20~37 N으로 읽혀 잘못 멈췄다)
+        def damped(J):
+            return np.linalg.solve(J @ J.T + 0.01 * np.eye(3), J @ tau_c)
+        best = damped(jp @ A.JC)
+        for bname in ("j5_wrist", "j3_link"):  # v2.0: 손목·팔꿈치
             jb = np.zeros((3, m.nv))
             mujoco.mj_jacBody(m, d, jb, None, m.body(bname).id)
-            Fb = np.linalg.lstsq((jb @ A.JC).T, tau_c, rcond=None)[0]
+            Fb = damped(jb @ A.JC)
             if np.linalg.norm(Fb) > np.linalg.norm(best):
                 best = Fb
         return tau_c, best
@@ -481,20 +487,19 @@ class Sim:
                         self.brake_on(q_br)
                         res.metrics["hold_t0"] = t
                         res.metrics["hold_p0"] = d.site_xpos[m.site("monitor_center").id].copy()
-            # v1.6: 스프링 조정 오차 보상. 제어기는 멈춰 있을 때 J3 토크 잔차로 오차 K_err를 한 번 찾아(설치 보정) K_err·cos(q3)를 늘 보탠다.
-            # 서보 모드는 위치 명령에, 제동 중에는 제동 토크에 더한다(정지 부하 몫 5.6 N·m 안)
-            comp = self.spring_comp * math.cos(d.qpos[A.LIFT_DOF])
-            if comp:
+            # 균형 스프링 설정 오차 보상(v2.0). 제어기는 멈춰 있을 때 토크 잔차로 오차 kg를 한 번 찾아(설치 보정) 그만큼의 모니터 무게 토크를 늘 뺀다.
+            # 서보 모드는 위치 명령에, 제동 중에는 제동 토크에 더한다(정지 부하 몫 안)
+            if self.spring_comp:
+                comp = -A.load_error_torque(m, d, self.spring_comp)
                 if mode in ("estop",) and es is not None and es["q_lock"] is None or (kd_reflex is not None and not braked):
-                    # 제동 토크와 보상의 합을 J3 제동 상한으로 묶는다(정지 부하 몫이 보상으로 실제 쓰이므로 상한은 R-11 60 N·m)
-                    tau_brake[2] = float(np.clip(tau_brake[2] + comp, -self.brake_cap[2], self.brake_cap[2]))
+                    tau_brake[:] = np.clip(tau_brake + comp, -self.brake_cap, self.brake_cap)
                 elif getattr(self, "_gain0", None) is None:
-                    d.ctrl[2] += comp / self.kp[2]
+                    d.ctrl[:] += comp / self.kp
             # 외부 토크: 제동 + 쿠션 접촉력
             d.qfrc_applied[:] = 0
             d.qfrc_applied[A.ACT_DOF] = tau_brake
             if self.spring_err:
-                d.qfrc_applied[A.LIFT_DOF] += -self.spring_err * A.SPRING_K_PER_KG * math.cos(d.qpos[A.LIFT_DOF])
+                d.qfrc_applied[A.ACT_DOF] += A.load_error_torque(m, d, self.spring_err)
             qb = d.qfrc_applied.copy()
             fcush, ncush, strain, cnames = self.cushion_apply(d)
             qfrc_cush = d.qfrc_applied - qb
@@ -658,7 +663,7 @@ class Sim:
                 "t": t, "mode": mode, "phase": traj.phase(t) if mode == "track" else mode,
                 "min_z": A.monitor_min_z(m, d), "roll": pm["roll_deg"], "center": center,
                 "v": float(np.linalg.norm(jp @ d.qvel)), "vz": float((jp @ d.qvel)[2]),
-                "qd_max": float(np.max(np.abs(d.qvel))), "tau": d.actuator_force.copy(),
+                "qd_max": float(np.max(np.abs(d.qvel))), "qd": d.qvel.copy(), "tau": d.actuator_force.copy(),
                 "desk_mm": cl["desk_mm"], "wall_mm": cl["wall_mm"], "max_z": cl["max_z"],
                 "ncon": int(d.ncon) + ncush, "tof_b": tof_b, "tof_r": tof_r, "F": float(np.linalg.norm(F)),
                 "pose_ok": A.pose_ok(pm), "pm": pm,
@@ -939,7 +944,7 @@ def sc_boxes(sim: Sim):
                          f"하강 끝 {res.log[-1]['min_z']:.3f} m · 접촉 {cm['ncon_max']}",
                  zmin >= floor2 - 0.0005 and res.log[-1]["min_z"] >= floor2 - 0.0005 and cm["ncon_max"] == 0))
     res_all.frames += res.frames
-    # ③ 서기: 카메라 가림 → 하단 ToF만
+    # ③ 서기: 베이스 카메라 인식 실패를 가정(카메라 판정 끔) → 하단 ToF만으로 200 mm 상자 위에서 정지(v2.0: 서기 화면이 눈 높이라 420 mm 내림)
     sim.setup("standing")
     qs = A.q6(m.key_qpos[m.key("standing").id])
     ps, Rs = sim.pose_of(qs)
@@ -949,13 +954,13 @@ def sc_boxes(sim: Sim):
     # (서기에서 내려올 때 팔꿈치 하우징이 화면 뒤 (0.06, 0.12) → (0.20, 0.27) m로 쓸고 지나가므로 그 길을 비켜 둔다)
     sim.setup("standing", items={"item_box200": [tof[0] + 0.02, tof[1] - 0.05, A.DESK_Z]})
     vis = A.clamp_visibility(m, sim.d)
-    traj = concat([sim.line(qs, ps + np.array([0, 0, -0.30]), Rs, "descend")])
+    traj = concat([sim.line(qs, ps + np.array([0, 0, -0.42]), Rs, "descend")])
     res = sim.run("box_stand", traj, dict(lookat=[0.0, 0.05, 1.1], dist=1.9, az=150, el=-10),
-                  "③-4 서기, 카메라 가림 → 하단 ToF만으로 200 mm 상자 위에서 정지 (R-14, R-17)", extra=0.6)
+                  "③-4 서기, 카메라 인식 실패 가정 → 하단 ToF만으로 200 mm 상자 위에서 정지 (R-14, R-17)", extra=0.6)
     ev = res.events[0] if res.events else None
     cm = common_metrics(res)
     gap = (res.log[-1]["min_z"] - A.DESK_Z - 0.200) * 1000
-    rows.append(("R-14", f"서기·카메라 가림(하단 {vis['bottom']}/5): 정지 사유 {ev['reason'] if ev else '없음'} · 감지 시 하단 ToF "
+    rows.append(("R-14", f"서기·카메라 인식 실패 가정(하단 {vis['bottom']}/5 보이지만 판정 끔): 정지 사유 {ev['reason'] if ev else '없음'} · 감지 시 하단 ToF "
                          f"{(ev['tof_b'] * 1000 if ev else float('nan')):.0f} mm(기준 ≤ 40) · 정지 후 상자와 {gap:.0f} mm · 접촉 {cm['ncon_max']}",
                  bool(ev) and ev["reason"] == "obj_below" and gap > 0 and cm["ncon_max"] == 0))
     res_all.frames += res.frames
@@ -973,7 +978,9 @@ def sc_rear(sim: Sim):
     # 케이블 막대를 머리 끝판 바로 뒤, 벽에서 50 mm 튀어나온 자리(앞면 y 0.38)에 둔다. 가상 벽 입력에는 없는 물건이라
     # 계획은 모르고, 후면 ToF(60 mm)가 잡아야 한다. 벽 앞 30 mm 케이블은 가상 벽 80 mm만으로 50 mm 넘게 떨어진다(D06 2-3절)
     A.fk(sim.m, sim.d_ik, seg[1][-1])
-    hx = float(sim.d_ik.xpos[sim.m.body("head_post").id][0])
+    # v2.0: 계획 끝에서 가장 뒤(벽 쪽)에 있는 부품의 x 뒤에 둔다(후면 ToF: 팔꿈치·손목·모니터 뒤)
+    cl_end = A.clearances(sim.m, sim.d_ik)
+    hx = float(sim.d_ik.geom_xpos[sim.m.geom(cl_end["wall_geom"]).id][0])
     sim.setup("standing", items={"cable_rod": [hx, 0.388, 0.0]})
     dy = float(np.linalg.norm(seg[2][-1] - seg[2][0]))
     traj = concat([seg])
@@ -997,15 +1004,52 @@ def sc_rear(sim: Sim):
     return res, rows, dy
 
 
-# 충돌 접점(v1.6, R-11·R-16): 쿠션을 넣은 두 하우징이 앞장서는 움직임에 책 더미(상자)를 둔다
+# 충돌 접점(v2.0, R-11·R-16): 쿠션을 넣은 두 하우징이 앞장서는 움직임 앞에 짧은 막대 장애물(25 × 25 × 120 mm, 벽 선반 끝·스탠드 머리 대역)을
+# 그 쿠션 높이에 둔다. 자리는 시작 자세 쿠션 겉에서 움직임 방향 25 mm 앞. 다른 부품이 먼저 닿지 않는지 계획 경로로 확인해 적는다.
 COLLISION_CASES = {
-    # 기대 눕기에서 화면을 왼쪽으로 150 mm: J3 끝판 하우징(쿠션) 옆면이 앞장서 책 더미에 걸린다. 컵·스피커는 오른쪽으로 치움
-    "j3": {"label": "J3 끝판 하우징", "start": "reclined", "move": [-0.15, 0.0, 0.0], "obstacle": [-0.52, -0.095, 0.0],
-           "size": None, "lookat": [-0.40, -0.10, 1.0]},
-    # 서기에서 화면을 100 mm 올림: 팔꿈치 하우징(쿠션)이 −x로 124 mm 움직인다. 막대·아래팔에 안 닿게 낮고 좁은 상자를 팔꿈치 앞 25 mm에
-    "j2": {"label": "팔꿈치 하우징", "start": "standing", "move": [0.0, 0.0, 0.10], "obstacle": "elbow",
-           "size": [0.020, 0.035, 0.050], "lookat": [0.0, 0.10, 0.9]},
+    # 앉기에서 화면을 왼쪽으로 150 mm: 모니터 왼쪽 뒤(화면 면보다 뒤)에 있는 팔꿈치 하우징이 앞장선다
+    "elbow": {"label": "팔꿈치 하우징", "start": "seated", "move": [-0.15, 0.0, 0.0], "lead": "cush_elbow", "lookat": [-0.40, 0.20, 1.20]},
+    # 서기에서 화면을 뒤로 150 mm: 모니터 뒤 위의 손목(J5) 하우징이 가장 뒤라 앞장선다
+    # 막대는 하우징 축 방향으로 30 mm 비켜 둔다: 손목 후면 ToF(시야 27°) 바로 앞이면 ToF가 먼저 60 mm에서 세워 R-16 시험이 안 된다
+    "wrist": {"label": "손목(J5) 하우징", "start": "standing", "move": [0.0, 0.15, 0.0], "lead": "cush_wrist", "lookat": [0.0, 0.25, 1.40], "side": 0.030},
 }
+POLE_HALF = 0.0125
+POLE_HALF_H = 0.060
+
+
+def place_pole(sim: Sim, cs: dict):
+    """막대 장애물 자리: (몸체 위치, 막대 반높이, 계획 경로에서 먼저 닿는 부품 이름)."""
+    m, d = sim.m, sim.d_ik
+    q0 = A.q6(m.key_qpos[m.key(cs["start"]).id])
+    p0, R0 = sim.pose_of(q0)
+    _, Q, _, _ = sim.line(q0, p0 + np.array(cs["move"]), R0, "plan", clip=True)
+    g = m.geom(cs["lead"]).id
+    u = np.array(cs["move"], float)
+    u /= np.linalg.norm(u)
+    A.fk(m, d, Q[0])
+    c0 = d.geom_xpos[g].copy()
+    front = A.geom_extent(m, d, g, u) + 0.025 + POLE_HALF
+    side = np.cross(u, [0, 0, 1.0])
+    pos = c0 - (c0 @ u) * u + front * u + cs.get("side", 0.0) * side
+    body = np.array([pos[0], pos[1], c0[2] - POLE_HALF_H])
+    first = None
+    for q in Q:
+        A.fk(m, d, q)
+        hit = []
+        for gg in A.arm_geoms(m, include_fixed_rotating=True):
+            nm = m.geom(gg).name
+            if nm.startswith("cush_") and gg != g:
+                continue
+            cg = d.geom_xpos[gg]
+            r = float(np.max(m.geom_size[gg])) + POLE_HALF
+            if abs((cg - pos) @ side) > r or abs(cg[2] - c0[2]) > POLE_HALF_H + r:
+                continue
+            if A.geom_extent(m, d, gg, u) >= front - POLE_HALF:
+                hit.append(nm)
+        if hit:
+            first = cs["lead"] if cs["lead"] in hit else hit[0]
+            break
+    return body, POLE_HALF_H, first
 
 
 def r16_stop_limit(kg: float) -> float:
@@ -1013,28 +1057,22 @@ def r16_stop_limit(kg: float) -> float:
     return 110.0 if kg >= 8.0 - 1e-9 else 100.0
 
 
-def _torque_case(sim: Sim, fast, case: str = "j3"):
+def _torque_case(sim: Sim, fast, case: str = "wrist"):
     cs = COLLISION_CASES[case]
     m = sim.m
     gid = m.geom("obstacle_geom").id
     size0, pos0 = m.geom_size[gid].copy(), m.geom_pos[gid].copy()
-    if cs["size"] is not None:
-        m.geom_size[gid] = cs["size"]
-        m.geom_pos[gid] = [0, 0, cs["size"][2]]
     q0 = A.q6(m.key_qpos[m.key(cs["start"]).id])
-    if cs["obstacle"] == "elbow":
-        A.fk(m, sim.d_ik, q0)
-        e = sim.d_ik.xpos[m.body("j2_link").id]
-        r_c = float(m.geom_size[m.geom("cush_j2").id][0])
-        obs = [e[0] - r_c - 0.025 - cs["size"][0], e[1], A.DESK_Z]
-    else:
-        obs = [cs["obstacle"][0], cs["obstacle"][1], A.DESK_Z]
-    sim.setup(cs["start"], items={"test_obstacle": obs, "item_mug": [0.42, -0.10, A.DESK_Z],
+    obs, hh, first = place_pole(sim, cs)
+    m.geom_size[gid] = [POLE_HALF, POLE_HALF, hh]
+    m.geom_pos[gid] = [0, 0, hh]
+    sim.setup(cs["start"], items={"test_obstacle": obs.tolist(), "item_mug": [0.42, -0.10, A.DESK_Z],
                                   "item_speaker": [0.52, -0.15, A.DESK_Z]})
     p0, R0 = sim.pose_of(q0)
     traj = concat([sim.line(q0, p0 + np.array(cs["move"]), R0, "move", clip=True)])
-    res = sim.run("torque" if case == "j3" else f"torque_{case}", traj, dict(lookat=cs["lookat"], dist=1.6, az=150, el=-12),
-                  f"⑤ 옮기다 {cs['label']}(쿠션)이 책 더미에 걸림 → 토크 이상 정지·15 mm 되돌림 (R-16, R-11)", extra=1.2, fast=fast)
+    res = sim.run("torque" if case == "wrist" else f"torque_{case}", traj, dict(lookat=cs["lookat"], dist=1.6, az=150, el=-12),
+                  f"⑤ 옮기다 {cs['label']}(쿠션)이 막대 장애물에 걸림 → 토크 이상 정지·15 mm 되돌림 (R-16, R-11)", extra=1.2, fast=fast)
+    res.metrics["pole_first"] = first
     m.geom_size[gid], m.geom_pos[gid] = size0, pos0
     ev = res.events[0] if res.events else None
     m = sim.m
@@ -1070,13 +1108,13 @@ def _torque_case(sim: Sim, fast, case: str = "j3"):
          hold_s >= 0.5 and hold_drift <= 1.0),
         ("R-16", f"접촉 전 정상 이동 토크 잔차 최대 {max(pre['F_max'], res.metrics.get('F_fast_pre', 0.0)):.1f} N (기준 20 N 미만)",
          max(pre["F_max"], res.metrics.get("F_fast_pre", 0.0)) < 20.0),
-        ("R-11", f"책 더미 충돌({cs['label']}) 접촉력 최대 {res.metrics.get('fc_peak', 0.0):.1f} N · 20 ms 평균 최대 {res.metrics.get('fc_20ms', 0.0):.1f} N (기준 80 N) · "
+        ("R-11", f"장애물 충돌({cs['label']}, 먼저 닿는 부품 {res.metrics.get('pole_first')}) 접촉력 최대 {res.metrics.get('fc_peak', 0.0):.1f} N · 20 ms 평균 최대 {res.metrics.get('fc_20ms', 0.0):.1f} N (기준 80 N) · "
                  f"쿠션 최대 변형률 {res.metrics.get('cush_strain', 0.0) * 100:.0f}% · 접점 {', '.join(res.metrics.get('con_pairs', {}).keys())}",
          res.metrics.get("fc_peak", 0.0) <= R11_FORCE),
     ]
     tj = res.metrics.get("tau_peak", np.zeros(6)) + res.metrics.get("reserve", A.STATIC_RESERVE)
     over = [f"J{i + 1} {tj[i]:.1f}>{R11_TAU[i]:.0f}" for i in range(6) if tj[i] > R11_TAU[i] + 1e-6]
-    rows.append(("R-11", f"책 더미 충돌({cs['label']}) 관절 토크 최대(서보 + 반사 제동 + 정지 부하) {np.round(tj, 1).tolist()} N·m · 한도 {R11_TAU.astype(int).tolist()}"
+    rows.append(("R-11", f"장애물 충돌({cs['label']}, 먼저 닿는 부품 {res.metrics.get('pole_first')}) 관절 토크 최대(서보 + 반사 제동 + 정지 부하) {np.round(tj, 1).tolist()} N·m · 한도 {R11_TAU.astype(int).tolist()}"
                          + (f" 초과: {', '.join(over)}" if over else ""), not over))
     return res, rows
 
@@ -1087,10 +1125,10 @@ def sc_torque(sim: Sim):
     sim.video = False
     _, rows50 = _torque_case(sim, None)
     sim.video = video
-    res, rows = _torque_case(sim, "default")
-    rows = [(r[0], "1 kHz 토크 감지(J3 끝판): " + r[1], r[2]) for r in rows]
+    res, rows = _torque_case(sim, "default", "wrist")
+    rows = [(r[0], "1 kHz 토크 감지(손목): " + r[1], r[2]) for r in rows]
     sim.video = False
-    _, rows2 = _torque_case(sim, "default", "j2")
+    _, rows2 = _torque_case(sim, "default", "elbow")
     sim.video = video
     rows += [(r[0], "1 kHz 토크 감지(팔꿈치): " + r[1], r[2]) for r in rows2]
     rows += [("참고", "이전 50 Hz 감시: " + r[1] + (" (판정 밖)" if not r[2] else ""), True) for r in rows50[:2]]
@@ -1100,10 +1138,13 @@ def sc_torque(sim: Sim):
 def sc_stand2rec(sim: Sim):
     sim.setup("standing")
     q0 = A.q6(sim.m.key_qpos[sim.m.key("standing").id])
+    # v2.0: 서기 → 앉기 화면 → 기대기 두 구간(서기 → 기대기 직선은 두 갈래 모두 책상·벽 여유가 1 mm 모자람, scripts/solve_keyframes.py)
+    pm_, Rm_ = sim.key_pose("seated")
     p1, R1 = sim.key_pose("reclined")
-    traj = concat([sim.line(q0, p1, R1, "move")])
+    s1 = sim.line(q0, pm_, Rm_, "via_seated")
+    traj = concat([s1, sim.line(s1[1][-1], p1, R1, "move")])
     res = sim.run("stand2rec", traj, dict(lookat=[0.0, -0.25, 1.0], dist=2.4, az=150, el=-10),
-                  "⑥ 서기 → 기대 눕기 자세 전환 (R-05, R-14 저속 구간)", extra=1.0, user_switch="reclined")
+                  "⑥ 서기 → (앉기 화면) → 기대 눕기 자세 전환 (R-05, R-14 저속 구간)", extra=1.0, user_switch="reclined")
     cm = common_metrics(res)
     t_ok = None
     for r in res.log:
@@ -1188,10 +1229,12 @@ def sc_stop(sim: Sim):
     q0 = A.q6(m.key_qpos[m.key("seated").id])
     p1, R1 = sim.key_pose("standing")
     cases.append(("앉기→서기 이동 중", concat([sim.line(q0, p1, R1, "move")]), 1.001, "seated", "standing"))
-    # ② 서기 → 기대 눕기 최고 속도 구간
+    # ② 서기 → 기대 눕기 최고 속도 구간(v2.0: 앉기 화면을 거치는 두 구간, sc_stand2rec와 같음)
     q0 = A.q6(m.key_qpos[m.key("standing").id])
     p1, R1 = sim.key_pose("reclined")
-    cases.append(("서기→기대 눕기 이동 중", concat([sim.line(q0, p1, R1, "move")]), 2.001, "standing", "reclined"))
+    pm_, Rm_ = sim.key_pose("seated")
+    s1_ = sim.line(q0, pm_, Rm_, "via_seated")
+    cases.append(("서기→기대 눕기 이동 중", concat([s1_, sim.line(s1_[1][-1], p1, R1, "move")]), 2.001, "standing", "reclined"))
     # ③ 피벗 회전 중 (화면 회전 0.48 rad/s)
     q0 = A.q6(m.key_qpos[m.key("seated").id])
     p0, R0 = sim.pose_of(q0)

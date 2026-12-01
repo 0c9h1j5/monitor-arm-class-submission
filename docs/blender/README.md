@@ -1,4 +1,4 @@
-# Blender용 내보내기 (확정 형상 v1.3)
+# Blender용 내보내기 (확정 형상 v2.0 사진형 수직 다관절 V3)
 
 `scripts/export_blender.py`가 `scenes/monitor_arm.xml`(확정 장면)에서 만든다. 다시 만들기:
 
@@ -15,24 +15,25 @@ uv run --with mujoco==4.0.1 --with numpy python scripts/export_blender.py
 | `geometry.json` | 부품별 종류·치수(`size_m`: 박스는 반 길이 xyz, 원통·캡슐은 반지름·반 높이)·색·들어 있는 모듈, 자세별 월드 위치·쿼터니언(w, x, y, z) |
 | `poses.json` | 자세별 관절각(도·라디안)·관절 범위, 관절축 위치·방향(월드), 모니터 중심, 화면 법선, 사용자 눈 위치 |
 
-자세: `seated`(앉기), `lean_forward`(숙이기 — 거북목 경고 정지 자세, 목표의 42%), `reclined`(기대 눕기), `standing`(서기, 모션데스크 없음), `portrait`(세로 피벗 90°).
+자세: `seated`(앉기), `lean_forward`(숙이기 — 거북목 경고 정지 자세, 목표의 23%), `reclined`(기대 눕기), `standing`(서기, 모션데스크 없음), `portrait`(세로 피벗 90°).
 
-관절 모듈과 하우징(`geometry.json`의 `module`):
+관절 모듈과 하우징(`geometry.json`의 `module`, v2.0):
 
-| 하우징 | 모듈 | 하우징 치수 |
+| 부품 | 모듈·내용 | 치수(반지름·반 높이 또는 반 길이, m) |
 |---|---|---|
-| `base_pedestal` | J1 ZeroErr eRob110I V6 1:100 브레이크 포함(Φ110 × 80.2) | OD 120 × 90 mm (고정 기둥) |
-| `j2_hub` | J2 Rozum RDrive 60(Φ63 × 89) + 무여자 브레이크(Φ56 × 25, 추정) | OD 72 × 120 mm |
-| `j3_housing` | J3 ZeroErr eRob110I V6 1:100 브레이크 포함(Φ110 × 80.2) | OD 116 × 90 mm (가로, 평행사변형 끝판 핀) |
-| `cush_j3`, `cush_j2` | 충돌 쿠션 PORON 4701-50-15 240 kg/m³ 4.78 mm (v1.7) | J3 하우징 겉 OD 126, 팔꿈치 하우징 겉 OD 82 |
-| `head_hub`, `head_arm`, `j4_post` | 머리 팔(J4 축 허브 Φ60부터 224 mm), 고정 기둥 Φ36 | v1.6: 머리 팔이 J4 축까지 이어지고 캡이 바로 붙음 |
-| `lift_bar_top_a`, `lift_bar_top`, `lift_bar_top_b` | 굽은 위 막대(양 끝 핀 +20 mm → 가운데 +10 mm) | v1.6 장면에 반영 |
-| `head_post_geom` | J4 ZeroErr eRob80I V6 1:100 브레이크 포함(Φ80 × 64.2) | OD 92 × 74 mm (세로, 머리 팔 허브 위에 붙음: 끝판 축 위 83~157 mm) |
-| `j5_housing` | J5 ZeroErr eRob80I V6 1:100 브레이크 포함(Φ80 × 64.2) | OD 92 × 74 mm (틸트 축, J6 하우징과 23 mm) |
-| `j6_housing` | J6 ZeroErr eRob70 I 1:100(Φ70 × 71) | OD 80 × 77 mm (VESA 판 뒤, 틸트 축은 VESA 판에서 95 mm) |
-| `lift_actuator` | 가스 스프링 | 평행사변형 막대 사이 |
+| `arm_clamp` | L자 받침 + 책상 뒤 끝 C 클램프(책상 위 점유 145 mm) | box [0.07, 0.08, 0.006] |
+| `base_pedestal` | J1 ZeroErr eRob110I V6 1:100 브레이크 포함 (Φ110 x 80.2), 고정 기둥 안 | cylinder [0.065, 0.0465] |
+| `j2_housing` | J2 어깨 ZeroErr eRob110I V6 1:100 브레이크 포함 (Φ110 x 80.2) | cylinder [0.058, 0.0401] |
+| `j3_housing` | J3 팔꿈치 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2) | cylinder [0.043, 0.0321] |
+| `cush_elbow` | 충돌 쿠션 PORON 4701-50-15 240 kg/m³ 4.78 mm (팔꿈치 하우징 겉) | cylinder [0.0478, 0.0369] |
+| `j4_housing` | J4 손목 요 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2) | cylinder [0.043, 0.0321] |
+| `j5_housing` | J5 손목 피치 ZeroErr eRob80I V6 1:100 브레이크 포함 (Φ80 x 64.2) | cylinder [0.043, 0.0321] |
+| `cush_wrist` | 충돌 쿠션 PORON 4701-50-15 240 kg/m³ 4.78 mm (J5 손목 하우징 겉) | cylinder [0.0478, 0.0369] |
+| `j6_housing` | J6 피벗 롤 ZeroErr eRob70I V5 1:100 브레이크 포함 (Φ70 x 71) | cylinder [0.039, 0.0355] |
 
-v1.6: 머리 팔(`head_arm`, 두께 20 mm)은 J4 축 허브부터 J5까지, 끝판 축 위 73 mm. 위 막대는 실제 굽은 막대 세 토막으로 내보낸다. 렌더(`renders/`)는 다른 작업자 몫이라 이 내보내기와 따로 갱신된다.
+팔 링크: `upper_link`(윗팔 450 mm, 원관 Φ56) · `forearm_link`(앞팔 300 mm, Φ50) · `wrist_block`(손목 띄움 블록). 고정부: `arm_clamp`·`clamp_jaw`·`clamp_screw`(L자 받침 + C-클램프). 데스커형 부품(v1.8)은 지웠다.
+
+**주의.** `scripts/blender_render.py`와 `renders/`는 아직 데스커형(v1.8) 부품 이름을 쓴다. 이 내보내기는 v2.0이라 렌더는 다른 작업자가 새 부품 이름에 맞춰 다시 해야 한다.
 
 **Blender에서 열기.** File → Import → Wavefront (.obj)에서 `poses/seated.obj`를 고르고 **Up Axis = Z, Forward Axis = Y**로 둔다(기본값은 Y 위라 눕는다). 부품별 object 이름이 그대로 들어오니 재질은 이름으로 나눠 주면 된다(하우징은 `*_hub`, `*_housing`, `head_post_geom`, `base_pedestal`). 다섯 자세를 한 파일씩 불러 컬렉션을 나누거나, `parts/*.obj`를 한 번 불러 `geometry.json`의 자세별 위치·쿼터니언으로 키프레임을 걸어 움직이게 할 수 있다(`obj.rotation_mode = 'QUATERNION'`, `obj.rotation_quaternion = (w, x, y, z)`).
 

@@ -25,6 +25,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "scripts" / "history"))  # v2.0: desker_kin은 이력 폴더로 옮김
 import armlib as A  # noqa: E402
 import desker_kin as K  # noqa: E402
 

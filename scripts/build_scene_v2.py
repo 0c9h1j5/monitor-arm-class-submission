@@ -67,7 +67,7 @@ def arm_block(mon: str) -> str:
     # 베이스 앞면 카메라: 기둥 앞면(사용자 쪽) 아래, 모니터 아래 책상 가운데를 본다
     cam_local = np.array([0.0, -0.068, 0.040])
     cam_world = np.array([P["BX"], P["BY"], 0.72]) + cam_local
-    xy = lookat_xyaxes(cam_world, [0.02, -0.02, 0.86])
+    xy = lookat_xyaxes(cam_world, [0.0, 0.0, 0.95])  # 다섯 자세 모두 모니터 하단·그 아래가 보이는 방향(R-17)
     mon = (mon.replace("{MY}", f"{-W:.4f}").replace("{MZ}", f"{-V:.4f}")
            .replace("{J6R}", f"{-math.pi:.4f} {math.pi:.4f}"))
     occ = 0.35 - (P["BY"] - 0.065)
@@ -106,13 +106,13 @@ def arm_block(mon: str) -> str:
           <joint name="j2_shoulder_pitch" type="hinge" axis="1 0 0" range="{-sh:.4f} {sh:.4f}" damping="4.0"/>
           <!-- 아래 링크 L1 = {L1 * 1000:.0f} mm(알루미늄 원관 Φ56, 케이블 안) -->
           <geom name="upper_link" type="capsule" fromto="0 0 0.060 0 0 {L1 - 0.050:.4f}" size="0.028" mass="0.75" material="mat_arm"/>
-          <!-- ToF(후면): 팔꿈치 아래 링크 뒷면(벽 쪽)을 본다. 정지 60 mm (R-15) -->
-          <site name="tof_elbow_rear" pos="0 0.031 {L1 - 0.06:.4f}" zaxis="0 1 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
           <body name="j3_link" pos="0 0 {L1:.4f}" gravcomp="1">
             <joint name="j3_elbow_pitch" type="hinge" axis="1 0 0" range="{-el:.4f} {el:.4f}" damping="3.5"/>
             <!-- J3 팔꿈치: ZeroErr eRob80I V6 1:100 브레이크 포함(Φ80 × 64.2 mm, 1.09 kg). 균형 스프링 안에서 10 kg 남는 토크 약 22 N·m(연속 31 안).
                  eRob90I(Φ90)는 쿠션 겉이 기대기 이동 중 벽 79.6 mm·책상 49.9 mm로 0.4 mm 모자랐다 -->
             <geom name="j3_housing" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="{d80 / 2 + 0.003:.4f} {l80 / 2:.4f}" mass="{m80:.2f}" material="mat_joint"/>
+            <!-- ToF(후면 1): 팔꿈치 하우징 끝 뚜껑에서 피치 축 −x 방향(J1이 −90° 근처라 벽 쪽)을 본다. 정지 60 mm (R-15) -->
+            <site name="tof_elbow_rear" pos="{-(l80 / 2 + 0.008):.4f} 0 0" zaxis="-1 0 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
             <!-- 충돌 쿠션(R-11·R-16): 팔꿈치 하우징 겉 PORON 4701-50-15 4.78 mm(가장 먼저 닿는 곳) -->
             <geom name="cush_elbow" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="{d80 / 2 + 0.003 + CUSH_T:.5f} {l80 / 2 + CUSH_T:.5f}"
                   contype="0" conaffinity="0" mass="0.045" rgba="0.92 0.93 0.94 1"/>
@@ -129,9 +129,11 @@ def arm_block(mon: str) -> str:
                 <!-- 손목 블록(각진 하우징): 손목 중심에서 모니터 뒤 J6 모듈까지 {W * 1000:.0f} mm 띄우고 화면 중심 위 {V * 1000:.0f} mm를 잡는다 -->
                 <geom name="wrist_block" type="box" pos="0 {-(W - 0.04) / 2 - 0.02:.4f} {-V / 2 + 0.02:.4f}" size="0.030 {(W - 0.04) / 2:.4f} {V / 2 + 0.01:.4f}"
                       mass="0.30" material="mat_arm"/>
-                <!-- 충돌 쿠션: 손목 블록 겉(모니터 뒤에서 옆·뒤로 먼저 닿는 곳) -->
-                <geom name="cush_wrist" type="box" pos="0 {-(W - 0.04) / 2 - 0.02:.4f} {-V / 2 + 0.02:.4f}" size="{0.030 + CUSH_T:.5f} {(W - 0.04) / 2 + CUSH_T:.5f} {V / 2 + 0.01 + CUSH_T:.5f}"
-                      contype="0" conaffinity="0" mass="0.02" rgba="0.92 0.93 0.94 1"/>
+                <!-- ToF(후면 2): 손목 하우징 뒤(모니터 반대쪽)를 본다. 서기·세로에서 가장 뒤로 나오는 곳. 정지 60 mm (R-15) -->
+                <site name="tof_wrist_rear" pos="0 0.050 0" zaxis="0 1 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
+                <!-- 충돌 쿠션: J5 손목 하우징 겉 PORON 4701-50-15 4.78 mm(모니터 뒤 위에서 옆·뒤로 먼저 닿는 곳) -->
+                <geom name="cush_wrist" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="{d80 / 2 + 0.003 + CUSH_T:.5f} {l80 / 2 + CUSH_T:.5f}"
+                      contype="0" conaffinity="0" mass="0.03" rgba="0.92 0.93 0.94 1"/>
                 {mon}
               </body>
             </body>
@@ -162,12 +164,13 @@ TAIL = '''  <contact>
     <framepos name="eye_center_pos" objtype="site" objname="eye_center"/>
     <force name="wrist_ft_force" site="wrist_ft"/>
     <torque name="wrist_ft_torque" site="wrist_ft"/>
-    <!-- ToF 5개 (VL53L1X급 가정, 사이트 +Z 방향 광선 1개. 시야 27도 원뿔은 스크립트에서 mj_ray로 샘플) -->
+    <!-- ToF 6개 (VL53L1X급 가정, 사이트 +Z 방향 광선 1개. 시야 27도 원뿔은 스크립트에서 mj_ray로 샘플) -->
     <rangefinder name="tof_bottom_l" site="tof_bottom_l" cutoff="1.3"/>
     <rangefinder name="tof_bottom_r" site="tof_bottom_r" cutoff="1.3"/>
     <rangefinder name="tof_bottom_portrait" site="tof_bottom_portrait" cutoff="1.3"/>
     <rangefinder name="tof_elbow_rear" site="tof_elbow_rear" cutoff="1.3"/>
     <rangefinder name="tof_monitor_rear" site="tof_monitor_rear" cutoff="1.3"/>
+    <rangefinder name="tof_wrist_rear" site="tof_wrist_rear" cutoff="1.3"/>
   </sensor>
   <keyframe>
     <!-- qpos 6칸: j1_base_yaw, j2_shoulder_pitch, j3_elbow_pitch, j4_wrist_yaw, j5_wrist_pitch, j6_pivot_roll.

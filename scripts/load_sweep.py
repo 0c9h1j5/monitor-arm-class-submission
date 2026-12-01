@@ -5,7 +5,7 @@
 
 - R-09: sc_stop 세 누름 시점(앉기 → 서기 1.001 s, 서기 → 기대 눕기 2.001 s, 피벗 회전 3.501 s)의 정지 시간·제동 토크(연속 정격 ∧ R-11)·
   접촉·체결 뒤 흐름. 궤적 전 구간 누름 시점(10 ms 간격)은 scripts/estop_sweep.py가 따로 본다.
-- R-16·R-11: 쿠션 충돌 두 곳(J3 끝판 하우징, 팔꿈치 하우징), 쿠션 재료 대표값. 재료 범위 양 끝은 scripts/cushion_check.py.
+- R-16·R-11: 쿠션 충돌 두 곳(손목 J5 하우징, 팔꿈치 J3 하우징, v2.0), 쿠션 재료 대표값. 재료 범위 양 끝은 scripts/cushion_check.py.
 - R-05·R-10/R-15·R-11·R-14: 서기 → 기대 눕기.  R-06·R-13·R-14·R-10/R-15·R-11·R-16: 세로 피벗.
 - 장면은 gravcomp(제어기 중력 보상)로 무게를 정확히 빼는 '이상 보상' 상태다. 스프링 ±1 kg 오차가 동역학에 들어간 경우는
   scripts/spring_check.py에서 따로 본다.
@@ -37,7 +37,7 @@ def run(kg: float) -> dict:
     rows += [("R-09",) + r[1:] for r in r9 if r[0] == "R-09"]
     stops9 = [(num(r[1], r"아래 시작 ([0-9.]+) ms"), num(r[1], r"확인\(정지\) ([0-9.]+) ms")) for r in r9 if "확인(정지)" in r[1]]
     r16 = {}
-    for case in ("j3", "j2"):
+    for case in ("wrist", "elbow"):
         sim = S.Sim(False, kg)
         _, rr = S._torque_case(sim, "default", case)
         rows += rr
@@ -66,14 +66,14 @@ def run(kg: float) -> dict:
 def main():
     kgs = [float(x) for x in (sys.argv[1] if len(sys.argv) > 1 else "2,4,6,8,10").split(",")]
     print(f"제동 시정수 τ_b {np.round(S.BRAKE['tau_b'] * 1000).astype(int).tolist()} ms · 연속 정격 {A.RATED.tolist()} · R-11 한도 {A.R11_TAU.tolist()} N·m")
-    print("| 모니터 | J1·J2 속도 상한 rad/s | R-09 정지 시작/20 ms 확인 ms (세 시점) | R-16 정지 시작/확인 ms · 되돌림 mm · 접촉력 N (J3 끝판 / 팔꿈치) | R-05 s | R-06 s | "
+    print("| 모니터 | J1·J2 속도 상한 rad/s | R-09 정지 시작/20 ms 확인 ms (세 시점) | R-16 정지 시작/확인 ms · 되돌림 mm · 접촉력 N (손목 / 팔꿈치) | R-05 s | R-06 s | "
           "R-11 관절 토크 최대 N·m (J1~J6) | 요구사항별 |")
     print("|---|---|---|---|---|---|---|---|")
     fails = []
     for kg in kgs:
         r = run(kg)
         req = " ".join(f"{k} {'✓' if all(v) else '✗'}{sum(v)}/{len(v)}" for k, v in sorted(r["by"].items()) if k != "참고")
-        a, b = r["r16"]["j3"], r["r16"]["j2"]
+        a, b = r["r16"]["wrist"], r["r16"]["elbow"]
         print(f"| {kg:.0f} kg | {r['cap']:.2f} | {' · '.join(f'{a:.0f}/{b:.0f}' for a, b in r['stops9'])} | {a[1]:.0f}/{a[0]:.0f} · {a[2]:.1f} · {a[3]:.1f} / "
               f"{b[1]:.0f}/{b[0]:.0f} · {b[2]:.1f} · {b[3]:.1f} | {r['t05']:.2f} | {r['t06']:.2f} | {np.round(r['tau11'], 1).tolist()} | {req} |", flush=True)
         fails += [(kg,) + x for x in r["rows"] if x[0] != "참고" and not x[2]]

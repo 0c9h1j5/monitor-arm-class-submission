@@ -54,9 +54,8 @@
     <camera name="rear_cam" pos="-0.30 1.40 1.62" xyaxes="-0.9341 -0.3569 0 0.1439 -0.3766 0.9152" fovy="50"/>
 
     <!-- 벽 앞 케이블·조명 대역 (R-15): 벽 앞면에서 30 mm 앞(앞면 y = 0.40 m)에 늘어진 케이블. 가상 벽 입력에는 없는 물체 -->
-    <!-- v1.1: 평소엔 책상 오른쪽 뒤(x = 0.45)에 둔다. 데스커형은 모든 자세에서 머리 끝판이 x = -0.36에 있어,
-         그 뒤에 케이블이 있으면 숙이기 자세(끝판 뒤 벽까지 80 mm, 케이블까지 50 mm)에서 후면 ToF가 정지시킨다.
-         뒷벽 시험(sim_safety.py ④)에서만 머리 끝판 바로 뒤로 옮긴다 -->
+    <!-- 평소엔 책상 오른쪽 뒤(x = 0.45)에 둔다(팔은 왼쪽 x = -0.25 클램프라 닿지 않는다).
+         뒷벽 시험(sim_safety.py ④)에서만 계획 끝 자세의 가장 뒤 부품 바로 뒤로 옮긴다. 벽 없는 장면(MONITOR_ARM_NOWALL=1)에서는 벽과 같이 뺀다 -->
     <body name="cable_rod" pos="0.45 0.408 0">
       <geom name="cable_rod_geom" type="cylinder" fromto="0 0 0.80 0 0 1.55" size="0.008" material="mat_cable" group="2"/>
     </body>
@@ -113,7 +112,7 @@
       <!-- 베이스 앞면 카메라(R-17): 기둥 앞면 검은 창 안 렌즈. 모니터 아래·책상 물품을 본다 -->
       <geom name="base_cam_panel" type="box" pos="0 -0.0655 0.040" size="0.035 0.002 0.026" contype="0" conaffinity="0" rgba="0.05 0.05 0.06 1"/>
       <geom name="clamp_cam_lens" type="cylinder" pos="0 -0.0675 0.040" euler="1.5708 0 0" size="0.011 0.0015" contype="0" conaffinity="0" rgba="0.25 0.55 0.95 1"/>
-      <body name="clamp_cam_unit" pos="0.0000 -0.0680 0.0400" xyaxes="-0.6351 -0.7724 0.0000 -0.2125 0.1747 0.9614">
+      <body name="clamp_cam_unit" pos="0.0000 -0.0680 0.0400" xyaxes="-0.6285 -0.7778 0.0000 -0.3958 0.3198 0.8608">
         <camera name="clamp_cam" pos="0 0 0" xyaxes="1 0 0 0 1 0" fovy="75"/>
         <site name="clamp_cam_site" pos="0 0 0" size="0.006" rgba="0.95 0.55 0.12 1"/>
       </body>
@@ -131,13 +130,13 @@
           <joint name="j2_shoulder_pitch" type="hinge" axis="1 0 0" range="-1.9199 1.9199" damping="4.0"/>
           <!-- 아래 링크 L1 = 450 mm(알루미늄 원관 Φ56, 케이블 안) -->
           <geom name="upper_link" type="capsule" fromto="0 0 0.060 0 0 0.4000" size="0.028" mass="0.75" material="mat_arm"/>
-          <!-- ToF(후면): 팔꿈치 아래 링크 뒷면(벽 쪽)을 본다. 정지 60 mm (R-15) -->
-          <site name="tof_elbow_rear" pos="0 0.031 0.3900" zaxis="0 1 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
           <body name="j3_link" pos="0 0 0.4500" gravcomp="1">
             <joint name="j3_elbow_pitch" type="hinge" axis="1 0 0" range="-2.7053 2.7053" damping="3.5"/>
             <!-- J3 팔꿈치: ZeroErr eRob80I V6 1:100 브레이크 포함(Φ80 × 64.2 mm, 1.09 kg). 균형 스프링 안에서 10 kg 남는 토크 약 22 N·m(연속 31 안).
                  eRob90I(Φ90)는 쿠션 겉이 기대기 이동 중 벽 79.6 mm·책상 49.9 mm로 0.4 mm 모자랐다 -->
             <geom name="j3_housing" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="0.0430 0.0321" mass="1.09" material="mat_joint"/>
+            <!-- ToF(후면 1): 팔꿈치 하우징 끝 뚜껑에서 피치 축 −x 방향(J1이 −90° 근처라 벽 쪽)을 본다. 정지 60 mm (R-15) -->
+            <site name="tof_elbow_rear" pos="-0.0401 0 0" zaxis="-1 0 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
             <!-- 충돌 쿠션(R-11·R-16): 팔꿈치 하우징 겉 PORON 4701-50-15 4.78 mm(가장 먼저 닿는 곳) -->
             <geom name="cush_elbow" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="0.04778 0.03688"
                   contype="0" conaffinity="0" mass="0.045" rgba="0.92 0.93 0.94 1"/>
@@ -154,9 +153,11 @@
                 <!-- 손목 블록(각진 하우징): 손목 중심에서 모니터 뒤 J6 모듈까지 100 mm 띄우고 화면 중심 위 80 mm를 잡는다 -->
                 <geom name="wrist_block" type="box" pos="0 -0.0500 -0.0200" size="0.030 0.0300 0.0500"
                       mass="0.30" material="mat_arm"/>
-                <!-- 충돌 쿠션: 손목 블록 겉(모니터 뒤에서 옆·뒤로 먼저 닿는 곳) -->
-                <geom name="cush_wrist" type="box" pos="0 -0.0500 -0.0200" size="0.03478 0.03478 0.05478"
-                      contype="0" conaffinity="0" mass="0.02" rgba="0.92 0.93 0.94 1"/>
+                <!-- ToF(후면 2): 손목 하우징 뒤(모니터 반대쪽)를 본다. 서기·세로에서 가장 뒤로 나오는 곳. 정지 60 mm (R-15) -->
+                <site name="tof_wrist_rear" pos="0 0.050 0" zaxis="0 1 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
+                <!-- 충돌 쿠션: J5 손목 하우징 겉 PORON 4701-50-15 4.78 mm(모니터 뒤 위에서 옆·뒤로 먼저 닿는 곳) -->
+                <geom name="cush_wrist" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="0.04778 0.03688"
+                      contype="0" conaffinity="0" mass="0.03" rgba="0.92 0.93 0.94 1"/>
                 <body name="monitor_mount" pos="0 -0.1000 -0.0800" gravcomp="1">
                       <joint name="j6_pivot_roll" type="hinge" axis="0 1 0" range="-3.1416 3.1416" damping="1.5"/>
                       <geom name="j6_housing" type="cylinder" pos="0 0.0395 0" euler="1.5708 0 0" size="0.039 0.0355" mass="0.88" material="mat_joint"/>
@@ -178,7 +179,7 @@
                       <!-- ToF #3: 세로형일 때 아래로 가는 짧은 변 가운데 (로컬 +X) -->
                       <site name="tof_bottom_portrait" pos="0.307 -0.032 0" zaxis="1 0 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
                       <!-- ToF #5: 모니터 뒷면 VESA 판 아래쪽 가운데, 벽 쪽을 본다. 정지 60 mm (R-15).
-                           데스커형 머리는 VESA 판 바로 뒤가 손목 모터 자리라 아래쪽 가운데에 둔다 -->
+                           VESA 판 바로 뒤는 손목(J6) 모듈 자리라 아래쪽 가운데에 둔다 -->
                       <site name="tof_monitor_rear" pos="0 -0.003 -0.045" zaxis="0 1 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
 
                       <!-- 모니터 상단 웹캠 (가로형 상단, 세로형 전환 시 측면 배치·90도 영상 보정 가정) -->
@@ -306,12 +307,13 @@
     <framepos name="eye_center_pos" objtype="site" objname="eye_center"/>
     <force name="wrist_ft_force" site="wrist_ft"/>
     <torque name="wrist_ft_torque" site="wrist_ft"/>
-    <!-- ToF 5개 (VL53L1X급 가정, 사이트 +Z 방향 광선 1개. 시야 27도 원뿔은 스크립트에서 mj_ray로 샘플) -->
+    <!-- ToF 6개 (VL53L1X급 가정, 사이트 +Z 방향 광선 1개. 시야 27도 원뿔은 스크립트에서 mj_ray로 샘플) -->
     <rangefinder name="tof_bottom_l" site="tof_bottom_l" cutoff="1.3"/>
     <rangefinder name="tof_bottom_r" site="tof_bottom_r" cutoff="1.3"/>
     <rangefinder name="tof_bottom_portrait" site="tof_bottom_portrait" cutoff="1.3"/>
     <rangefinder name="tof_elbow_rear" site="tof_elbow_rear" cutoff="1.3"/>
     <rangefinder name="tof_monitor_rear" site="tof_monitor_rear" cutoff="1.3"/>
+    <rangefinder name="tof_wrist_rear" site="tof_wrist_rear" cutoff="1.3"/>
   </sensor>
   <keyframe>
     <!-- qpos 6칸: j1_base_yaw, j2_shoulder_pitch, j3_elbow_pitch, j4_wrist_yaw, j5_wrist_pitch, j6_pivot_roll.
@@ -322,8 +324,8 @@
          mpos="0 -0.58 1.20  0 -0.58 0.54  0 -0.58 0.50  0 -0.17 0.49  0 -0.58 0.00  0 -0.78 0.45"
          mquat="1 0 0 0  1 0 0 0  0.7071 0.7071 0 0  1 0 0 0  1 0 0 0  1 0 0 0"/>
     <key name="lean_forward"
-         qpos="-1.3833 0.2114 -2.1967 -1.4945 -3.3130 1.1498"
-         ctrl="-1.3833 0.2114 -2.1967 -1.4945 -3.3130 1.1498"
+         qpos="-1.4092 0.2161 -2.1936 -1.5064 -3.2899 1.1594"
+         ctrl="-1.4092 0.2161 -2.1936 -1.5064 -3.2899 1.1594"
          mpos="0 -0.376 1.168  0 -0.58 0.54  0 -0.58 0.50  0 -0.17 0.49  0 -0.58 0.00  0 -0.78 0.45"
          mquat="0.9962 -0.0872 0 0  0.9877 -0.1564 0 0  0.7071 0.7071 0 0  1 0 0 0  1 0 0 0  1 0 0 0"/>
     <key name="reclined"
@@ -332,8 +334,8 @@
          mpos="0 -0.84 0.975  0 -0.47 0.46  0 -0.47 0.46  0 -0.06 0.49  0 -0.54 0.00  0 -0.62 0.45"
          mquat="0.9925 0.1219 0 0  0.9455 0.3256 0 0  0.7071 0.7071 0 0  0.9945 0.1045 0 0  1 0 0 0  0.9455 0.3256 0 0"/>
     <key name="standing"
-         qpos="-1.6197 -0.8663 1.1124 -1.5234 -3.1535 -2.8958"
-         ctrl="-1.6197 -0.8663 1.1124 -1.5234 -3.1535 -2.8958"
+         qpos="-1.6424 0.1410 -1.1123 -1.5304 -3.0825 2.1714"
+         ctrl="-1.6424 0.1410 -1.1123 -1.5304 -3.0825 2.1714"
          mpos="0 -0.60 1.56  0 -0.60 0.90  0 -0.60 0.90  0 -0.60 0.49  -0.68 -0.86 0.00  -0.82 -1.00 0.45"
          mquat="1 0 0 0  1 0 0 0  1 0 0 0  1 0 0 0  0.9239 0 0 -0.3827  0.9239 0 0 -0.3827"/>
     <key name="portrait"

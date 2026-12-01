@@ -1,4 +1,6 @@
-"""D07 장면 v4 정적 확인 코드 (scenes/monitor_arm.xml, 데스커형 전동 6관절).
+"""D07 장면 정적 확인 코드 (scenes/monitor_arm.xml, v2.0 사진형 수직 다관절 6축).
+
+MONITOR_ARM_NOWALL=1이면 뒷벽 없는 장면: 벽 대신 책상 뒤 끝 밖 돌출을 적는다.
 
 5개 키프레임에서 R-01~R-03, R-10(책상 50 mm·가상 벽 80 mm·접촉 0), R-15(가상 벽 80 mm 해),
 R-17(베이스 앞면 카메라에 모니터 하단과 그 아래 책상·물품이 보임, 눈·목은 참고), R-19(고정부 높이 150 mm 이하)를 판정한다.
@@ -42,7 +44,7 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
     pm = A.pose_metrics(m, d)
     cl = A.clearances(m, d)
     ok_pose = A.pose_ok(pm)
-    ok_r10 = cl["desk_mm"] >= 50.0 and cl["wall_mm"] >= 80.0 and d.ncon == 0
+    ok_r10 = cl["desk_mm"] >= 50.0 and (A.NO_WALL or cl["wall_mm"] >= 80.0) and d.ncon == 0
 
     arm = A.arm_body_ids(m)
     tof = {s: A.tof_cone(m, d, s, arm) for s in A.BOTTOM_TOFS + A.REAR_TOFS}
@@ -62,7 +64,7 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
         ok_r17 = len(down) >= 2 and all(np.isfinite(t) and t > A.TOF_BOTTOM_STOP for t in tofs)
         r17_how = f"카메라 가림 → 하단 ToF 2개 {tofs[0] * 1000:.0f}·{tofs[1] * 1000:.0f} mm"
 
-    elbow = d.xpos[m.body("j2_link").id]
+    elbow = d.xpos[m.body("j3_link").id]
     lean = key == "lean_forward"  # v1.3: 숙이기는 거북목 경고 정지 자세(R-18). R-01~R-04 대상이 아니다
     ok = (ok_pose or lean) and ok_r10 and tof_ok
     lean = key == "lean_forward"
@@ -73,8 +75,7 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
         f"각도차 {pm['angle_deg']:.1f}도 ({'참고' if lean else 'R-03'}) | 피벗 {pm['roll_deg']:.0f}도"
     )
     print(
-        f"{'':15s}책상여유 {cl['desk_mm']:.0f} mm · 가상벽 여유 {cl['wall_mm']:.0f} mm({cl['wall_geom']}) · "
-        f"접촉 {d.ncon}건 (R-10, R-15) | 팔꿈치 (x {elbow[0]:.3f}, y {elbow[1]:.3f}) · "
+        f"{'':15s}책상여유 {cl['desk_mm']:.0f} mm · " + (f"뒤 돌출 {cl['protr_mm']:+.0f} mm(벽 없음) · " if A.NO_WALL else f"가상벽 여유 {cl['wall_mm']:.0f} mm({cl['wall_geom']}) · ") + f"접촉 {d.ncon}건 (R-10, R-15) | 팔꿈치 (x {elbow[0]:.3f}, y {elbow[1]:.3f}) · "
         f"자기 여유 {A.self_clearance(m, d) * 1000:.0f} mm(링크·머리·모니터)"
     )
     tof_txt = " ".join(
@@ -92,14 +93,14 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
         sc = A.self_clearance(m, d) * 1000
         record("R-18", f"{key}: 거북목 경고 정지 자세 벽 {cl['wall_mm']:.0f} mm · 자기 {sc:.0f} mm · 접촉 {d.ncon} "
                        f"(참고 거리 {pm['dist_m']:.3f} m · 높이 오차 {pm['height_err_mm']:.1f} mm · 각도 {pm['angle_deg']:.1f}°)",
-               cl["wall_mm"] >= 80.0 and sc >= 5.0 and d.ncon == 0)
+               (A.NO_WALL or cl["wall_mm"] >= 80.0) and sc >= 5.0 and d.ncon == 0)
     else:
         record("R-01", f"{key}: {pm['dist_m']:.3f} m", 0.50 <= pm["dist_m"] <= 0.70)
         record("R-02", f"{key}: {pm['height_err_mm']:.1f} mm", pm["height_err_mm"] <= 15.0)
         record("R-03", f"{key}: {pm['angle_deg']:.1f}°", pm["angle_deg"] <= 10.0)
         if key != "portrait":
             record("R-04", f"{key}: R-01~R-03 {'모두 통과' if ok_pose else '실패'}", ok_pose)
-    record("R-10/R-15", f"{key}: 책상 {cl['desk_mm']:.0f} mm · 가상벽 {cl['wall_mm']:.0f} mm · 접촉 {d.ncon}", ok_r10)
+    record("R-10/R-15", f"{key}: 책상 {cl['desk_mm']:.0f} mm · " + (f"뒤 돌출 {cl['protr_mm']:+.0f} mm" if A.NO_WALL else f"가상벽 {cl['wall_mm']:.0f} mm") + f" · 접촉 {d.ncon}", ok_r10)
     record("R-17", f"{key}: 하단 {vis['bottom']}/{vis['bottom_n']} · 아래 {vis['below']}/{vis['bottom_n']}"
                    + ("" if r17_how == "카메라" else f" ({r17_how})"), ok_r17)
     return ok and ok_r17
@@ -110,14 +111,14 @@ def check_fixed_height(m: mujoco.MjModel) -> bool:
     mujoco.mj_forward(m, d)
     up = np.array([0, 0, 1.0])
     core = max(A.geom_extent(m, d, m.geom(n).id, up) for n in ("arm_clamp", "base_pedestal"))
-    extra_names = ("base_housing", "base_cam_panel")
+    extra_names = ("base_cam_panel", "clamp_cam_lens")
     extra = max(A.geom_extent(m, d, m.geom(n).id, up) for n in extra_names)
     h_core = (core - A.DESK_Z) * 1000
     h_all = (max(core, extra) - A.DESK_Z) * 1000
     ok = h_core <= 150 and h_all <= 150
     print(
-        f"[R-19 고정부 ] {'PASS' if ok else 'FAIL'} | 클램프+받침 {h_core:.0f} mm · "
-        f"베이스 하우징·카메라 패널 포함 {h_all:.0f} mm (기준 150 mm)"
+        f"[R-19 고정부 ] {'PASS' if ok else 'FAIL'} | L자 받침+고정 기둥 {h_core:.0f} mm · "
+        f"카메라 창 포함 {h_all:.0f} mm (기준 150 mm)"
     )
     return record("R-19", f"클램프+받침 {h_core:.0f} mm, 카메라 포함 {h_all:.0f} mm", ok)
 
@@ -138,8 +139,8 @@ def main() -> None:
     print(f"구동부 질량 합 {moving_mass} kg (모니터+VESA {monitor_mass} kg)")
     print(f"ToF {len(rf)}개 {rf}")
     print(f"관절 토크 센서 {len(tq)}개 {tq}")
-    assert m.nu == 6 and m.njnt == 7 and m.neq == 1, "데스커형 6관절(구동 6 + 평행사변형 종속 1) 구성이 아님"
-    ok = record("센서", f"카메라 {m.ncam} · ToF {len(rf)} · 토크 {len(tq)}", {"webcam", "clamp_cam"} <= {m.camera(i).name for i in range(m.ncam)} and len(rf) == 5 and len(tq) == 6)
+    assert m.nu == 6 and m.njnt == 6 and m.neq == 0, "v2.0 수직 다관절 6축(구동 6, 종속 관절 없음) 구성이 아님"
+    ok = record("센서", f"카메라 {m.ncam} · ToF {len(rf)} · 토크 {len(tq)}", {"webcam", "clamp_cam"} <= {m.camera(i).name for i in range(m.ncam)} and len(rf) == 6 and len(tq) == 6)
 
     seg_r = mujoco.Renderer(m, 720, 1280)
     seg_r.enable_segmentation_rendering()

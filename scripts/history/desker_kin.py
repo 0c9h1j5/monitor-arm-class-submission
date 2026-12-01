@@ -1,4 +1,6 @@
-"""데스커형 전동 6관절 기구학: 표준 DH 표, 정기구학, 닫힌 해 역기구학, MuJoCo 장면과 대조.
+"""[이력 v1.8 데스커형 장면용] v2.0 사진형 수직 다관절 장면·armlib과는 맞지 않는다. 지금 판정은 vertical_kin.py · module_sizing_v2.py.
+
+데스커형 전동 6관절 기구학: 표준 DH 표, 정기구학, 닫힌 해 역기구학, MuJoCo 장면과 대조.
 
 관절: J1 베이스 yaw, J2 팔꿈치 yaw, J3 평행사변형 pitch(+ 끝판 종속 관절 -J3), J4 스위블 yaw, J5 틸트 pitch, J6 피벗 roll.
 치수는 장면(scenes/monitor_arm.xml)에서 읽는다.

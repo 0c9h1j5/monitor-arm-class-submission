@@ -5,7 +5,7 @@
 고르는 법:
   - 앉기: 통과하는 서로 다른 해 중 앉기 → 기대기 직선 이동(40등분, 연속 해)이 끝까지 되고, 그다음 숙이기를 가장 많이 따라가는 해.
   - 숙이기(거북목 경고, R-18): 앉기에서 숙이기 목표로 1 %씩 따라가다 여유(추종 몫 3 mm 더)를 못 지키는 점 바로 앞에서 멈춘 자세.
-  - 기대기: 앉기 → 기대기 이동의 끝 자세. 서기: 여유가 가장 큰 해. 세로: J1~J5가 앉기와 가장 가까운 해.
+  - 기대기: 앉기 → 기대기 이동의 끝 자세. 서기: 서기 → 앉기 이동이 앉기 키프레임으로 이어지는 해 중 여유 최대(R-05는 앉기 화면을 거쳐 기대기로). 세로: J1~J5가 앉기와 가장 가까운 해.
 결과: 키프레임 qpos·ctrl, scenes/lean_hold.json.
 
 실행 예:
@@ -93,8 +93,17 @@ def main():
     pick = {"seated": q_seat, "reclined": path[-1] if len(path) == 41 else max(solutions(m, "reclined"), key=lambda o: o[1])[0]}
     pick["lean_forward"] = lean[-1] if lean else q_seat
     frac = max(jl, 0) / 100
+    # 서기: 서기 → 앉기 화면 직선 이동이 끝까지 되고 그 끝이 앉기 키프레임과 같은 해(같은 갈래) 중 여유가 가장 큰 것.
+    # R-05(서기 → 기대기)는 서기 → 앉기 화면 → 기대기 두 구간으로 간다(서기 → 기대기 직선은 두 갈래 모두 책상·벽 1 mm 모자람)
     stand = [o for o in solutions(m, "standing") if o[1] >= 0]
-    pick["standing"] = (stand[0][0] if stand else solutions(m, "standing")[0][0])
+    to_seat = [slerp_target("standing", "seated", k / 40) for k in range(41)]
+    good = []
+    for o in stand:
+        j, qs = chain(m, d, "seated", to_seat, o[0])
+        if j == 40 and np.abs(qs[-1] - q_seat).max() < 0.05:
+            good.append(o)
+    print(f"서기 해 {len(stand)}개 중 서기 → 앉기 이동이 앉기 키프레임으로 이어지는 해 {len(good)}개")
+    pick["standing"] = (good or stand or solutions(m, "standing"))[0][0]
     port = [o for o in solutions(m, "portrait") if o[1] >= 0] or solutions(m, "portrait")
     pick["portrait"] = min(port, key=lambda o: np.abs(o[0][:5] - q_seat[:5]).max() - 0.001 * o[1])[0]
     s = open(A.SCENE, encoding="utf-8").read()

@@ -16,6 +16,7 @@ SCENE = ROOT / "scenes" / "monitor_arm.xml"
 
 DESK_Z = 0.72
 WALL_Y = 0.43  # 실제 벽 앞면. 설치 때 입력한 가상 벽도 같은 값으로 둔다(R-15)
+DESK_BACK_Y = 0.35  # 책상 뒤 끝
 VWALL_MARGIN = 0.080  # R-15 경로 여유
 DESK_MARGIN = 0.050  # R-10 책상 여유
 SAFE_LOW_Z = DESK_Z + 0.180  # 책상 물품 기준선 0.90 m (R-13, R-14)
@@ -34,7 +35,7 @@ ARM_BODIES = ("j1_link", "j2_link", "j3_link", "j4_wrist", "j5_wrist", "monitor_
 # 제자리에서만 도는 베이스 쪽 부품(턴테이블·어깨 요크·어깨 모듈). 경로 점이 아니라 R-15 경로 판정에서 빼고 따로 적는다
 FIXED_ROTATING_GEOMS = ("j1_hub", "shoulder_yoke", "j2_housing")
 BOTTOM_TOFS = ("tof_bottom_l", "tof_bottom_r", "tof_bottom_portrait")
-REAR_TOFS = ("tof_elbow_rear", "tof_monitor_rear")
+REAR_TOFS = ("tof_elbow_rear", "tof_monitor_rear", "tof_wrist_rear")
 JOINT_NAMES = ("j1_base_yaw", "j2_shoulder_pitch", "j3_elbow_pitch", "j4_wrist_yaw", "j5_wrist_pitch", "j6_pivot_roll")
 # 관절 모듈 (v2.0, D06 1-3절, ZeroErr 파라미터표, 모두 브레이크 포함 1:100):
 # J1·J2 eRob110I V6, J3·J4·J5 eRob80I V6, J6 eRob70I V5 (어깨 균형 스프링 안. 모터만 안은 D06 1-3절 표)
@@ -43,6 +44,9 @@ PEAK = np.array([204.0, 204.0, 70.0, 70.0, 70.0, 36.0])  # 가감속(시작·정
 MOMENTARY = np.array([369.0, 369.0, 143.0, 143.0, 143.0, 70.0])  # 순간 최대
 # D03 R-11 관절 토크 한도: 베이스·팔꿈치 45, 어깨 60, 손목 3축 20 N·m (v2.0: J1 베이스 · J2 어깨 · J3 팔꿈치 · J4~J6 손목)
 R11_TAU = np.array([45.0, 60.0, 45.0, 20.0, 20.0, 20.0])
+# 참고 실험용: MONITOR_ARM_R11_WRIST=30이면 손목 3축 한도를 바꿔 본다(v2.0 주인 결정 대기, 기본 20 그대로)
+if os.environ.get("MONITOR_ARM_R11_WRIST"):
+    R11_TAU[3:6] = float(os.environ["MONITOR_ARM_R11_WRIST"])
 R11_FORCE = 80.0  # D03 R-11 말단 접촉력 N
 # 기준(6 kg, 균형 스프링 있음) 남는 정지 부하 참고값. 하중·스프링 안별 값은 static_reserve(m)으로 계산한다
 STATIC_RESERVE = np.array([0.0, 12.0, 10.0, 8.0, 8.0, 0.3])
@@ -55,13 +59,13 @@ JC = np.eye(6)
 
 
 def q7(q):
-    """구동 6칸 → qpos(v2.0은 같다)."""
-    return np.asarray(q, float)
+    """구동 6칸 → qpos(v2.0은 같다). 늘 복사본을 돌려준다(d.qpos를 그대로 넘기면 나중에 같이 바뀐다)."""
+    return np.array(q, float)
 
 
 def q6(q):
-    q = np.asarray(q, float)
-    return q
+    """qpos → 구동 6칸 복사본."""
+    return np.array(q, float)
 
 
 def act_range(m):
@@ -82,14 +86,26 @@ MONITOR_KG = 6.0  # 기준 모니터(패널 5.7 + VESA 판 0.3 kg). 지원 범�
 _RESERVE_CACHE: dict = {}
 
 
-def workspace_samples(m: mujoco.MjModel, n: int = 1500, seed: int = 3) -> np.ndarray:
-    """정지 부하를 잴 작업 공간 자세: 키프레임 + 관절 범위 임의 자세 중 화면 중심이 책상 위 작업 공간(z 0.85~1.70 m, y −0.45~0.35 m)인 것."""
+def workspace_samples(m: mujoco.MjModel, n: int = 300, seed: int = 3) -> np.ndarray:
+    """정지 부하·관성을 잴 작업 자세(v2.0): 키프레임 5개 + 키프레임 쌍 사이 관절 직선(10등분) + 그 둘레 ±0.1 rad 흔든 자세 n개.
+    키프레임이 아직 없으면 관절 범위 임의 자세 중 화면 중심이 책상 위 작업 공간(z 0.85~1.70 m, y −0.45~0.35 m)인 것."""
+    rng = np.random.default_rng(seed)
+    keys = [m.key_qpos[i][ACT_DOF].copy() for i in range(m.nkey) if np.any(m.key_qpos[i])]
+    if len(keys) >= 2:
+        out = list(keys)
+        for a in range(len(keys)):
+            for b in range(a + 1, len(keys)):
+                out += [keys[a] + (keys[b] - keys[a]) * k / 10 for k in range(1, 10)]
+        base = np.array(out)
+        r = act_range(m)
+        jit = base[rng.integers(0, len(base), n)] + rng.normal(0, 0.1, (n, 6))
+        jit = np.clip(jit, r[:, 0], r[:, 1])
+        return np.vstack([base, jit])
     d = mujoco.MjData(m)
     r = act_range(m)
-    rng = np.random.default_rng(seed)
-    out = [m.key_qpos[i][ACT_DOF].copy() for i in range(m.nkey) if np.any(m.key_qpos[i])]
+    out = []
     sid = m.site("monitor_center").id
-    for _ in range(n):
+    for _ in range(1500):
         q = r[:, 0] + (r[:, 1] - r[:, 0]) * rng.random(6)
         d.qpos[:] = q7(q)
         mujoco.mj_kinematics(m, d)
@@ -104,6 +120,24 @@ def load_error_torque(m: mujoco.MjModel, d: mujoco.MjData, dkg: float = 1.0) -> 
     jp = np.zeros((3, m.nv))
     mujoco.mj_jacSubtreeCom(m, d, jp, m.body("monitor_mount").id)
     return (jp.T @ np.array([0.0, 0.0, 9.81 * dkg]))[ACT_DOF]
+
+
+_ERR_CACHE: dict = {}
+
+
+def load_error_max(m: mujoco.MjModel) -> np.ndarray:
+    """작업 공간에서 모니터 1 kg 오차(균형 스프링 장력 설정 오차)가 만드는 관절 정지 토크 최대."""
+    key = round(float(m.body_subtreemass[m.body("monitor_mount").id]), 4)
+    if key not in _ERR_CACHE:
+        d = mujoco.MjData(m)
+        E = []
+        for q in workspace_samples(m):
+            d.qpos[:] = q7(q)
+            mujoco.mj_kinematics(m, d)
+            mujoco.mj_comPos(m, d)
+            E.append(np.abs(load_error_torque(m, d)))
+        _ERR_CACHE[key] = np.array(E).max(0)
+    return _ERR_CACHE[key]
 
 
 def static_reserve(m: mujoco.MjModel, mode: str | None = None) -> np.ndarray:
@@ -248,7 +282,9 @@ def clearances(m: mujoco.MjModel, d: mujoco.MjData) -> dict:
         if y > max_y:
             max_y, max_y_name = y, m.geom(g).name
     fixed_y = max(geom_extent(m, d, m.geom(n).id, back) for n in FIXED_ROTATING_GEOMS)
+    all_y = max(max_y, fixed_y)
     return {
+        "protr_mm": (all_y - DESK_BACK_Y) * 1000.0,  # 책상 뒤 끝 밖으로 나간 거리(벽 없을 때, 베이스 포함)
         "desk_mm": (min_z - DESK_Z) * 1000.0,
         "monitor_desk_mm": (monitor_min_z(m, d) - DESK_Z) * 1000.0,
         "wall_mm": (WALL_Y - max_y) * 1000.0,
@@ -266,23 +302,15 @@ def monitor_world_roll_deg(m, d) -> float:
 
 
 def pose_metrics(m: mujoco.MjModel, d: mujoco.MjData) -> dict:
-    """R-01 거리, R-02 기준 높이 오차, R-03 각도차 (check_scene v3과 같은 정의)."""
+    """R-01 거리, R-02 화면 중심 높이 − 눈 높이, R-03 화면 법선과 눈 방향 각도차."""
     eye = d.site_xpos[m.site("eye_center").id].copy()
     center = d.site_xpos[m.site("monitor_center").id].copy()
     roll = monitor_world_roll_deg(m, d)
     portrait = roll > 45.0
     dist = float(np.linalg.norm(eye - center))
-    max_z = float(monitor_corners(m, d)[:, 2].max())
-    if portrait:
-        target_z, meas_z, label = float(eye[2]), max_z - 0.61 / 3.0, "상단1/3"
-    else:
-        head = d.xmat[m.body("user_head").id].reshape(3, 3)
-        gaze = head[:, 1]
-        if gaze[2] > 0.05:
-            target_z = float(eye[2] + (center[1] - eye[1]) * (gaze[2] / gaze[1]))
-        else:
-            target_z = float(eye[2])
-        meas_z, label = float(d.site_xpos[m.site("monitor_top").id][2]), "상단"
+    # v2.0 R-02(초안, 주인 결정 2026-12-01): 화면 정중앙 높이 = 눈 높이(가로·세로 모두, ±15 mm).
+    # 예전(v1.x)은 가로는 상단을 시선 높이에, 세로는 상단 1/3을 눈 높이에 맞췄다
+    target_z, meas_z, label = float(eye[2]), float(center[2]), "화면 중심"
     sm = d.site_xmat[m.site("monitor_center").id].reshape(3, 3)
     normal = -sm[:, 1]
     to_eye = (eye - center) / np.linalg.norm(eye - center)
