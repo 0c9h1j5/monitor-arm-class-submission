@@ -221,6 +221,8 @@ R-08 3/5(standing·portrait 100회 중 1회 잘못 보류) · 시야 이탈·불
 
 (출력은 줄였다. 전체는 스크립트를 돌리면 나온다.)
 
+(5일차 제출 당시 기록) PASS/FAIL 기준은 `src/judge.py`(D03 기준)에 있고, 판정 시험은 `tests/test_judge.py`다([D04](D04-traceability.md)). v2.2부터 R-09 하중·이동별 정지 기준도 `src/judge.py`에 있다.
+
 ## 4. 요구사항별 결과
 
 자세 순서는 `seated` · `lean_forward` · `reclined` · `standing` · `portrait`다.

@@ -14,7 +14,14 @@ from __future__ import annotations
 import mujoco
 import numpy as np
 
+import sys
+from pathlib import Path
+
 import armlib as A
+
+# 판정 기준(D03 숫자)은 src/judge.py에 둔다(5일차). 여기서는 재고, PASS/FAIL은 judge로 낸다.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+import judge  # noqa: E402
 
 RESULTS: list[tuple[str, str, bool]] = []
 
@@ -43,8 +50,10 @@ def check_pose(m: mujoco.MjModel, key: str, seg_renderer) -> bool:
 
     pm = A.pose_metrics(m, d)
     cl = A.clearances(m, d)
-    ok_pose = A.pose_ok(pm)
-    ok_r10 = cl["desk_mm"] >= 50.0 and (A.NO_WALL or cl["wall_mm"] >= 80.0) and d.ncon == 0
+    jr = judge.judge_pose(dict(dist_m=pm["dist_m"], height_err_mm=pm["height_err_mm"], angle_deg=pm["angle_deg"],
+                               desk_clear_mm=cl["desk_mm"], wall_clear_mm=(1e9 if A.NO_WALL else cl["wall_mm"]), contacts=int(d.ncon)))
+    ok_pose = jr["R-01"] and jr["R-02"] and jr["R-03"]
+    ok_r10 = jr["R-10"] and jr["R-15"]
 
     arm = A.arm_body_ids(m)
     tof = {s: A.tof_cone(m, d, s, arm) for s in A.BOTTOM_TOFS + A.REAR_TOFS}
@@ -115,7 +124,7 @@ def check_fixed_height(m: mujoco.MjModel) -> bool:
     extra = max(A.geom_extent(m, d, m.geom(n).id, up) for n in extra_names)
     h_core = (core - A.DESK_Z) * 1000
     h_all = (max(core, extra) - A.DESK_Z) * 1000
-    ok = h_core <= 150 and h_all <= 150
+    ok = judge.judge_r19(max(core, extra) - A.DESK_Z)
     print(
         f"[R-19 고정부 ] {'PASS' if ok else 'FAIL'} | L자 받침+고정 기둥 {h_core:.0f} mm · "
         f"카메라 창 포함 {h_all:.0f} mm (기준 150 mm)"
