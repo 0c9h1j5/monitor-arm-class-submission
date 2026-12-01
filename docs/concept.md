@@ -15,6 +15,10 @@
 
 ## 2. 형태 후보 비교
 
+![세 형태 후보 컨셉 그림: 왼쪽 ① 수직 다관절 6축, 가운데 ② 기둥 승강 + 수평 팔, 오른쪽 ③ 스프링 암 + 모터](img/concept_candidates.png)
+
+왼쪽부터 ①(파랑) 수직 다관절 6축, ②(초록) 기둥 승강 + 수평 2링크, ③(주황) 스프링 암 + 모터. 아래 5절 프롬프트로 만든 컨셉 그림이다.
+
 | 후보 | 장점 | 단점 | 요구사항을 만족하나 | R-19 고정부 ≤ 150 mm |
 |---|---|---|---|---|
 | ① C-클램프 + 수직 다관절 6축 (RRRRRR, CyboPal ONE 방식) | 높이·앞뒤·방향 6개를 따로 움직인다. 같은 화면 자세에 팔 모양이 여러 개라 팔꿈치를 벽에서 먼 쪽으로 뺄 수 있다. 책상 위에 서 있는 기둥이 없다. 장면 v3에서 5개 자세 통과 | 어깨·팔꿈치가 모니터 무게를 모터로 받쳐 정전 때 브레이크가 꼭 필요하다. 역기구학 해 고르기가 복잡하다. 벽 여유가 최소 102 mm로 ②보다 빠듯하다 | R-01 예, R-02 예, R-03 예, R-04 예, R-06 예, R-09 불확실(브레이크 필요), R-10 예, R-13 예, R-15 예 | 예 (받침 최고점 75 mm) |
@@ -44,6 +48,6 @@ R-09는 ①에서 브레이크로 막는 문제라 형태를 바꿀 이유까지
 
 위 위험은 D05 위험 목록이 생기면 옮긴다. 아직 D05 파일이 없어 여기 먼저 적었다.
 
-## 5. 그림이 필요하면 (Gemini 프롬프트)
+## 5. 컨셉 그림 프롬프트 (Gemini)
 
 > Three side-by-side concept sketches of an automatic monitor arm on the same office desk pushed against a wall, each holding a 27-inch monitor in front of a seated person. Left: a 6-axis articulated robot arm starting from a C-clamp at the rear-right desk corner, with shoulder, elbow and a 3-axis wrist, no vertical pole. Middle: a C-clamp with a tall vertical lifting column, a horizontal two-link arm on top of the column, and a small 2-axis wrist. Right: an ordinary gas-spring monitor arm with three small motors added at the lifting joint, the tilt joint and the rotation joint. Same camera angle for all three, 3/4 view from the front-right, light grey line art with one accent color per candidate, white background, no text, no logos.
