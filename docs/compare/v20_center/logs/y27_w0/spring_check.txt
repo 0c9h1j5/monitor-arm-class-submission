@@ -1,0 +1,17 @@
+| 모니터 | 스프링 오차 | R-09 | R-16·R-11 (손목) | R-05 | R-06 | 판정 |
+|---|---|---|---|---|---|---|
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/spring_check.py", line 51, in <module>
+    main()
+    ~~~~^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/spring_check.py", line 30, in main
+    _, rows = fn(sim)
+              ~~^^^^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/sim_safety.py", line 1237, in sc_stop
+    cases.append(("서기→기대 눕기 이동 중", concat([s1_, sim.line(s1_[1][-1], p1, R1, "move")]), 2.001, "standing", "reclined"))
+                                                         ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/sim_safety.py", line 319, in line
+    assert err < 1e-3, f"{name}: 역기구학 오차 {err:.2e}"
+           ^^^^^^^^^^
+AssertionError: move: 역기구학 오차 5.65e-01
+EXIT 1

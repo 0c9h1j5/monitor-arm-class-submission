@@ -1,0 +1,20 @@
+제동 시정수 τ_b [35, 28, 28, 28, 28, 55] ms · 연속 정격 [87.0, 87.0, 31.0, 31.0, 31.0, 10.0] · R-11 한도 [45.0, 60.0, 45.0, 20.0, 20.0, 20.0] N·m
+| 모니터 | J1·J2 속도 상한 rad/s | R-09 정지 시작/20 ms 확인 ms (세 시점) | R-16 정지 시작/확인 ms · 되돌림 mm · 접촉력 N (손목 / 팔꿈치) | R-05 s | R-06 s | R-11 관절 토크 최대 N·m (J1~J6) | 요구사항별 |
+|---|---|---|---|---|---|---|---|
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/load_sweep.py", line 89, in <module>
+    main()
+    ~~~~^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/load_sweep.py", line 74, in main
+    r = run(kg)
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/load_sweep.py", line 36, in run
+    _, r9 = S.sc_stop(sim)
+            ~~~~~~~~~^^^^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/sim_safety.py", line 1237, in sc_stop
+    cases.append(("서기→기대 눕기 이동 중", concat([s1_, sim.line(s1_[1][-1], p1, R1, "move")]), 2.001, "standing", "reclined"))
+                                                         ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/sim_safety.py", line 319, in line
+    assert err < 1e-3, f"{name}: 역기구학 오차 {err:.2e}"
+           ^^^^^^^^^^
+AssertionError: move: 역기구학 오차 5.65e-01
+EXIT 1

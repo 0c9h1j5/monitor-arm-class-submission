@@ -1,0 +1,38 @@
+모델: monitor_arm.xml (MuJoCo 4.0.1)
+관절 6개 ['j1_base_yaw', 'j2_shoulder_pitch', 'j3_elbow_pitch', 'j4_wrist_yaw', 'j5_wrist_pitch', 'j6_pivot_roll'], 액추에이터 6개, 카메라 4개 ['demo_cam', 'rear_cam', 'clamp_cam', 'webcam']
+구동부 질량 합 15.255 kg (모니터+VESA 6.88 kg)
+ToF 6개 ['tof_bottom_l', 'tof_bottom_r', 'tof_bottom_portrait', 'tof_elbow_rear', 'tof_monitor_rear', 'tof_wrist_rear']
+관절 토크 센서 6개 ['j1_base_yaw_torque', 'j2_shoulder_pitch_torque', 'j3_elbow_pitch_torque', 'j4_wrist_yaw_torque', 'j5_wrist_pitch_torque', 'j6_pivot_roll_torque']
+[seated      ] PASS | 거리 0.614 m (R-01) | 화면 중심 1.200/목표 1.200 m (오차 0.0 mm, R-02) | 각도차 0.0도 (R-03) | 피벗 0도
+               책상여유 196 mm · 뒤 돌출 +271 mm(벽 없음) · 접촉 0건 (R-10, R-15) | 팔꿈치 (x 0.000, y 0.573) · 자기 여유 26 mm(링크·머리·모니터)
+               ToF(mm, 아래향 2개) bottom_l 298 bottom_r 280 bottom_portrait - elbow_rear - monitor_rear - wrist_rear - → 정지 안 걸림
+               FAIL [카메라] 베이스 카메라(clamp_cam) 모니터 하단 5/5점 · 그 아래 책상·물품(+30 mm) 1/5점 (R-17) | 참고: 눈 2/2 · 목 O · 어깨(몸통) X
+[lean_forward] PASS (R-18 판정) | 거리 0.507 m (참고, R-01~R-03 적용 제외: R-18 거북목 정지 자세) | 화면 중심 1.152/목표 1.152 m (오차 0.0 mm, 참고) | 각도차 0.0도 (참고) | 피벗 0도
+               책상여유 183 mm · 뒤 돌출 +353 mm(벽 없음) · 접촉 0건 (R-10, R-15) | 팔꿈치 (x -0.000, y 0.655) · 자기 여유 18 mm(링크·머리·모니터)
+               ToF(mm, 아래향 2개) bottom_l 250 bottom_r 233 bottom_portrait - elbow_rear - monitor_rear - wrist_rear - → 정지 안 걸림
+               FAIL [카메라] 베이스 카메라(clamp_cam) 모니터 하단 0/5점 · 그 아래 책상·물품(+30 mm) 0/5점 (R-17) | 참고: 눈 2/2 · 목 O · 어깨(몸통) X
+[reclined    ] PASS | 거리 0.541 m (R-01) | 화면 중심 0.998/목표 0.998 m (오차 0.0 mm, R-02) | 각도차 0.0도 (R-03) | 피벗 0도
+               책상여유 98 mm · 뒤 돌출 -15 mm(벽 없음) · 접촉 0건 (R-10, R-15) | 팔꿈치 (x 0.000, y 0.115) · 자기 여유 56 mm(링크·머리·모니터)
+               ToF(mm, 아래향 2개) bottom_l 96 bottom_r 96 bottom_portrait - elbow_rear - monitor_rear - wrist_rear - → 정지 안 걸림
+               FAIL [카메라] 베이스 카메라(clamp_cam) 모니터 하단 5/5점 · 그 아래 책상·물품(+30 mm) 0/5점 (R-17) | 참고: 눈 0/2 · 목 X · 어깨(몸통) X
+[standing    ] PASS | 거리 0.614 m (R-01) | 화면 중심 1.560/목표 1.560 m (오차 0.0 mm, R-02) | 각도차 0.0도 (R-03) | 피벗 0도
+               책상여유 204 mm · 뒤 돌출 +188 mm(벽 없음) · 접촉 0건 (R-10, R-15) | 팔꿈치 (x -0.000, y 0.491) · 자기 여유 53 mm(링크·머리·모니터)
+               ToF(mm, 아래향 2개) bottom_l 658 bottom_r 640 bottom_portrait - elbow_rear - monitor_rear - wrist_rear - → 정지 안 걸림
+               PASS [카메라 가림 → 하단 ToF 2개 658·640 mm] 베이스 카메라(clamp_cam) 모니터 하단 0/5점 · 그 아래 책상·물품(+30 mm) 0/5점 (R-17) | 참고: 눈 2/2 · 목 X · 어깨(몸통) X
+[portrait    ] PASS | 거리 0.596 m (R-01) | 화면 중심 1.200/목표 1.200 m (오차 0.0 mm, R-02) | 각도차 0.0도 (R-03) | 피벗 90도
+               책상여유 175 mm · 뒤 돌출 +255 mm(벽 없음) · 접촉 0건 (R-10, R-15) | 팔꿈치 (x -0.000, y 0.557) · 자기 여유 28 mm(링크·머리·모니터)
+               ToF(mm, 아래향 1개) bottom_l - bottom_r - bottom_portrait 155 elbow_rear - monitor_rear - wrist_rear - → 정지 안 걸림
+               FAIL [카메라] 베이스 카메라(clamp_cam) 모니터 하단 5/5점 · 그 아래 책상·물품(+30 mm) 0/5점 (R-17) | 참고: 눈 2/2 · 목 O · 어깨(몸통) X
+[R-19 고정부 ] PASS | L자 받침+고정 기둥 105 mm · 카메라 창 포함 105 mm (기준 150 mm)
+
+요구사항별
+  센서         PASS (1/1)
+  R-01       PASS (4/4)
+  R-02       PASS (4/4)
+  R-03       PASS (4/4)
+  R-04       PASS (3/3)
+  R-10/R-15  PASS (5/5)
+  R-17       FAIL (1/5) 실패: seated, lean_forward, reclined, portrait
+  R-18       PASS (1/1)
+  R-19       PASS (1/1)
+EXIT 1

@@ -1,0 +1,15 @@
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/sim_motion.py", line 484, in <module>
+    main()
+    ~~~~^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/sim_motion.py", line 418, in main
+    rec, log = run_recline(sim)
+               ~~~~~~~~~~~^^^^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/sim_motion.py", line 180, in run_recline
+    traj = S.concat([sim.line(q0, p1, R1, "move")])
+                     ~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/sim_safety.py", line 319, in line
+    assert err < 1e-3, f"{name}: 역기구학 오차 {err:.2e}"
+           ^^^^^^^^^^
+AssertionError: move: 역기구학 오차 5.65e-01
+EXIT 1

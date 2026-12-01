@@ -1,0 +1,15 @@
+쿠션 PORON 4701-50-15 240 kg/m³ 두께 4.8 mm · E 220~388 kPa · 반발 계수 0.1~0.6
+| 접점 | 모니터 | E kPa | e | 접촉력 최대 N | 쿠션 변형률 | 감지 → 시작 / 20 ms 확인 ms | 되돌림 mm | 관절 토크 최대 N·m | 판정 |
+|---|---|---|---|---|---|---|---|---|---|
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/cushion_check.py", line 56, in <module>
+    main()
+    ~~~~^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/cushion_check.py", line 30, in main
+    res, rows = S._torque_case(sim, "default", case)
+                ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w0/scripts/sim_safety.py", line 1102, in _torque_case
+    ("R-16", f"접촉 {t_contact:.3f} s → 외력 문턱(20 N/25%) {t_cross:.3f} s → 감지 {ev['t']:.3f} s: {det_lbl} (기준 ≤ 40)",
+                    ^^^^^^^^^^^^^^^
+TypeError: unsupported format string passed to NoneType.__format__
+EXIT 1

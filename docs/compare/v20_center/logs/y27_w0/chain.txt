@@ -1,0 +1,5 @@
+NOWALL False
+seated→reclined: 10%에서 막힘 — 벽 139 mm(cush_wrist) · 책상 184 · 자기 2.3 mm(cush_elbow–monitor_panel)
+seated→lean_forward: 2%에서 막힘 — 벽 77 mm(cush_elbow) · 책상 185 · 자기 51.4 mm(j4_housing–j6_housing)
+standing→seated: 통과
+standing→reclined: 10%에서 막힘 — 접촉 [('forearm_link', 'monitor_panel')]

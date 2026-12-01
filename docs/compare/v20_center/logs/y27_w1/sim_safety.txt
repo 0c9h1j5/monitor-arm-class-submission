@@ -1,0 +1,28 @@
+모델: monitor_arm.xml (MuJoCo 4.0.1) · 제어 50 Hz · 물리 500 Hz
+
+[1. 피벗]
+  PASS R-06      피벗 전체 5.00 s (상승 0.7 · 회전 3.6 · 하강 0.9 s), 기준 8 s
+  PASS R-06      피벗 후 거리 0.596 m · 오차 0.0 mm · 각도 0.0°
+  PASS R-13      화면 회전각(모니터 roll) 1~89° 동안 모니터 최저 z 0.906 m (기준 ≥ 0.900)
+  PASS R-13      최저 z < 0.90 m 인 동안 화면 회전각이 0°/90°에서 벗어난 최대 0.0° (기준 ≤ 1°)
+  PASS R-14      0.90 m 아래 하강 속도 최대 59 mm/s (기준 ≤ 80)
+  FAIL R-10/R-15 피벗 중 책상 여유 최소 174 mm · 가상벽 여유 최소 -191 mm · 접촉 0
+  PASS R-11      피벗: 화면 중심 속도 최대 139 mm/s(기준 150) · 관절 0.48 rad/s(기준 0.5)
+  PASS R-11      피벗: 관절 토크 최대(서보 + 제동 + 남는 정지 부하) [0.3, 9.6, 11.3, 5.9, 11.1, 1.8] N·m · D03 한도 [45, 60, 45, 20, 20, 20]
+  PASS R-11      피벗: 팔·모니터 접촉력 최대 0.0 N · 20 ms 평균 최대 0.0 N (기준 80 N)
+  PASS R-16      피벗 중 토크 잔차 최대 8.3 N, 잘못 멈춤 0건 (기준 20 N, 0건)
+  PASS 참고        회전 중 모니터 최고점 z 1.614 m (천장 쪽 경계 검토용)
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w1/scripts/sim_safety.py", line 1346, in <module>
+    main()
+    ~~~~^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w1/scripts/sim_safety.py", line 1321, in main
+    out = fn(sim)
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w1/scripts/sim_safety.py", line 851, in sc_tof_mug
+    q_lo, p_lo, R = lowered_seated(sim, 0.80)
+                    ~~~~~~~~~~~~~~^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w1/scripts/sim_safety.py", line 840, in lowered_seated
+    assert e < 1e-4
+           ^^^^^^^^
+AssertionError
+EXIT 1

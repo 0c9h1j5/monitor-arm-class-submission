@@ -1,0 +1,16 @@
+| 장면 | 이어짐 | 최소 여유 mm | 벽 mm | 책상 mm | 자기 mm | 책상 뒤 끝 밖 돌출 mm | 다가옴 눈–화면 mm | 판정 |
+|---|---|---|---|---|---|---|---|---|
+| 벽 있음 | 역기구학 끊김 | -999.0 | 87 | 184 | -38.8 | -7 | 315 | FAIL |
+| 벽 없음 | 끝까지 | 18.5 | -188 (벽 없음) | 197 | 23.5 | +268 | 315 | PASS |
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w1/scripts/video_motion.py", line 143, in <module>
+    main()
+    ~~~~^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w1/scripts/video_motion.py", line 138, in main
+    video(out[True], A.ROOT / "docs" / "media" / "approach_demo.mp4")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w1/scripts/video_motion.py", line 112, in video
+    seq = [qs[0]] * 12 + qs[:41] + [qs[40]] * 12 + qs[41:] + [qs[-1]] * 12
+                                    ~~^^^^
+IndexError: list index out of range
+EXIT 1

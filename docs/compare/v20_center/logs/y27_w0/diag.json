@@ -1,0 +1,1747 @@
+{
+ "seated": [
+  {
+   "q_deg": [
+    -85.0,
+    -57.0,
+    139.0,
+    -91.0,
+    185.0,
+    -98.0
+   ],
+   "margin": 6.9,
+   "wall_mm": 86.9,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 184.9,
+   "self_mm": 50.9,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    95.0,
+    57.0,
+    -139.0,
+    89.0,
+    -175.0,
+    -98.0
+   ],
+   "margin": 6.9,
+   "wall_mm": 86.9,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 184.9,
+   "self_mm": 50.9,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    -85.0,
+    -57.0,
+    139.0,
+    -91.0,
+    -175.0,
+    -98.0
+   ],
+   "margin": 6.9,
+   "wall_mm": 86.9,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 184.9,
+   "self_mm": 50.9,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    95.0,
+    57.0,
+    -139.0,
+    89.0,
+    185.0,
+    -98.0
+   ],
+   "margin": 6.9,
+   "wall_mm": 86.9,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 184.9,
+   "self_mm": 50.9,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    -95.0,
+    57.0,
+    -139.0,
+    -89.0,
+    -175.0,
+    98.0
+   ],
+   "margin": 6.8,
+   "wall_mm": 86.8,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 184.9,
+   "self_mm": 50.9,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    85.0,
+    -57.0,
+    139.0,
+    91.0,
+    185.0,
+    98.0
+   ],
+   "margin": 6.8,
+   "wall_mm": 86.8,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 184.9,
+   "self_mm": 50.9,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    -95.0,
+    57.0,
+    -139.0,
+    -89.0,
+    185.0,
+    98.0
+   ],
+   "margin": 6.8,
+   "wall_mm": 86.8,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 184.9,
+   "self_mm": 50.9,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    85.0,
+    -57.0,
+    139.0,
+    91.0,
+    -175.0,
+    98.0
+   ],
+   "margin": 6.8,
+   "wall_mm": 86.8,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 184.9,
+   "self_mm": 50.9,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    -0.0,
+    -37.0,
+    155.0,
+    -180.0,
+    -63.0,
+    180.0
+   ],
+   "margin": -241.3,
+   "wall_mm": -161.3,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 199.6,
+   "self_mm": 12.3,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    -0.0,
+    -37.0,
+    155.0,
+    180.0,
+    -63.0,
+    180.0
+   ],
+   "margin": -241.3,
+   "wall_mm": -161.3,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 199.6,
+   "self_mm": 12.3,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    -0.0,
+    -42.0,
+    123.0,
+    0.0,
+    -81.0,
+    0.0
+   ],
+   "margin": -270.8,
+   "wall_mm": -190.8,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 196.4,
+   "self_mm": 26.0,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    -96.0,
+    -25.0,
+    144.0,
+    87.0,
+    5.0,
+    119.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 105.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 206.3,
+   "self_mm": -24.0,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    96.0,
+    -25.0,
+    144.0,
+    -87.0,
+    5.0,
+    -119.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 105.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 206.3,
+   "self_mm": -24.0,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    84.0,
+    25.0,
+    -144.0,
+    -93.0,
+    5.0,
+    119.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 105.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 206.3,
+   "self_mm": -24.0,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    0.0,
+    40.0,
+    -123.0,
+    -0.0,
+    83.0,
+    0.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 105.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 197.8,
+   "self_mm": -23.1,
+   "self_pair": "upper_link–monitor_panel",
+   "contacts": [
+    [
+     "upper_link",
+     "monitor_panel"
+    ],
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    -84.0,
+    25.0,
+    -144.0,
+    93.0,
+    5.0,
+    -119.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 105.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 206.3,
+   "self_mm": -24.0,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    0.0,
+    34.0,
+    -155.0,
+    180.0,
+    59.0,
+    180.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 105.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 201.8,
+   "self_mm": -38.9,
+   "self_pair": "forearm_link–j6_housing",
+   "contacts": [
+    [
+     "upper_link",
+     "monitor_panel"
+    ],
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    0.0,
+    34.0,
+    -155.0,
+    -180.0,
+    59.0,
+    180.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 105.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 201.8,
+   "self_mm": -38.9,
+   "self_pair": "forearm_link–j6_housing",
+   "contacts": [
+    [
+     "upper_link",
+     "monitor_panel"
+    ],
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  }
+ ],
+ "lean_forward": [
+  {
+   "q_deg": [
+    -0.0,
+    -59.0,
+    130.0,
+    0.0,
+    -71.0,
+    0.0
+   ],
+   "margin": -999.0,
+   "wall_mm": -273.2,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 183.0,
+   "self_mm": 18.2,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "forearm_link",
+     "wall_geom"
+    ],
+    [
+     "j4_housing",
+     "wall_geom"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    -0.0,
+    25.0,
+    -130.0,
+    -0.0,
+    105.0,
+    0.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 9.9,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 206.5,
+   "self_mm": -32.5,
+   "self_pair": "upper_link–monitor_panel",
+   "contacts": [
+    [
+     "upper_link",
+     "monitor_panel"
+    ],
+    [
+     "forearm_link",
+     "wrist_block"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    144.0,
+    69.0,
+    -147.0,
+    74.0,
+    -128.0,
+    -110.0
+   ],
+   "margin": -999.0,
+   "wall_mm": -239.1,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 173.5,
+   "self_mm": 50.1,
+   "self_pair": "upper_link–monitor_panel",
+   "contacts": [
+    [
+     "forearm_link",
+     "wall_geom"
+    ],
+    [
+     "j4_housing",
+     "wall_geom"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    -36.0,
+    -69.0,
+    147.0,
+    -106.0,
+    -128.0,
+    -110.0
+   ],
+   "margin": -999.0,
+   "wall_mm": -239.1,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 173.5,
+   "self_mm": 50.1,
+   "self_pair": "upper_link–monitor_panel",
+   "contacts": [
+    [
+     "forearm_link",
+     "wall_geom"
+    ],
+    [
+     "j4_housing",
+     "wall_geom"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    36.0,
+    -69.0,
+    147.0,
+    106.0,
+    -128.0,
+    110.0
+   ],
+   "margin": -999.0,
+   "wall_mm": -239.1,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 173.5,
+   "self_mm": 50.1,
+   "self_pair": "upper_link–monitor_panel",
+   "contacts": [
+    [
+     "forearm_link",
+     "wall_geom"
+    ],
+    [
+     "j4_housing",
+     "wall_geom"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    -144.0,
+    69.0,
+    -147.0,
+    -74.0,
+    -128.0,
+    110.0
+   ],
+   "margin": -999.0,
+   "wall_mm": -239.1,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 173.5,
+   "self_mm": 50.1,
+   "self_pair": "upper_link–monitor_panel",
+   "contacts": [
+    [
+     "forearm_link",
+     "wall_geom"
+    ],
+    [
+     "j4_housing",
+     "wall_geom"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "벽"
+  }
+ ],
+ "reclined": [
+  {
+   "q_deg": [
+    0.0,
+    20.0,
+    125.0,
+    0.0,
+    -145.0,
+    0.0
+   ],
+   "margin": 47.7,
+   "wall_mm": 152.6,
+   "wall_geom": "upper_link",
+   "desk_mm": 97.7,
+   "self_mm": 55.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "책상"
+  },
+  {
+   "q_deg": [
+    0.0,
+    103.0,
+    -125.0,
+    -0.0,
+    22.0,
+    0.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 190.5,
+   "wall_geom": "upper_link",
+   "desk_mm": 30.9,
+   "self_mm": -45.4,
+   "self_pair": "forearm_link–j6_housing",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "j3_housing",
+     "monitor_panel"
+    ],
+    [
+     "forearm_link",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    0.0,
+    45.0,
+    133.0,
+    180.0,
+    -2.0,
+    180.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 174.5,
+   "wall_geom": "upper_link",
+   "desk_mm": 97.7,
+   "self_mm": -16.7,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "j4_housing",
+     "j6_housing"
+    ],
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    0.0,
+    45.0,
+    133.0,
+    -180.0,
+    -2.0,
+    -180.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 174.5,
+   "wall_geom": "upper_link",
+   "desk_mm": 97.7,
+   "self_mm": -16.7,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "j4_housing",
+     "j6_housing"
+    ],
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    0.0,
+    45.0,
+    133.0,
+    -180.0,
+    -2.0,
+    180.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 174.5,
+   "wall_geom": "upper_link",
+   "desk_mm": 97.7,
+   "self_mm": -16.7,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "j4_housing",
+     "j6_housing"
+    ],
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    0.0,
+    45.0,
+    133.0,
+    180.0,
+    -2.0,
+    -180.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 174.5,
+   "wall_geom": "upper_link",
+   "desk_mm": 97.7,
+   "self_mm": -16.7,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "j4_housing",
+     "j6_housing"
+    ],
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  }
+ ],
+ "standing": [
+  {
+   "q_deg": [
+    -104.0,
+    -34.0,
+    75.0,
+    -79.0,
+    171.0,
+    -140.0
+   ],
+   "margin": 36.8,
+   "wall_mm": 125.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 201.8,
+   "self_mm": 41.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    76.0,
+    34.0,
+    -75.0,
+    101.0,
+    -189.0,
+    -140.0
+   ],
+   "margin": 36.8,
+   "wall_mm": 125.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 201.8,
+   "self_mm": 41.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    104.0,
+    -34.0,
+    75.0,
+    79.0,
+    171.0,
+    140.0
+   ],
+   "margin": 36.8,
+   "wall_mm": 125.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 201.8,
+   "self_mm": 41.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    -76.0,
+    34.0,
+    -75.0,
+    -101.0,
+    171.0,
+    140.0
+   ],
+   "margin": 36.8,
+   "wall_mm": 125.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 201.8,
+   "self_mm": 41.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    -104.0,
+    -34.0,
+    75.0,
+    -79.0,
+    -189.0,
+    -140.0
+   ],
+   "margin": 36.8,
+   "wall_mm": 125.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 201.8,
+   "self_mm": 41.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    104.0,
+    -34.0,
+    75.0,
+    79.0,
+    -189.0,
+    140.0
+   ],
+   "margin": 36.8,
+   "wall_mm": 125.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 201.8,
+   "self_mm": 41.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    -76.0,
+    34.0,
+    -75.0,
+    -101.0,
+    -189.0,
+    140.0
+   ],
+   "margin": 36.8,
+   "wall_mm": 125.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 201.8,
+   "self_mm": 41.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    76.0,
+    34.0,
+    -75.0,
+    101.0,
+    171.0,
+    -140.0
+   ],
+   "margin": 36.8,
+   "wall_mm": 125.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 201.8,
+   "self_mm": 41.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    -0.0,
+    -7.0,
+    19.0,
+    0.0,
+    -12.0,
+    0.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 60.7,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 211.6,
+   "self_mm": -9.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    0.0,
+    -29.0,
+    81.0,
+    -180.0,
+    -129.0,
+    180.0
+   ],
+   "margin": -999.0,
+   "wall_mm": -108.5,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 204.3,
+   "self_mm": 53.1,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "upper_link",
+     "wall_geom"
+    ],
+    [
+     "j3_housing",
+     "wall_geom"
+    ],
+    [
+     "j3_housing",
+     "wall_geom"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    -46.0,
+    -7.0,
+    20.0,
+    46.0,
+    -9.0,
+    10.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 64.6,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 211.6,
+   "self_mm": -11.7,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    0.0,
+    -29.0,
+    81.0,
+    180.0,
+    -129.0,
+    -180.0
+   ],
+   "margin": -999.0,
+   "wall_mm": -108.5,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 204.3,
+   "self_mm": 53.1,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "upper_link",
+     "wall_geom"
+    ],
+    [
+     "j3_housing",
+     "wall_geom"
+    ],
+    [
+     "j3_housing",
+     "wall_geom"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    46.0,
+    -7.0,
+    20.0,
+    -47.0,
+    -9.0,
+    -10.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 64.6,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 211.6,
+   "self_mm": -11.7,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    -134.0,
+    7.0,
+    -20.0,
+    133.0,
+    -9.0,
+    -10.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 64.6,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 211.6,
+   "self_mm": -11.7,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    135.0,
+    6.0,
+    -20.0,
+    -134.0,
+    -9.0,
+    10.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 64.3,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 211.6,
+   "self_mm": -11.6,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    0.0,
+    9.0,
+    -19.0,
+    -0.0,
+    10.0,
+    0.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 125.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 211.3,
+   "self_mm": -27.3,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    -0.0,
+    32.0,
+    -81.0,
+    180.0,
+    131.0,
+    -180.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 125.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 202.9,
+   "self_mm": -22.7,
+   "self_pair": "forearm_link–monitor_panel",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "monitor_panel"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    -0.0,
+    32.0,
+    -81.0,
+    180.0,
+    131.0,
+    180.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 125.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 202.9,
+   "self_mm": -22.7,
+   "self_pair": "forearm_link–monitor_panel",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "monitor_panel"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    0.0,
+    -29.0,
+    81.0,
+    -180.0,
+    -129.0,
+    -180.0
+   ],
+   "margin": -999.0,
+   "wall_mm": -108.5,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 204.3,
+   "self_mm": 53.1,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "upper_link",
+     "wall_geom"
+    ],
+    [
+     "j3_housing",
+     "wall_geom"
+    ],
+    [
+     "j3_housing",
+     "wall_geom"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    -0.0,
+    32.0,
+    -81.0,
+    -180.0,
+    131.0,
+    180.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 125.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 202.9,
+   "self_mm": -22.7,
+   "self_pair": "forearm_link–monitor_panel",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "monitor_panel"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    0.0,
+    -29.0,
+    81.0,
+    180.0,
+    -129.0,
+    180.0
+   ],
+   "margin": -999.0,
+   "wall_mm": -108.5,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 204.3,
+   "self_mm": 53.1,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "upper_link",
+     "wall_geom"
+    ],
+    [
+     "j3_housing",
+     "wall_geom"
+    ],
+    [
+     "j3_housing",
+     "wall_geom"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    -0.0,
+    32.0,
+    -81.0,
+    -180.0,
+    131.0,
+    -180.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 125.4,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 202.9,
+   "self_mm": -22.7,
+   "self_pair": "forearm_link–monitor_panel",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "monitor_panel"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  }
+ ],
+ "portrait": [
+  {
+   "q_deg": [
+    -98.0,
+    -57.0,
+    139.0,
+    -89.0,
+    172.0,
+    -8.0
+   ],
+   "margin": 37.8,
+   "wall_mm": 123.6,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 175.0,
+   "self_mm": 42.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    82.0,
+    57.0,
+    -139.0,
+    91.0,
+    -188.0,
+    -8.0
+   ],
+   "margin": 37.8,
+   "wall_mm": 123.6,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 175.0,
+   "self_mm": 42.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    -82.0,
+    57.0,
+    -139.0,
+    -91.0,
+    -188.0,
+    -172.0
+   ],
+   "margin": 37.8,
+   "wall_mm": 123.6,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 175.0,
+   "self_mm": 42.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    98.0,
+    -57.0,
+    139.0,
+    89.0,
+    172.0,
+    -172.0
+   ],
+   "margin": 37.8,
+   "wall_mm": 123.6,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 175.0,
+   "self_mm": 42.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    82.0,
+    57.0,
+    -139.0,
+    91.0,
+    172.0,
+    -8.0
+   ],
+   "margin": 37.8,
+   "wall_mm": 123.6,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 175.0,
+   "self_mm": 42.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    -82.0,
+    57.0,
+    -139.0,
+    -91.0,
+    172.0,
+    -172.0
+   ],
+   "margin": 37.8,
+   "wall_mm": 123.6,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 175.0,
+   "self_mm": 42.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    -98.0,
+    -57.0,
+    139.0,
+    -89.0,
+    -188.0,
+    -8.0
+   ],
+   "margin": 37.8,
+   "wall_mm": 123.6,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 175.0,
+   "self_mm": 42.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    98.0,
+    -57.0,
+    139.0,
+    89.0,
+    -188.0,
+    -172.0
+   ],
+   "margin": 37.8,
+   "wall_mm": 123.6,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 175.0,
+   "self_mm": 42.8,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    0.0,
+    -40.0,
+    123.0,
+    -0.0,
+    -84.0,
+    90.0
+   ],
+   "margin": -254.6,
+   "wall_mm": -174.6,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 175.0,
+   "self_mm": 28.1,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    81.0,
+    -25.0,
+    144.0,
+    -95.0,
+    -8.0,
+    -30.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 85.1,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 175.0,
+   "self_mm": -12.5,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    -0.0,
+    43.0,
+    -123.0,
+    0.0,
+    80.0,
+    90.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 123.6,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 175.0,
+   "self_mm": -20.8,
+   "self_pair": "forearm_link–vesa_plate",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "j6_housing"
+    ],
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    -99.0,
+    25.0,
+    -144.0,
+    85.0,
+    -8.0,
+    -30.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 85.1,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 175.0,
+   "self_mm": -12.5,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    -81.0,
+    -25.0,
+    144.0,
+    95.0,
+    -8.0,
+    -150.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 85.1,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 175.0,
+   "self_mm": -12.5,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    99.0,
+    25.0,
+    -144.0,
+    -85.0,
+    -8.0,
+    -150.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 85.1,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 175.0,
+   "self_mm": -12.5,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    -0.0,
+    39.0,
+    -155.0,
+    180.0,
+    64.0,
+    -90.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 123.6,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 175.0,
+   "self_mm": -30.2,
+   "self_pair": "forearm_link–j6_housing",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "j6_housing"
+    ],
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    0.0,
+    -33.0,
+    155.0,
+    -180.0,
+    -58.0,
+    -90.0
+   ],
+   "margin": -999.0,
+   "wall_mm": -131.1,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 175.0,
+   "self_mm": 9.0,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "forearm_link",
+     "wall_geom"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "벽"
+  },
+  {
+   "q_deg": [
+    -0.0,
+    39.0,
+    -155.0,
+    -180.0,
+    64.0,
+    -90.0
+   ],
+   "margin": -999.0,
+   "wall_mm": 123.6,
+   "wall_geom": "cush_wrist",
+   "desk_mm": 175.0,
+   "self_mm": -30.2,
+   "self_pair": "forearm_link–j6_housing",
+   "contacts": [
+    [
+     "forearm_link",
+     "wrist_block"
+    ],
+    [
+     "forearm_link",
+     "j6_housing"
+    ],
+    [
+     "j4_housing",
+     "j6_housing"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "자기"
+  },
+  {
+   "q_deg": [
+    0.0,
+    -33.0,
+    155.0,
+    180.0,
+    -58.0,
+    -90.0
+   ],
+   "margin": -999.0,
+   "wall_mm": -131.1,
+   "wall_geom": "cush_elbow",
+   "desk_mm": 175.0,
+   "self_mm": 9.0,
+   "self_pair": "j4_housing–j6_housing",
+   "contacts": [
+    [
+     "forearm_link",
+     "wall_geom"
+    ]
+   ],
+   "joint_limit": false,
+   "limiting": "벽"
+  }
+ ]
+}

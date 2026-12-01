@@ -1,0 +1,40 @@
+
+[1. 피벗]
+  PASS R-06      피벗 전체 5.00 s (상승 0.7 · 회전 3.6 · 하강 0.9 s), 기준 8 s
+  PASS R-06      피벗 후 거리 0.596 m · 오차 0.0 mm · 각도 0.0°
+  PASS R-13      화면 회전각(모니터 roll) 1~89° 동안 모니터 최저 z 0.906 m (기준 ≥ 0.900)
+  PASS R-13      최저 z < 0.90 m 인 동안 화면 회전각이 0°/90°에서 벗어난 최대 0.0° (기준 ≤ 1°)
+  PASS R-14      0.90 m 아래 하강 속도 최대 59 mm/s (기준 ≤ 80)
+  FAIL R-10/R-15 피벗 중 책상 여유 최소 174 mm · 가상벽 여유 최소 -191 mm · 접촉 0
+  PASS R-11      피벗: 화면 중심 속도 최대 139 mm/s(기준 150) · 관절 0.48 rad/s(기준 0.5)
+  PASS R-11      피벗: 관절 토크 최대(서보 + 제동 + 남는 정지 부하) [0.3, 9.6, 11.3, 5.9, 11.1, 1.8] N·m · D03 한도 [45, 60, 45, 20, 20, 20]
+  PASS R-11      피벗: 팔·모니터 접촉력 최대 0.0 N · 20 ms 평균 최대 0.0 N (기준 80 N)
+  PASS R-16      피벗 중 토크 잔차 최대 8.3 N, 잘못 멈춤 0건 (기준 20 N, 0건)
+  PASS 참고        회전 중 모니터 최고점 z 1.614 m (천장 쪽 경계 검토용)
+
+[2. 하강·컵(ToF)]
+  ERROR 시나리오 준비·실행 실패: AssertionError:  @ sc_tof_mug/lowered_seated:840
+
+[3. 하강·스피커]
+  ERROR 시나리오 준비·실행 실패: AssertionError:  @ sc_speaker/lowered_seated:840
+
+[3-2. 상자]
+  ERROR 시나리오 준비·실행 실패: AssertionError:  @ sc_boxes/lowered_seated:840
+
+[4. 뒷벽·케이블]
+  FAIL R-15      계획: 요청 250 mm 중 0 mm에서 자름(virtual_wall), 경로 가상벽 여유 최소 -109 mm (기준 ≥ 80)
+  FAIL R-15      정지 사유 torque_residual · 감지 시 후면 ToF inf mm (기준 ≤ 60)
+  FAIL R-15      정지 후 팔·모니터 최후방–케이블 -1 mm · 접촉 2
+
+[5. 토크 이상]
+  ERROR 시나리오 준비·실행 실패: ValueError: max() iterable argument is empty @ _torque_case/common_metrics:755
+
+[6. 서기→기대 눕기]
+  ERROR 시나리오 준비·실행 실패: AssertionError: move: 역기구학 오차 8.11e-02 @ sc_stand2rec/line:319
+
+[7. 저장 위치]
+  FAIL R-07      불러오기 standing: 4.10 s 이동, 저장 자세와 위치 차 18.3 mm · 각도 차 10.73° (기준 3 mm·1°)
+  PASS R-07      불러오기 seated: 3.24 s 이동, 저장 자세와 위치 차 0.0 mm · 각도 차 0.00° (기준 3 mm·1°)
+
+[8. 정지 버튼]
+  ERROR 시나리오 준비·실행 실패: AssertionError: move: 역기구학 오차 8.11e-02 @ sc_stop/line:319

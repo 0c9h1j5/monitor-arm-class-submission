@@ -1,0 +1,10 @@
+wrote /private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y32_w0/scenes/monitor_arm.xml
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y32_w0/scripts/solve_keyframes.py", line 121, in <module>
+    main()
+    ~~~~^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y32_w0/scripts/solve_keyframes.py", line 81, in main
+    assert seat, "앉기 해 없음"
+           ^^^^
+AssertionError: 앉기 해 없음
+EXIT 1

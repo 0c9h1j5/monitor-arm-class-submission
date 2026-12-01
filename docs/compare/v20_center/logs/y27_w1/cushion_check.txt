@@ -1,0 +1,17 @@
+쿠션 PORON 4701-50-15 240 kg/m³ 두께 4.8 mm · E 220~388 kPa · 반발 계수 0.1~0.6
+| 접점 | 모니터 | E kPa | e | 접촉력 최대 N | 쿠션 변형률 | 감지 → 시작 / 20 ms 확인 ms | 되돌림 mm | 관절 토크 최대 N·m | 판정 |
+|---|---|---|---|---|---|---|---|---|---|
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w1/scripts/cushion_check.py", line 56, in <module>
+    main()
+    ~~~~^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w1/scripts/cushion_check.py", line 30, in main
+    res, rows = S._torque_case(sim, "default", case)
+                ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w1/scripts/sim_safety.py", line 1093, in _torque_case
+    pre = common_metrics(res, until=t_contact - 0.02 if t_contact else None)
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y27_w1/scripts/sim_safety.py", line 755, in common_metrics
+    "v_max": max(r["v"] for r in log),
+             ~~~^^^^^^^^^^^^^^^^^^^^^
+ValueError: max() iterable argument is empty
+EXIT 1

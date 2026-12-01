@@ -1,0 +1,10 @@
+[기대기 따라가기] FAIL | 사람 0.4~3.4 s 기울임 · 팔 시작 0.9 s · 궤적 3.32 s · R-01~R-03 맞춤 3.88 s
+  베이스 카메라(R-17) 기대기 동안 50 Hz 271회: 모니터 하단 3점 이상 100% · 그 아래 책상·물품 3점 이상 0% → R-17 0% | 참고 두 눈 65% · 목 16%
+  끝 자세 거리 0.541 m · 높이 오차 0.0 mm · 각도 0.0° · 책상 최소 96 mm · 가상벽 최소 -194 mm · 접촉 최대 0
+[피벗 뒷면] PASS | 궤적 5.14 s · 회전 중 최저 z 0.906 m · 접촉 0 · 베이스 카메라 하단·아래 보임(R-17) 21%
+[거북목 경고] FAIL | 고개 내밂 0.4~1.9 s(최대 203 mm) · 경고 켜짐 5.36 s(내밀기 끝나고 3.46 s) · 되돌림 7.9 s → 경고 꺼짐 10.60 s → 앉기 맞춤 11.70 s
+  정지 자세 눈–화면 0.508 m · 높이 오차 0.9 mm · 각도 0.2° | 전 구간 가상벽 최소 -287 mm · 팔–모니터 최소 26.0 mm · 책상 최소 190 mm · 접촉 0
+  판정 나눔: 입력 = 눈 사이트 위치 + 잡음 σ 10 mm(웹캠 영상 인식은 아직 없음) · 한계 도달 2.2 s(정지 자세 2 mm 안·5 mm/s 이하) · 자기 여유 하한 5.0 mm · 이벤트 [('경고 켜짐(화면 알림)', 5.36), ('알림음', 5.36), ('경고 꺼짐', 10.6)]
+[거북목 다시 알림] PASS | 35초 유지: 알림음 [5.4, 35.4] s (간격 30 s 기대)
+영상: docs/media/recline_front.mp4 docs/media/recline_rear.mp4 docs/media/recline_rear.gif docs/media/pivot_rear.mp4 docs/media/pivot_rear.gif docs/media/turtle_warn_front.mp4 docs/media/turtle_warn_front.gif docs/media/turtle_warn_rear.mp4
+EXIT 1

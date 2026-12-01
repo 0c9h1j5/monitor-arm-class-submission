@@ -1,0 +1,5 @@
+NOWALL True
+seated→reclined: 통과
+seated→lean_forward: 통과
+standing→seated: 통과
+standing→reclined: 52%에서 역기구학 끊김(해 갈래가 바뀜, 관절 점프 4°)

@@ -1,0 +1,8 @@
+{"cases": {
+ "side_wall": {"verdict": "R-05·R-09(8~10 kg) 빼고 통과 (v2.0)"},
+ "side_nowall": {"verdict": "R-05·R-09(8~10 kg) 빼고 통과 (v2.0)"},
+ "y27_wall": {"verdict": "앉기→기대기 10% 막힘(팔꿈치 쿠션–모니터 2.3 mm)"},
+ "y27_nowall": {"verdict": "5자세 통과 · 뒤 돌출 +353 mm · R-17 1/5", "grid": true},
+ "y32_wall": {"verdict": "앉기 해 없음"},
+ "y32_nowall": {"verdict": "5자세 통과 · 뒤 돌출 +366 mm · R-17 2/5", "grid": true}
+}}

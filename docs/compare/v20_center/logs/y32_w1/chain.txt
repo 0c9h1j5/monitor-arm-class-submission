@@ -1,0 +1,5 @@
+NOWALL True
+seated→reclined: 통과
+seated→lean_forward: 통과
+standing→seated: 100%에서 막힘 — 벽 -129 mm(cush_elbow) · 책상 206 · 자기 5.0 mm(j4_housing–j6_housing)
+standing→reclined: 48%에서 역기구학 끊김(해 갈래가 바뀜, 관절 점프 3°)

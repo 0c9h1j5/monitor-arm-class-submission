@@ -1,0 +1,21 @@
+정지 버튼 시점 전 구간 훑기: 10 ms 간격 · 제동 상한 = min(연속 정격, R-11 한도) − 정지 부하
+한도(연속 정격 ∧ R-11) J1~J6 [45.0, 60.0, 31.0, 20.0, 20.0, 10.0] N·m
+| 모니터 | 궤적 | 누름 시점 수 | 정지 최대: 시작 / 20 ms 확인(그 누름 시각) | 모터 토크 + 정지 부하 최대 J1~J6 N·m | 판정 |
+|---|---|---|---|---|---|
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y32_w1/scripts/estop_sweep.py", line 112, in <module>
+    main()
+    ~~~~^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y32_w1/scripts/estop_sweep.py", line 99, in main
+    out = sweep(kg, dt)
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y32_w1/scripts/estop_sweep.py", line 55, in sweep
+    for label, start, user, traj, t_from in cases(sim):
+                                            ~~~~~^^^^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y32_w1/scripts/estop_sweep.py", line 37, in cases
+    out.append(("서기→기대 눕기", "standing", "reclined", S.concat([s1, sim.line(s1[1][-1], p1, R1, "move")]), 0.0))
+                                                                        ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/-Users-hyjun-orca-workspaces-monitor-arm-class-submission-ridley/e7c5cb3e-4548-4a1e-873e-0b50c2bb51e7/scratchpad/c20/y32_w1/scripts/sim_safety.py", line 319, in line
+    assert err < 1e-3, f"{name}: 역기구학 오차 {err:.2e}"
+           ^^^^^^^^^^
+AssertionError: move: 역기구학 오차 1.85e-02
+EXIT 1
