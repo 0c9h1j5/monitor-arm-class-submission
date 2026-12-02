@@ -149,7 +149,14 @@ def main():
         n = -d.site_xmat[m.site("monitor_center").id].reshape(3, 3)[:, 1]
         poses[key] = {"joints": joints,
                       "monitor_center": np.round(c, 4).tolist(), "screen_normal": np.round(n, 4).tolist(),
-                      "eye_center": np.round(d.site_xpos[m.site("eye_center").id], 4).tolist(), "obj": f"poses/{key}.obj"}
+                      "eye_center": np.round(d.site_xpos[m.site("eye_center").id], 4).tolist(), "obj": f"poses/{key}.obj",
+                      # v2.5: 센서 자리(그림용). ToF는 사이트 위치와 보는 방향(+z), 카메라는 위치와 보는 방향(−z)
+                      "sensors": {**{sn: {"pos": np.round(d.site_xpos[m.site(sn).id], 4).tolist(),
+                                          "dir": np.round(d.site_xmat[m.site(sn).id].reshape(3, 3)[:, 2], 4).tolist()}
+                                     for sn in A.BOTTOM_TOFS + A.REAR_TOFS},
+                                  "clamp_cam": {"pos": np.round(d.cam_xpos[m.camera("clamp_cam").id], 4).tolist(),
+                                                "dir": np.round(-d.cam_xmat[m.camera("clamp_cam").id].reshape(3, 3)[:, 2], 4).tolist()}},
+                      "head_forward": np.round(d.xmat[m.body("user_head").id].reshape(3, 3)[:, 1], 4).tolist()}
     poses["_note"] = ("v2.0 사진형 수직 다관절 6축(J1 베이스 요 · J2 어깨 · J3 팔꿈치 · J4 손목 요 · J5 손목 피치 · J6 피벗 롤). "
                       "lean_forward는 숙이기(거북목) 목표까지 가지 않고 벽·자기 여유 한계에서 멈춘 자세다(R-18).")
     (OUT / "geometry.json").write_text(json.dumps(geo, ensure_ascii=False, indent=1))

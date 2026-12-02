@@ -148,38 +148,40 @@
                 <!-- J5 손목 피치: ZeroErr eRob80I V6 브레이크 포함(Φ80 × 64.2 mm, 1.09 kg) -->
                 <joint name="j5_wrist_pitch" type="hinge" axis="1 0 0" range="-3.6652 3.6652" damping="2.5"/>
                 <geom name="j5_housing" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="0.0430 0.0321" mass="1.09" material="mat_joint"/>
-                <!-- 손목 블록(각진 하우징): 손목 중심에서 모니터 뒤 J6 모듈까지 100 mm 띄우고 화면 중심 위 80 mm를 잡는다 -->
-                <geom name="wrist_block" type="box" pos="0 -0.0500 -0.0200" size="0.030 0.0300 0.0500"
+                <!-- 손목 블록(각진 하우징): 손목 중심에서 모니터 뒤 J6 모듈까지 80 mm 띄우고 화면 중심 위 80 mm를 잡는다 -->
+                <geom name="wrist_block" type="box" pos="0 -0.0400 -0.0200" size="0.030 0.0200 0.0500"
                       mass="0.30" material="mat_arm"/>
                 <!-- 충돌 쿠션: J5 손목 하우징 겉 PORON 4701-50-15 4.78 mm(모니터 뒤 위에서 옆·뒤로 먼저 닿는 곳) -->
                 <geom name="cush_wrist" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="0.05253 0.04163"
                       contype="0" conaffinity="0" mass="0.03" rgba="0.92 0.93 0.94 1"/>
-                <body name="monitor_mount" pos="0 -0.1000 -0.0800" gravcomp="1">
+                <body name="monitor_mount" pos="0 -0.0800 -0.0800" gravcomp="1">
                       <joint name="j6_pivot_roll" type="hinge" axis="0 1 0" range="-3.1416 3.1416" damping="1.5"/>
                       <geom name="j6_housing" type="cylinder" pos="0 0.0361 0" euler="1.5708 0 0" size="0.043 0.0321" mass="1.09" material="mat_joint"/>
                       <geom name="vesa_plate" type="box" pos="0 -0.012 0" size="0.055 0.008 0.055"
                             contype="0" conaffinity="0" mass="0.3" material="mat_metal"/>
-                      <geom name="monitor_panel" type="box" pos="0 -0.032 0.0850" size="0.305 0.015 0.18"
+                      <geom name="monitor_panel" type="box" pos="0 -0.04985 -0.00685" size="0.3058 0.02985 0.18215"
                             mass="5.7" material="mat_arm"/>
-                      <geom name="monitor_screen" type="box" pos="0 -0.0475 0.0850" size="0.293 0.001 0.168"
+                      <geom name="monitor_screen" type="box" pos="0 -0.0807 -0.00685" size="0.2984 0.001 0.1679"
                             contype="0" conaffinity="0" mass="0.0" material="mat_screen"/>
-                      <site name="monitor_center" pos="0 -0.049 0.0850" size="0.009" rgba="0.95 0.85 0.15 1"/>
-                      <site name="monitor_top" pos="0 -0.049 0.2650" size="0.012" rgba="0.12 0.78 0.36 1"/>
-                      <site name="monitor_bottom" pos="0 -0.049 -0.0950" size="0.010" rgba="0.95 0.55 0.12 1"/>
-                      <site name="monitor_top_portrait" pos="-0.305 -0.049 0.0850" size="0.010" rgba="0.12 0.78 0.36 0.7"/>
-                      <site name="monitor_back" pos="0 -0.017 0.0850" size="0.008" rgba="0.6 0.6 0.6 0.6"/>
+                      <site name="monitor_center" pos="0 -0.0817 -0.00685" size="0.009" rgba="0.95 0.85 0.15 1"/>
+                      <site name="monitor_top" pos="0 -0.0817 0.17530" size="0.012" rgba="0.12 0.78 0.36 1"/>
+                      <site name="monitor_bottom" pos="0 -0.0817 -0.18900" size="0.010" rgba="0.95 0.55 0.12 1"/>
+                      <site name="monitor_top_portrait" pos="-0.3058 -0.0817 -0.00685" size="0.010" rgba="0.12 0.78 0.36 0.7"/>
+                      <site name="monitor_back" pos="0 -0.020 -0.00685" size="0.008" rgba="0.6 0.6 0.6 0.6"/>
                       <site name="wrist_ft" pos="0 0 0" size="0.006" rgba="0.6 0.6 0.6 0"/>
                       <site name="tof_vesa_rear_l" pos="-0.045 -0.003 -0.045" zaxis="0 1 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
                       <site name="tof_vesa_rear_r" pos="0.045 -0.003 -0.045" zaxis="0 1 0" size="0.007" rgba="0.95 0.20 0.70 1"/>
-                      <!-- v2.3 주인 결정: VESA가 모니터 아래쪽(아래 끝에서 95 mm, 가정)이라 VESA 판 아래 끝(모니터 아래 끝 위 40 mm, 패널 뒷면 뒤 15 mm)에
+                      <!-- v2.5: 기준 모니터 EIZO EV2720S(611.6 × 364.3 × 59.7 mm, 5.7 kg, VESA 중심 아래 끝에서 189.0 mm = 패널 가운데보다 6.85 mm 위).
+                           VESA가 가운데라 VESA 판 아래 끝이 모니터 아래 끝 위 134 mm다. 아래 ToF 3개는 앞 기울기를 0°(바로 아래, 바깥 둘 옆 ±15°)로 바꿔 패널 뒤로 빛을 내려 하단 모서리 밑 띠를 서기에서 80 % 덮는다(scripts/r17_candidates.py 후보 B). (이력 v2.3: VESA가 아래 끝에서 95 mm라는 가정)
+                           v2.3 주인 결정: VESA가 모니터 아래쪽(아래 끝에서 95 mm, 가정)이라 VESA 판 아래 끝(모니터 아래 끝 위 40 mm, 패널 뒷면 뒤 15 mm)에
                            ToF 3개를 달고 앞으로 10°, 바깥 둘은 옆으로 15° 벌려 아래를 본다. 빛이 모니터 아래 끝 밑으로 빠져 화면 아래·앞 책상을 본다.
                            각도·개수는 scripts/tof_design.py(서기 책상 띠 100 % 덮음). 모니터 몸체에는 아무것도 안 붙인다 -->
-                      <site name="tof_vesa_bot_l" pos="-0.045 -0.002 -0.055" zaxis="-0.2551 -0.1679 -0.9522" size="0.007" rgba="0.95 0.20 0.70 1"/>
-                      <site name="tof_vesa_bot_c" pos="0 -0.002 -0.055" zaxis="0.0000 -0.1736 -0.9848" size="0.007" rgba="0.95 0.20 0.70 1"/>
-                      <site name="tof_vesa_bot_r" pos="0.045 -0.002 -0.055" zaxis="0.2551 -0.1679 -0.9522" size="0.007" rgba="0.95 0.20 0.70 1"/>
+                      <site name="tof_vesa_bot_l" pos="-0.045 -0.002 -0.055" zaxis="-0.2588 0.0000 -0.9659" size="0.007" rgba="0.95 0.20 0.70 1"/>
+                      <site name="tof_vesa_bot_c" pos="0 -0.002 -0.055" zaxis="0.0000 0.0000 -1.0000" size="0.007" rgba="0.95 0.20 0.70 1"/>
+                      <site name="tof_vesa_bot_r" pos="0.045 -0.002 -0.055" zaxis="0.2588 0.0000 -0.9659" size="0.007" rgba="0.95 0.20 0.70 1"/>
 
                       <!-- 모니터 상단 웹캠 (가로형 상단, 세로형 전환 시 측면 배치·90도 영상 보정 가정) -->
-                      <body name="webcam_unit" pos="0 -0.032 0.2800" gravcomp="1">
+                      <body name="webcam_unit" pos="0 -0.04985 0.19030" gravcomp="1">
                         <geom name="webcam_body" type="box" pos="0 0 0" size="0.04 0.015 0.015"
                               contype="0" conaffinity="0" mass="0.1" material="mat_metal"/>
                         <geom name="webcam_lens_geom" type="cylinder" pos="0 -0.016 0" euler="1.5708 0 0"
@@ -314,28 +316,28 @@
     <!-- qpos 6칸: j1_base_yaw, j2_shoulder_pitch, j3_elbow_pitch, j4_wrist_yaw, j5_wrist_pitch, j6_pivot_roll.
          값은 scripts/solve_keyframes.py가 scenes/monitor_targets.json(화면 중심 = 눈 높이, v2.0)의 화면 목표로 풀어 넣는다 -->
     <key name="seated"
-         qpos="1.6073 -0.1130 2.3409 1.5931 -3.1705 0.9134"
-         ctrl="1.6073 -0.1130 2.3409 1.5931 -3.1705 0.9134"
+         qpos="1.6820 -0.2373 2.1583 1.6091 -3.2460 1.2186"
+         ctrl="1.6820 -0.2373 2.1583 1.6091 -3.2460 1.2186"
          mpos="0 -0.58 1.20  0 -0.58 0.54  0 -0.58 0.50  0 -0.17 0.49  0 -0.58 0.00  0 -0.78 0.45"
          mquat="1 0 0 0  1 0 0 0  0.7071 0.7071 0 0  1 0 0 0  1 0 0 0  1 0 0 0"/>
     <key name="lean_forward"
-         qpos="1.6908 -0.0421 2.3919 1.6304 -3.2515 0.7905"
-         ctrl="1.6908 -0.0421 2.3919 1.6304 -3.2515 0.7905"
+         qpos="1.7027 -0.2299 2.1716 1.6123 -3.2670 1.1978"
+         ctrl="1.7027 -0.2299 2.1716 1.6123 -3.2670 1.1978"
          mpos="0 -0.376 1.168  0 -0.58 0.54  0 -0.58 0.50  0 -0.17 0.49  0 -0.58 0.00  0 -0.78 0.45"
          mquat="0.9962 -0.0872 0 0  0.9877 -0.1564 0 0  0.7071 0.7071 0 0  1 0 0 0  1 0 0 0  1 0 0 0"/>
     <key name="reclined"
-         qpos="0.5189 0.3550 1.8705 0.9824 -2.1877 0.7479"
-         ctrl="0.5189 0.3550 1.8705 0.9824 -2.1877 0.7479"
+         qpos="0.4753 0.2639 1.7368 1.2661 -2.0549 1.1055"
+         ctrl="0.4753 0.2639 1.7368 1.2661 -2.0549 1.1055"
          mpos="0 -0.84 0.975  0 -0.47 0.46  0 -0.47 0.46  0 -0.06 0.49  0 -0.54 0.00  0 -0.62 0.45"
          mquat="0.9925 0.1219 0 0  0.9455 0.3256 0 0  0.7071 0.7071 0 0  0.9945 0.1045 0 0  1 0 0 0  0.9455 0.3256 0 0"/>
     <key name="standing"
-         qpos="1.4957 -0.2330 1.4347 1.5979 -3.0716 1.9408"
-         ctrl="1.4957 -0.2330 1.4347 1.5979 -3.0716 1.9408"
+         qpos="1.5681 -0.1321 1.0830 1.5723 -3.1394 2.1907"
+         ctrl="1.5681 -0.1321 1.0830 1.5723 -3.1394 2.1907"
          mpos="0 -0.60 1.56  0 -0.60 0.90  0 -0.60 0.90  0 -0.60 0.49  -0.68 -0.86 0.00  -0.82 -1.00 0.45"
          mquat="1 0 0 0  1 0 0 0  1 0 0 0  1 0 0 0  0.9239 0 0 -0.3827  0.9239 0 0 -0.3827"/>
     <key name="portrait"
-         qpos="1.4425 -0.4606 2.3057 1.5359 -3.0182 2.8651"
-         ctrl="1.4425 -0.4606 2.3057 1.5359 -3.0182 2.8651"
+         qpos="1.5782 -0.2164 2.1631 1.5735 -3.1485 2.7657"
+         ctrl="1.5782 -0.2164 2.1631 1.5735 -3.1485 2.7657"
          mpos="0 -0.58 1.20  0 -0.58 0.54  0 -0.58 0.50  0 -0.17 0.49  0 -0.58 0.00  0 -0.78 0.45"
          mquat="1 0 0 0  1 0 0 0  0.7071 0.7071 0 0  1 0 0 0  1 0 0 0  1 0 0 0"/>
   </keyframe>

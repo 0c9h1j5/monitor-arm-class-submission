@@ -1,4 +1,6 @@
-# Blender용 내보내기 (확정 형상 v2.0 사진형 수직 다관절 V3)
+# Blender용 내보내기 (확정 형상 v2.5 사진형 수직 다관절 V3, 기준 모니터 EIZO EV2720S)
+
+**v2.5 렌더(병합 판단용)**: `v25/pose_{seated,lean_forward,reclined,standing,portrait}.png`, `v25/sensors_closeup.png`, `v25/recline_side.png`. 만들기: `blender -b -P scripts/blender_render_v25.py`(poses.json의 `sensors`·`head_forward`를 씀). 아래 `renders/`와 `scripts/blender_render.py`는 데스커형(v1.x) 이력이다.
 
 `scripts/export_blender.py`가 `scenes/monitor_arm.xml`(확정 장면)에서 만든다. 다시 만들기:
 

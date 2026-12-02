@@ -24,7 +24,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 SCENE = ROOT / "scenes" / "monitor_arm.xml"
 
-P = dict(L1=0.45, L2=0.30, HS=0.18, W=0.10, V=0.08, BX=-0.25, BY=0.27, SH_DEG=110, WR_DEG=210, EL_DEG=155)
+P = dict(L1=0.45, L2=0.30, HS=0.18, W=0.08, V=0.08, BX=-0.25, BY=0.27, SH_DEG=110, WR_DEG=210, EL_DEG=155)
 # 모듈: (이름, 지름 m, 길이 m, 질량 kg)  ZeroErr 파라미터표, 브레이크 포함 구성
 MOD = {"eRob110I": (0.110, 0.0802, 2.68), "eRob90I": (0.090, 0.0989, 1.87), "eRob80I": (0.080, 0.0642, 1.09), "eRob70I": (0.070, 0.071, 0.88)}
 CUSH_T = 0.00478  # PORON 4701-50-15 4.78 mm (팔꿈치)

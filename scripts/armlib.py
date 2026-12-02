@@ -85,7 +85,7 @@ SPRING_MODE = os.environ.get("MONITOR_ARM_SPRING", "balancer")
 SPRING_K_PER_KG = 0.0  # 예전(데스커형 J3 K·cos) 이름. v2.0은 load_error_torque()를 쓴다
 
 
-MONITOR_KG = 6.0  # 기준 모니터(패널 5.7 + VESA 판 0.3 kg). 지원 범위 2~10 kg
+MONITOR_KG = 6.0  # 기준 모니터 EIZO EV2720S 5.7 kg + VESA 판 0.3 kg(v2.5). 지원 범위 2~10 kg
 
 _RESERVE_CACHE: dict = {}
 
@@ -189,9 +189,9 @@ NO_WALL = os.environ.get("MONITOR_ARM_NOWALL", "0") == "1"
 def scene_xml(monitor_kg: float | None = None, no_wall: bool | None = None) -> str:
     s = SCENE.read_text(encoding="utf-8")
     if monitor_kg is not None and abs(monitor_kg - MONITOR_KG) > 1e-9:
-        a = 'size="0.305 0.015 0.18"\n                            mass="5.7"'
+        a = 'size="0.3058 0.02985 0.18215"\n                            mass="5.7"'
         assert s.count(a) == 1
-        s = s.replace(a, f'size="0.305 0.015 0.18"\n                            mass="{monitor_kg - 0.3:.3f}"')
+        s = s.replace(a, f'size="0.3058 0.02985 0.18215"\n                            mass="{monitor_kg - 0.3:.3f}"')
     if NO_WALL if no_wall is None else no_wall:
         for a, b in (('<body name="wall" pos="0 0.44 1.0">', '<body name="wall" pos="0 9.0 1.0">'),
                      ('<body name="cable_rod" pos="0.45 0.408 0">', '<body name="cable_rod" pos="0.45 9.0 0">')):
@@ -618,7 +618,7 @@ def time_parameterize(m, d, Q: np.ndarray, slow_z=SAFE_LOW_Z + 0.006, band=0.030
 
 # ---------------------------------------------------------------- 카메라
 
-CAM_RES = {"webcam": (1280, 720), "clamp_cam": (1280, 720)}
+CAM_RES = {"webcam": (1280, 720), "clamp_cam": (1280, 720), "clamp_cam2": (1280, 720)}
 
 
 def project(m, d, cam: str, P: np.ndarray, res=None):

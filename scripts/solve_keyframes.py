@@ -85,9 +85,16 @@ def main():
     d = mujoco.MjData(m)
     # v2.1: 자세 바꿈 이동(앉기 ↔ 기대 눕기 ↔ 서기)은 관절 공간 직선으로 간다. 화면 목표가 얼굴 기울기를 따라가면서
     # 앉기 → 기대기 화면 직선은 팔꿈치 쿠션이 벽 78 mm로 막히지만(20 %), 관절 직선은 모두 20 mm 넘게 남는다
-    seat = [o for o in solutions(m, "seated") if o[1] >= 0]
-    recl = [o for o in solutions(m, "reclined") if o[1] >= 0]
-    stand = [o for o in solutions(m, "standing") if o[1] >= 0]
+    def ok_or_best(key):
+        """여유를 지키는 해. 없으면(v2.5 EV2720S 두께 59.7 mm로 벽 여유가 모자람) 접촉·한도 없는 해 중 여유가 큰 4개를 쓰고 알린다."""
+        sols = solutions(m, key)
+        good = [o for o in sols if o[1] >= 0]
+        if not good:
+            good = [o for o in sols if o[1] > -900][:4]
+            print(f"경고: {key} 여유를 지키는 해 없음 → 가장 나은 해 여유 {good[0][1]:.1f} mm")
+        return good
+
+    seat, recl, stand = ok_or_best("seated"), ok_or_best("reclined"), ok_or_best("standing")
     assert seat and recl and stand, "자세 해 없음"
     to_lean = [slerp_target("seated", "lean_forward", k / 100) for k in range(101)]
     best = None
@@ -95,7 +102,7 @@ def main():
         jl, lean = chain(m, d, "lean_forward", to_lean, q, keep=3.0)
         rr = max(((jpath(m, d, q, r[0], "reclined"), r) for r in recl), key=lambda t: t[0])
         ss = max(((min(jpath(m, d, t[0], q, "seated"), jpath(m, d, t[0], rr[1][0], "reclined")), t) for t in stand), key=lambda t: t[0])
-        ok = rr[0] >= 0 and ss[0] >= 0
+        ok = rr[0] >= min(0, mg) and ss[0] >= min(0, mg)
         print(f"앉기 해 여유 {mg:5.1f} mm · 기대기 관절 이동 여유 {rr[0]:.1f} · 서기 관절 이동 여유 {ss[0]:.1f} · 숙이기 {max(jl, 0)}%")
         sc = (ok, abs(q[1]) <= np.radians(60), jl, min(rr[0], ss[0]))  # 사진형: 윗팔이 서 있는 해(어깨 |J2| ≤ 60°)를 먼저
         if best is None or sc > best[0]:
@@ -104,7 +111,7 @@ def main():
     pick = {"seated": q_seat, "reclined": q_recl, "standing": q_stand}
     pick["lean_forward"] = lean[-1] if lean else q_seat
     frac = max(jl, 0) / 100
-    port = [o for o in solutions(m, "portrait") if o[1] >= 0] or solutions(m, "portrait")
+    port = [o for o in solutions(m, "portrait") if o[1] >= 0] or [o for o in solutions(m, "portrait") if o[1] > -900]
     pick["portrait"] = min(port, key=lambda o: np.abs(o[0][:5] - q_seat[:5]).max() - 0.001 * o[1])[0]
     s = open(A.SCENE, encoding="utf-8").read()
     for k, q in pick.items():

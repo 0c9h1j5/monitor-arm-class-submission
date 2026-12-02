@@ -1107,7 +1107,9 @@ COLLISION_CASES = {
     "elbow": {"label": "팔꿈치 하우징", "start": "seated", "move": [-0.15, 0.0, 0.0], "lead": "cush_elbow", "lookat": [-0.40, 0.20, 1.20]},
     # 서기에서 화면을 뒤로 150 mm: 모니터 뒤 위의 손목(J5) 하우징이 가장 뒤라 앞장선다
     # 막대는 하우징 축 방향으로 30 mm 비켜 둔다: 손목 후면 ToF(시야 27°) 바로 앞이면 ToF가 먼저 60 mm에서 세워 R-16 시험이 안 된다
-    "wrist": {"label": "손목(J5) 하우징", "start": "standing", "move": [0.0, 0.15, 0.0], "lead": "cush_wrist", "lookat": [0.0, 0.25, 1.40], "side": 0.030},
+    "wrist": {"label": "손목(J5) 하우징", "start": "standing", "move": [0.0, 0.15, 0.0], "lead": "cush_wrist", "lookat": [0.0, 0.25, 1.40], "side": 0.030,
+              # v2.5: EV2720S(두께 59.7 mm)·손목 띄움 80 mm에서 서기 뒤로 갈 수 있는 거리가 가상 벽까지 약 28 mm라 막대를 쿠션 겉 16 mm 앞에 둔다(되돌림 15 mm를 지나온 길로 할 수 있게)
+              "gap": 0.016},
 }
 POLE_HALF = 0.0125
 POLE_HALF_H = 0.060
@@ -1124,7 +1126,7 @@ def place_pole(sim: Sim, cs: dict):
     u /= np.linalg.norm(u)
     A.fk(m, d, Q[0])
     c0 = d.geom_xpos[g].copy()
-    front = A.geom_extent(m, d, g, u) + 0.025 + POLE_HALF
+    front = A.geom_extent(m, d, g, u) + cs.get("gap", 0.025) + POLE_HALF
     side = np.cross(u, [0, 0, 1.0])
     pos = c0 - (c0 @ u) * u + front * u + cs.get("side", 0.0) * side
     body = np.array([pos[0], pos[1], c0[2] - POLE_HALF_H])
@@ -1172,7 +1174,8 @@ def _torque_case(sim: Sim, fast, case: str = "wrist"):
     p0, R0 = sim.pose_of(q0)
     traj = concat([sim.line(q0, p0 + np.array(cs["move"]), R0, "move", clip=True)])
     res = sim.run("torque" if case == "wrist" else f"torque_{case}", traj, dict(lookat=cs["lookat"], dist=1.6, az=150, el=-12),
-                  f"⑤ 옮기다 {cs['label']}(쿠션)이 막대 장애물에 걸림 → 토크 이상 정지·15 mm 되돌림 (R-16, R-11)", extra=1.2, fast=fast)
+                  f"⑤ 옮기다 {cs['label']}(쿠션)이 막대 장애물에 걸림 → 토크 이상 정지·15 mm 되돌림 (R-16, R-11)", extra=1.2, fast=fast,
+                  tof_watch=False)  # v2.5: ToF가 못 보는 장애물을 가정한 R-16 시험(VESA 판 ToF가 막대를 먼저 보면 토크 시험이 안 됨)
     res.metrics["pole_first"] = first
     m.geom_size[gid], m.geom_pos[gid] = size0, pos0
     ev = res.events[0] if res.events else None

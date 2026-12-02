@@ -93,12 +93,13 @@ def main():
         ok = abs(e_m) <= 100 and np.linalg.norm(e_c[[0, 2]]) <= 15 and lim == lim_true
         rows.append((ok, f"모니터 {kg:.1f} kg(패널 {panel_kg:.1f}): 추정 {m_est:.3f} kg(오차 {e_m:+.0f} g) · 무게중심 오차 x {e_c[0]:+.1f} · y {e_c[1]:+.1f} · z {e_c[2]:+.1f} mm "
                                f"→ 정지 기준 {lim:.0f} ms(실제 무게 기준 {lim_true:.0f})"))
-    # 입력 차이 비교(기준 모니터, 가정: VESA → 화면 중심 dz 85 mm)
+    # 입력 차이 비교(기준 모니터 EIZO EV2720S: VESA → 화면 중심 dz −6.85 mm, 패널 가운데가 VESA보다 아래)
     m_est, c_est, c_true = estimate(A.MONITOR_KG, rng)
     com_xz = (c_est[0] * 1000, c_est[2] * 1000)
-    for label, inp in (("표·자로 잰 값 맞음(dx 0, dz 85)", (0.0, 85.0)), ("자로 잘못 잼(dz 45, 40 mm 틀림)", (0.0, 45.0)), ("조금 틀림(dz 70)", (0.0, 70.0))):
+    dz0 = c_true[2] * 1000
+    for label, inp in ((f"표·자로 잰 값 맞음(dx 0, dz {dz0:.1f})", (0.0, dz0)), (f"자로 잘못 잼(dz {dz0 - 40:.1f}, 40 mm 틀림)", (0.0, dz0 - 40)), (f"조금 틀림(dz {dz0 - 15:.1f})", (0.0, dz0 - 15))):
         alert = judge.r21_remeasure(inp, com_xz)
-        expect = abs(inp[1] - 85.0) > 30
+        expect = abs(inp[1] - dz0) > 30
         rows.append((alert == expect, f"입력 {label} vs 추정 무게중심 (x {com_xz[0]:.1f}, z {com_xz[1]:.1f}) mm → {'다시 재라고 알림' if alert else '그대로 씀'}"))
     rows.append((True, "화면 중심 오차는 입력 차이 오차와 같다: 자로 두 번 잰 평균 ±3 mm(가정)면 R-02 ±15 mm 안. 30 mm 넘게 틀리면 위 비교가 잡는다"))
     for ok, text in rows:
