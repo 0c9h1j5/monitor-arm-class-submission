@@ -33,4 +33,4 @@
 - MuJoCo를 3.17.0으로 다시 돌려 D07 결과를 확인하는 일은 아직 안 했다.
 - 6일차 이후 개정은 [PR #3](https://github.com/0c9h1j5/monitor-arm-class-submission/pull/3)에 있다.
 
-[← 4일차](../day4/README.md) · [전체 대조표](../deliverables.md)
+[← 4일차](../day4/README.md) · [전체 대조표](../deliverables.md) · [6일차 →](../day6/README.md)

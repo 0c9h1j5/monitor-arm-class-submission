@@ -1,0 +1,61 @@
+<!-- 모니터암 기구 모델 v1 (docs/mechanism.md 치수 표 v1 열). 4일차 끝에 만든 초안 장면(커밋 bd871ca)에서 팔만 떼어 낸 것.
+     v1은 손목 세 축이 한 점에서 만나고(손목 띄움 없음), 베이스는 책상 오른쪽 뒤 x = 0.38.
+     손끝 site 이름 tip = 화면 중심. 좌표는 v2와 같은 월드(+z 위, +y 벽 쪽, −y 사용자 쪽). 관절 이름은 v2와 맞췄다. -->
+<mujoco model="monitor_arm_v1">
+  <compiler angle="radian" autolimits="true"/>
+  <option gravity="0 0 -9.81"/>
+
+  <worldbody>
+    <geom name="desk_top" type="box" pos="0 0 0.705" size="0.60 0.35 0.015" contype="0" conaffinity="0" rgba="0.73 0.57 0.41 1"/>
+
+    <!-- 베이스 축: 옆 x = +0.380, y = 0.320(책상 뒤 끝 0.35에서 30 mm 안), 책상면 -->
+    <body name="arm_base" pos="0.38 0.32 0.72">
+      <geom name="arm_clamp" type="box" pos="0 0.03 0.015" size="0.06 0.065 0.015" contype="0" conaffinity="0" rgba="0.18 0.20 0.25 1"/>
+      <geom name="base_pedestal" type="cylinder" pos="0 0 0.045" size="0.048 0.03" contype="0" conaffinity="0" rgba="0.28 0.31 0.36 1"/>
+
+      <!-- J1 베이스 요: 책상면 위 100 mm. 범위 ±2.60 rad -->
+      <body name="j1_link" pos="0 0 0.10">
+        <joint name="j1_base_yaw" type="hinge" axis="0 0 1" range="-2.60 2.60"/>
+        <geom name="turret_geom" type="cylinder" pos="0 0 -0.01" size="0.040 0.035" contype="0" conaffinity="0" rgba="0.42 0.46 0.53 1"/>
+
+        <!-- J2 어깨 피치(J1과 같은 점 = 어깨 높이 100 mm). 범위 ±1.50 rad -->
+        <body name="j2_link" pos="0 0 0">
+          <joint name="j2_shoulder_pitch" type="hinge" axis="1 0 0" range="-1.50 1.50"/>
+          <site name="shoulder" pos="0 0 0" size="0.008" rgba="0.95 0.55 0.12 1"/>
+          <geom name="shoulder_hub" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="0.036 0.036" contype="0" conaffinity="0" rgba="0.42 0.46 0.53 1"/>
+          <geom name="upper_link" type="capsule" fromto="0 0 0.03 0 0 0.37" size="0.028" contype="0" conaffinity="0" rgba="0.18 0.20 0.25 1"/>
+
+          <!-- J3 팔꿈치 피치: 윗팔 L1 = 400 mm. 범위 ±2.70 rad -->
+          <body name="j3_link" pos="0 0 0.40">
+            <joint name="j3_elbow_pitch" type="hinge" axis="1 0 0" range="-2.70 2.70"/>
+            <geom name="elbow_hub" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="0.032 0.032" contype="0" conaffinity="0" rgba="0.42 0.46 0.53 1"/>
+            <geom name="forearm_link" type="capsule" fromto="0 0 0.03 0 0 0.33" size="0.023" contype="0" conaffinity="0" rgba="0.28 0.31 0.36 1"/>
+
+            <!-- J4 손목 요: 앞팔 L2 = 360 mm. 범위 ±π -->
+            <body name="j4_wrist" pos="0 0 0.36">
+              <joint name="j4_wrist_yaw" type="hinge" axis="0 0 1" range="-3.1416 3.1416"/>
+              <geom name="wrist_yaw_hub" type="cylinder" pos="0 0 0" size="0.024 0.024" contype="0" conaffinity="0" rgba="0.42 0.46 0.53 1"/>
+
+              <!-- J5 손목 피치 -->
+              <body name="j5_wrist" pos="0 0 0">
+                <joint name="j5_wrist_pitch" type="hinge" axis="1 0 0" range="-3.1416 3.1416"/>
+                <geom name="wrist_pitch_hub" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="0.020 0.024" contype="0" conaffinity="0" rgba="0.18 0.20 0.25 1"/>
+
+                <!-- J6 피벗 롤(화면 법선): 손목 3축과 같은 점. 화면 중심은 거기서 앞으로 49 mm -->
+                <body name="monitor_mount" pos="0 0 0">
+                  <joint name="j6_pivot_roll" type="hinge" axis="0 1 0" range="-3.1416 3.1416"/>
+                  <geom name="vesa_plate" type="box" pos="0 -0.012 0" size="0.055 0.008 0.055" contype="0" conaffinity="0" rgba="0.28 0.31 0.36 1"/>
+                  <!-- 4일차 가정 모니터 610 x 30 x 360 mm, 4.5 kg -->
+                  <geom name="monitor_panel" type="box" pos="0 -0.032 0" size="0.305 0.015 0.18" contype="0" conaffinity="0" rgba="0.18 0.20 0.25 1"/>
+                  <geom name="monitor_screen" type="box" pos="0 -0.0475 0" size="0.293 0.001 0.168" contype="0" conaffinity="0" rgba="0.11 0.16 0.24 1"/>
+                  <!-- 손끝 = 화면 중심 -->
+                  <site name="tip" pos="0 -0.049 0" size="0.009" rgba="0.95 0.85 0.15 1"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

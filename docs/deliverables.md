@@ -1,6 +1,6 @@
 # 교안 산출물과 우리 파일 대조
 
-1~5일차 교안(PDF)의 "제출은 다음 날" 목록과 일차마다 요구한 내용을 우리 파일과 짝지었다. 6일차 이후 개정은 다루지 않는다.
+1~6일차 교안(PDF)의 "제출은 다음 날" 목록과 일차마다 요구한 내용을 우리 파일과 짝지었다. 7일차 이후는 다루지 않는다.
 
 상태: 있음 / 일부 / 없음. "일부"는 파일은 있는데 교안이 요구한 칸 중 일부가 비어 있다는 뜻이다. 처음 PR #4에서 "없음"이던 것 대부분을 이 갱신에서 채웠다.
 
@@ -33,7 +33,13 @@
 | 5 | 개념 설계서 `docs/concept.md` (후보 비교, 선택, 위험) | [concept.md](concept.md) | 있음 | 후보 3개, 6축 선택 |
 | 5 | 개발 환경 명세 `docs/env.md` | [env.md](env.md) | 있음 | 과정 공통 표를 옮기고 이 저장소 환경과의 차이를 적었다. 3.17.0으로 재확인은 아직 |
 | 5 | 4일차 결과물을 '초안'으로 등록 | [register.md](register.md) | 있음 | D06~D08 상태 초안 |
+| 6 | 기구 설계서 `docs/mechanism.md` (목표 표, 관절 표, 치수 v1/v2, 닿는지 확인, 결정·남은 위험) | [mechanism.md](mechanism.md) | 있음 | 닿아야 할 곳은 행동 기능 F-07·F-08·F-09·F-11에서 뽑았다(F-11은 닿을 곳 없음). 4일차 초안을 v1, 지금 V3를 v2로 뒀다 |
+| 6 | 모델 파일 `models/…_v1.xml`, `…_v2.xml` | [monitor_arm_v1.xml](../models/monitor_arm_v1.xml), [monitor_arm_v2.xml](../models/monitor_arm_v2.xml) | 있음 | 장면 xml에서 팔만 떼어 냈다. 이름은 교안 예(`arm_A_v1.xml`) 규칙을 따라 `monitor_arm_v1·v2`. 손끝 site `tip`. 표와 xml 숫자 대조는 [check_models.py](../scripts/check_models.py), 같은 팔인지는 장면 `monitor_center`와 비교 |
+| 6 | 닿는지 확인 그림(png) + 계산 스크립트 | [img/mechanism_reach.png](img/mechanism_reach.png), [check_reach.py](../scripts/check_reach.py) | 있음 | 노란 X 목표 6개, 빨간 점선 v1, 청록 실선 v2, 모자란 거리 mm 출력. 교안 예의 `check_reach.py` 이름 그대로 |
+| 6 | 장면 구성표 `docs/scene.md` 갱신 | [D07-scene.md](D07-scene.md) v2.8 | 있음 | 우리 번호 D07을 유지했다. 장면 xml은 이미 v2 치수라 고치지 않고, 모델 파일 설명·현재 구성표·확인 코드 두 줄을 더했다 |
+| 6 | register.md 갱신 | [register.md](register.md) v0.2 | 있음 | 기구 설계서·모델·확인 그림 줄 추가, D07 v2.8 |
+| 6 | 에이전트 요청문과 결과 기록(`dev_log.md`) | [logs/dev_log.md](../logs/dev_log.md) | 있음 | 교안 16쪽 '기록' 항목 |
 
 ## 교안 번호와 우리 번호
 
-교안 예시는 D01이 문제 정의서, D02가 팀 차터다. 이 저장소는 D01 차터, D02 문제 정의로 만들었다. 파일 이름과 번호를 그대로 둔 채 register.md에 저장소 번호를 따랐다고 적어 놓았다. D04(추적표)는 이번에 [D04-traceability.md](D04-traceability.md)로 만들었다. D05(계획·WBS·위험 목록)는 파일이 없다. 5일차 교안은 상세 WBS를 9일차에 만든다고 해서 그때로 미뤘고, 형태 선택 위험은 [concept.md](concept.md) 4절에 있다.
+교안 예시는 D01이 문제 정의서, D02가 팀 차터다. 이 저장소는 D01 차터, D02 문제 정의로 만들었다. 파일 이름과 번호를 그대로 둔 채 register.md에 저장소 번호를 따랐다고 적어 놓았다. D04(추적표)는 이번에 [D04-traceability.md](D04-traceability.md)로 만들었다. 6일차 교안은 장면 구성표를 `scene.md`라 부르지만 우리는 D07 번호를 유지한다(파일 `D07-scene.md`, 대응: 교안 scene.md = D07). 기구 설계서는 교안 이름 그대로 `mechanism.md`로 만들었다. D05(계획·WBS·위험 목록)는 파일이 없다. 5일차 교안은 상세 WBS를 9일차에 만든다고 해서 그때로 미뤘고, 형태 선택 위험은 [concept.md](concept.md) 4절에 있다.

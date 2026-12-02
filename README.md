@@ -11,6 +11,7 @@
 7. [개념 설계서](docs/concept.md) — 5일차, 03 Design ②
 8. [개발 환경 명세](docs/env.md) — 5일차, 과정 공통
 9. [산출물 목록](docs/register.md) — 작성자·상태·버전
+10. [기구 설계서](docs/mechanism.md) — 6일차, 03 Design ③ (모델 [v1](models/monitor_arm_v1.xml)·[v2](models/monitor_arm_v2.xml), 닿는지 확인 [그림](docs/img/mechanism_reach.png))
 
 ## v2.6 사진형 수직 다관절 V3 시뮬 결과 (D07 v2.6, 벽 있음 · 없음, 2~10 kg)
 

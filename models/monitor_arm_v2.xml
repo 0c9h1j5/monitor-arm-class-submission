@@ -1,0 +1,64 @@
+<!-- 모니터암 기구 모델 v2 (docs/mechanism.md 치수 표 v2 열).
+     scenes/monitor_arm.xml(V3 v2.6)에서 팔만 떼어 낸 것: 책상 윗면과 팔·모니터. 사람·벽·센서·구동기는 없다.
+     손끝 site 이름 tip = 화면 중심(장면의 monitor_center). 좌표는 장면과 같은 월드(+z 위, +y 벽 쪽, −y 사용자 쪽). -->
+<mujoco model="monitor_arm_v2">
+  <compiler angle="radian" autolimits="true"/>
+  <option gravity="0 0 -9.81"/>
+
+  <worldbody>
+    <!-- 책상 윗면 z = 0.72 m (1.20 x 0.70). 보기용, 충돌 없음 -->
+    <geom name="desk_top" type="box" pos="0 0 0.705" size="0.60 0.35 0.015" contype="0" conaffinity="0" rgba="0.73 0.57 0.41 1"/>
+
+    <!-- 베이스 축: 옆 x = -0.250, y = 0.270(책상 뒤 끝 0.35에서 80 mm 안), 책상면 -->
+    <body name="arm_base" pos="-0.2500 0.2700 0.72">
+      <geom name="base_pedestal" type="cylinder" pos="0 0 0.0585" size="0.065 0.0465" contype="0" conaffinity="0" rgba="0.28 0.31 0.36 1"/>
+
+      <!-- J1 베이스 요: 기둥 위 105 mm. 범위 ±150° -->
+      <body name="j1_link" pos="0 0 0.1050">
+        <joint name="j1_base_yaw" type="hinge" axis="0 0 1" range="-2.6180 2.6180"/>
+        <geom name="j1_hub" type="cylinder" pos="0 0 0.012" size="0.065 0.012" contype="0" conaffinity="0" rgba="0.42 0.46 0.53 1"/>
+        <geom name="shoulder_yoke" type="box" pos="-0.0670 0 0.0495" size="0.010 0.045 0.0495" contype="0" conaffinity="0" rgba="0.18 0.20 0.25 1"/>
+        <geom name="j2_housing" type="cylinder" pos="0 0 0.0750" euler="0 1.5708 0" size="0.0580 0.0401" contype="0" conaffinity="0" rgba="0.42 0.46 0.53 1"/>
+
+        <!-- J2 어깨 피치: 책상면 위 180 mm(0.105 + 0.075). 범위 ±110° -->
+        <body name="j2_link" pos="0 0 0.0750">
+          <joint name="j2_shoulder_pitch" type="hinge" axis="1 0 0" range="-1.9199 1.9199"/>
+          <site name="shoulder" pos="0 0 0" size="0.008" rgba="0.95 0.55 0.12 1"/>
+          <geom name="upper_link" type="capsule" fromto="0 0 0.060 0 0 0.4000" size="0.028" contype="0" conaffinity="0" rgba="0.18 0.20 0.25 1"/>
+
+          <!-- J3 팔꿈치 피치: 윗팔 L1 = 450 mm. 범위 ±155° -->
+          <body name="j3_link" pos="0 0 0.4500">
+            <joint name="j3_elbow_pitch" type="hinge" axis="1 0 0" range="-2.7053 2.7053"/>
+            <geom name="j3_housing" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="0.0430 0.0321" contype="0" conaffinity="0" rgba="0.42 0.46 0.53 1"/>
+            <geom name="forearm_link" type="capsule" fromto="0 0 0.050 0 0 0.2200" size="0.025" contype="0" conaffinity="0" rgba="0.18 0.20 0.25 1"/>
+
+            <!-- J4 손목 요(앞팔 축): 앞팔 L2 = 300 mm. 범위 ±210° -->
+            <body name="j4_wrist" pos="0 0 0.3000">
+              <joint name="j4_wrist_yaw" type="hinge" axis="0 0 1" range="-3.6652 3.6652"/>
+              <geom name="j4_housing" type="cylinder" pos="0 0 -0.040" size="0.0430 0.0321" contype="0" conaffinity="0" rgba="0.42 0.46 0.53 1"/>
+
+              <!-- J5 손목 피치. 범위 ±210° -->
+              <body name="j5_wrist" pos="0 0 0">
+                <joint name="j5_wrist_pitch" type="hinge" axis="1 0 0" range="-3.6652 3.6652"/>
+                <geom name="j5_housing" type="cylinder" pos="0 0 0" euler="0 1.5708 0" size="0.0430 0.0321" contype="0" conaffinity="0" rgba="0.42 0.46 0.53 1"/>
+                <geom name="wrist_block" type="box" pos="0 -0.0400 -0.0200" size="0.030 0.0200 0.0500" contype="0" conaffinity="0" rgba="0.18 0.20 0.25 1"/>
+
+                <!-- J6 피벗 롤(화면 법선). 손목 중심에서 뒤로 80 mm, 아래로 80 mm(VESA 중심 위 80 mm에서 잡음). 범위 ±180° -->
+                <body name="monitor_mount" pos="0 -0.0800 -0.0800">
+                  <joint name="j6_pivot_roll" type="hinge" axis="0 1 0" range="-3.1416 3.1416"/>
+                  <geom name="j6_housing" type="cylinder" pos="0 0.0361 0" euler="1.5708 0 0" size="0.043 0.0321" contype="0" conaffinity="0" rgba="0.42 0.46 0.53 1"/>
+                  <geom name="vesa_plate" type="box" pos="0 -0.012 0" size="0.055 0.008 0.055" contype="0" conaffinity="0" rgba="0.28 0.31 0.36 1"/>
+                  <!-- 기준 모니터 EIZO EV2720S 611.6 x 59.7 x 364.3 mm -->
+                  <geom name="monitor_panel" type="box" pos="0 -0.04985 -0.00685" size="0.3058 0.02985 0.18215" contype="0" conaffinity="0" rgba="0.18 0.20 0.25 1"/>
+                  <geom name="monitor_screen" type="box" pos="0 -0.0807 -0.00685" size="0.2984 0.001 0.1679" contype="0" conaffinity="0" rgba="0.11 0.16 0.24 1"/>
+                  <!-- 손끝 = 화면 중심 -->
+                  <site name="tip" pos="0 -0.0817 -0.00685" size="0.009" rgba="0.95 0.85 0.15 1"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>
