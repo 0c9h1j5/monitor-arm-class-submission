@@ -147,6 +147,11 @@ def main():
             R = d.geom_xmat[g].reshape(3, 3)
             objs.append(("person_" + m.geom(g).name, v @ R.T + d.geom_xpos[g], f))
         write_obj(OUT / "poses" / f"{key}.obj", objs)
+        # v2.7: 사람 대역 geom 자리·방향·치수(Blender에서 사람 모양 메시를 이 치수에 맞춰 만든다)
+        person = {m.geom(g).name: {"type": mujoco.mjtGeom(int(m.geom_type[g])).name.replace("mjGEOM_", "").lower(),
+                                   "size": np.round(m.geom_size[g], 4).tolist(), "pos": np.round(d.geom_xpos[g], 5).tolist(),
+                                   "R": np.round(d.geom_xmat[g].reshape(3, 3), 5).tolist()}
+                  for g in pgeoms if m.body(int(m.geom_bodyid[g])).name.startswith("user_")}
         joints = {}
         for i, jn in enumerate(A.JOINT_NAMES):
             jid = m.joint(jn).id
@@ -167,7 +172,8 @@ def main():
                                      for sn in A.BOTTOM_TOFS + A.REAR_TOFS},
                                   "clamp_cam": {"pos": np.round(d.cam_xpos[m.camera("clamp_cam").id], 4).tolist(),
                                                 "dir": np.round(-d.cam_xmat[m.camera("clamp_cam").id].reshape(3, 3)[:, 2], 4).tolist()}},
-                      "head_forward": np.round(d.xmat[m.body("user_head").id].reshape(3, 3)[:, 1], 4).tolist()}
+                      "head_forward": np.round(d.xmat[m.body("user_head").id].reshape(3, 3)[:, 1], 4).tolist(),
+                      "person": person}
     poses["_note"] = ("v2.0 사진형 수직 다관절 6축(J1 베이스 요 · J2 어깨 · J3 팔꿈치 · J4 손목 요 · J5 손목 피치 · J6 피벗 롤). "
                       "lean_forward는 숙이기(거북목) 목표까지 가지 않고 벽·자기 여유 한계에서 멈춘 자세다(R-18).")
     (OUT / "geometry.json").write_text(json.dumps(geo, ensure_ascii=False, indent=1))

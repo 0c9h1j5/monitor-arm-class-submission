@@ -14,7 +14,7 @@
 
 ## v2.6 사진형 수직 다관절 V3 시뮬 결과 (D07 v2.6, 벽 있음 · 없음, 2~10 kg)
 
-기준 모니터 EIZO EV2720S(611.6 × 364.3 × 59.7 mm, 5.7 kg, VESA 가운데), 손목 띄움 80 mm(v2.6 확정, 이력: 100 → 80 mm, EV2720S 두께 때문). R-08은 v2.6에서 정상 자세 잘못 보류 ≤ 1/100으로 기준을 고쳤다. Blender 렌더(사람 전체): [docs/blender/v26](docs/blender/v26/), 한 장 모음 [contact_sheet.png](docs/blender/v26/contact_sheet.png).
+기준 모니터 EIZO EV2720S(611.6 × 364.3 × 59.7 mm, 5.7 kg, VESA 가운데), 손목 띄움 80 mm(v2.6 확정, 이력: 100 → 80 mm, EV2720S 두께 때문). R-08은 v2.6에서 정상 자세 잘못 보류 ≤ 1/100으로 기준을 고쳤다. Blender 렌더(v2.7, 사람 모양 인체 메시): [docs/blender/v27](docs/blender/v27/), 한 장 모음 [contact_sheet.png](docs/blender/v27/contact_sheet.png).
 
 MuJoCo 4.0.1. 모듈은 ZeroErr eRob 브레이크 포함(J1·J2 eRob110I, J3~J6 eRob80I), 어깨 **균형 스프링 확정**(영길이 스프링 2개, D06 0-3-1). v2.1: 화면이 얼굴 기울기를 따른다(기대 눕기 머리 +14° → 화면 틸트 +14°), 자세 바꿈 이동은 관절 공간 직선, R-09 8~10 kg 125 ms, 손목 쿠션 9.53 mm. v2.2: R-09 서기 → 기대 눕기 140 ms, 모니터에 센서를 붙이지 않음(ToF는 VESA 판 뒤 2개, 책상 물건은 베이스 카메라, 닿으면 토크 정지). v2.3: 기준 모니터는 VESA가 아래쪽(가정, 아래 끝에서 95 mm — v2.4에서 실제 제품 8개를 찾아봤지만 모두 VESA가 가운데라 가정 유지), VESA 판 아래 ToF 3개, 새 요구사항 R-20(2초 유지)·R-21(설치·등록). 벽 있음·없음 결과가 같다.
 

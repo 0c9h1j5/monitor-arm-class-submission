@@ -2,6 +2,17 @@
 
 D07 · 장면 구성표 · 작성 1인 팀 · 상태 개정 · v2.6 · 파일 `scenes/monitor_arm.xml`(v2.0 사진형 수직 다관절 V3, 벽 있음·없음) · 관련 [D03 요구사항 명세](D03-requirements.md)(R-01~R-19), [D06·D08 시스템 구조·안전 개념](D06-architecture.md)
 
+## v2.7: Blender 렌더 사람 모양(그림만)
+
+주인 피드백(사람이 블록 인형 같다)으로 렌더의 사람만 바꿨다. 장면·요구사항·판정은 v2.6 그대로다. 사람은 MuJoCo 대역 치수·자세(눈 자리, 머리 피치, 앉은 높이, 숙이기·기대 눕기·서기)에 맞춘 인체 메시(직접 만듦, 출처·라이선스는 [docs/blender/README.md](blender/README.md)).
+
+- 다섯 자세 3/4 뒤쪽 옆: `docs/blender/v27/pose_{seated,lean_forward,reclined,standing,portrait}.png`
+- 다섯 자세 옆: `docs/blender/v27/side_{seated,lean_forward,reclined,standing,portrait}.png`
+- 모음: `docs/blender/v27/contact_sheet.png`, `docs/blender/v27/contact_sheet_side.png`
+- 센서 근접: `docs/blender/v27/sensors_closeup.png` · 기대기 옆: `docs/blender/v27/recline_side.png`
+
+![v2.7 다섯 자세](blender/v27/contact_sheet.png)
+
 ## v2.6: 손목 띄움 80 mm 확정 · R-08 기준 1/100 · Blender v26(사람 전체)
 
 **손목 띄움 80 mm 확정(주인 승인).** v2.5에서 작업자가 고른 값을 주인이 승인했다. 이력: 100 → 80 mm, EV2720S 두께(59.7 mm) 때문. 장면은 v2.5와 같다.
