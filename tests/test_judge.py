@@ -83,19 +83,22 @@ def test_clamp_height_r19():
 
 
 def test_r09_limits_by_weight_and_move():
-    """D03 R-09: 2~7 kg 100 ms, 8~10 kg 125 ms(v2.1), 서기 → 기대 눕기 이동 중은 140 ms(v2.2)."""
+    """D03 R-09: 2~7 kg 100 ms, 8~10 kg 125 ms(v2.1), 서기 → 기대 눕기 이동 중은 140 ms(v2.2), 그중 10 kg은 150 ms(v2.4)."""
     assert r09_stop_limit_ms(2.0) == 100.0
     assert r09_stop_limit_ms(7.0) == 100.0
     assert r09_stop_limit_ms(8.0) == 125.0
     assert r09_stop_limit_ms(10.0) == 125.0
     assert r09_stop_limit_ms(4.0, "stand2rec") == 140.0
-    assert r09_stop_limit_ms(10.0, "stand2rec") == 140.0
+    assert r09_stop_limit_ms(9.0, "stand2rec") == 140.0
+    assert r09_stop_limit_ms(10.0, "stand2rec") == 150.0   # v2.4: 10 kg만 150 ms
 
 
 def test_r09_edges_and_missing():
     assert judge_r09(100.0, 6.0) and not judge_r09(100.1, 6.0)
     assert judge_r09(125.0, 10.0) and not judge_r09(125.1, 10.0)
-    assert judge_r09(140.0, 10.0, "stand2rec") and not judge_r09(140.1, 10.0, "stand2rec")
+    assert judge_r09(140.0, 9.0, "stand2rec") and not judge_r09(140.1, 9.0, "stand2rec")
+    assert judge_r09(150.0, 10.0, "stand2rec") and not judge_r09(150.1, 10.0, "stand2rec")
+    assert not judge_r09(126.0, 10.0)   # 다른 이동은 10 kg도 125 ms
     assert not judge_r09(None, 6.0)
     assert not judge_r09(float("nan"), 6.0)
 

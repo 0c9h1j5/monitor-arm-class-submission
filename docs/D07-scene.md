@@ -1,6 +1,32 @@
 # D07 장면 구성표
 
-D07 · 장면 구성표 · 작성 1인 팀 · 상태 개정 · v2.3 · 파일 `scenes/monitor_arm.xml`(v2.0 사진형 수직 다관절 V3, 벽 있음·없음) · 관련 [D03 요구사항 명세](D03-requirements.md)(R-01~R-19), [D06·D08 시스템 구조·안전 개념](D06-architecture.md)
+D07 · 장면 구성표 · 작성 1인 팀 · 상태 개정 · v2.4 · 파일 `scenes/monitor_arm.xml`(v2.0 사진형 수직 다관절 V3, 벽 있음·없음) · 관련 [D03 요구사항 명세](D03-requirements.md)(R-01~R-19), [D06·D08 시스템 구조·안전 개념](D06-architecture.md)
+
+## v2.4: R-09 10 kg 서기 → 기대 눕기 150 ms · VESA 아래쪽 실제 제품 다시 찾기
+
+**R-09 (주인 결정).** 10 kg 모니터의 서기 → 기대 눕기 이동 중 정지만 150 ms(`src/judge.py` `r09_stop_limit_ms`, pytest 19개 통과). 2~9 kg의 같은 이동은 140 ms, 다른 이동은 2~7 kg 100 · 8~10 kg 125 ms 그대로. 장면은 v2.3 그대로라 숫자는 v2.3과 같고 판정만 바뀐다.
+
+**VESA가 아래쪽인 실제 27인치 제품: 못 찾음 → 95 mm 가정 그대로.** 제조사 치수 도면을 연 8개 제품은 모두 VESA 중심이 화면 세로 가운데에서 ±7 mm 안이었다.
+
+| 제품 | 머리 W × H × D(스탠드 뺌) · 무게 | VESA 중심: 아래 끝에서 | 패널 가운데와 | 출처(제조사 도면·사양) |
+|---|---|---|---|---|
+| EIZO EV2720S | 611.6 × 364.3 × 59.7 mm · 5.7 kg | 189.0 mm | 7 mm 위 | https://www.eizo.com/prodeizo/media/contentassets/2026/09/14/DebWtw3_EV2720S_03V60967A1.pdf |
+| EIZO EV2785 | 611.4 × 356.3 × 50 mm · 4.9 kg | 181.1 mm | 3 mm 위 | https://www.eizoglobal.com/support/db/files/dimensions/EV2785_03V27067A1.pdf |
+| EIZO EV2760 | 611.7 × 364.4 × 53.7 mm · 5.7 kg | 189.1 mm(아래 끝 → 아래 구멍 줄 139.1) | 7 mm 위 | https://www.eizo.com/prodeizo/media/contentassets/2020/03/11/EV2760_03V28026A1.pdf |
+| EIZO EV2740X | 611.6 × 358.8 × 60.5 mm · 5.5 kg | 183.4 mm(위 끝 → 위 구멍 줄 125.4) | 4 mm 위 | https://www.eizo.com/prodeizo/media/contentassets/2023/07/31/bhNJrye_EV2740X_03V60458A1.pdf |
+| EIZO ColorEdge CS2740 | 638 × 378.2 × 75 mm · 6.7 kg | 189.1 mm(위·아래 139.1) | 가운데 | https://www.eizo.com/prodeizo/media/contentassets/2020/03/16/CS2740.pdf |
+| EIZO ColorEdge CG2700X | 638 × 390 × 86.2 mm · 6.7 kg | 189.1 mm(위 150.9 · 아래 139.1) | 6 mm 아래 | https://www.eizo.com/prodeizo/media/contentassets/2022/01/28/8aP18Ef_CG2700X.pdf |
+| Beetronics 27HD7M(산업용) | 629.8 × 344.8(뒤판) · 373.9(앞틀) mm · 6.5 kg | 가운데(도면 위아래 48.1 · 86.2 mm 대칭) | 가운데 | https://www.beetronics.com/datasheets/technical/258 |
+| TRU-Vu VM-27U-NBS(산업용) | 644.65 × 387.35 × 66.8 mm · 4.89 kg | 도면에 세로 치수 없음, 도면 비율로 약 196 mm | 거의 가운데 | https://tru-vumonitors.com/wp-content/uploads/2020/01/IMG-1.png |
+
+그 밖에 찾아본 것: Clinton Electronics CE-M27S 사양서(https://www.clintonelectronics.com/wp-content/uploads/2025/01/CE-M27S_specs_01.23.25.pdf, VESA 75·100·100 × 200, 세로 위치 치수 없음), AccuView WMR270A(제품 페이지 403), 웹 검색('VESA mm from the bottom', 'VESA holes near the bottom', 리뷰·포럼)에서 아래쪽 VESA 위치를 숫자로 적은 27인치 제품은 나오지 않았다. 그래서 장면은 v2.3의 가정(크기·무게는 EV2720S 근사, VESA 중심 아래 끝에서 95 mm)을 그대로 두고, VESA 판 아래 ToF 각도(앞 10° · 옆 ±15°)와 R-17·컵·R-05·R-10·R-13·R-16 결과도 v2.3 그대로다. 실제 제품이 정해지면 `scenes/monitor_arm.xml`의 패널 높이(85 mm)와 `scripts/tof_design.py`로 다시 정한다.
+
+### v2.4 결과 (벽 있음 · 벽 없음 같음)
+
+| ID | 결과 | 숫자 |
+|---|---|---|
+| R-01~R-08, R-10, R-11, R-13~R-21 | v2.3과 같음(모두 PASS, R-12 판정 불가) | D07 v2.3 표 |
+| R-09 | **PASS** | 전 구간 훑기: 서기 → 기대 눕기 2/4/6/8/10 kg 89/108/123/136/**147 ms**(기준 140 · 10 kg 150), 앉기 → 서기 최대 124 ms(10 kg, 기준 125), 피벗 최대 119 ms. 세 시점 판정(`sim_safety`, `load_sweep`, `spring_check` ±1 kg) 모두 통과 |
 
 ## v2.3 장면: 기준 모니터(VESA 아래쪽) · VESA 판 아래 ToF · R-20 · R-21
 
@@ -8,7 +34,7 @@ D07 · 장면 구성표 · 작성 1인 팀 · 상태 개정 · v2.3 · 파일 `s
 
 | 제품 | 머리 크기 W × H × D(스탠드 뺌) | 무게(스탠드 뺌) | VESA | VESA 중심: 아래 끝에서 | 패널 중심과 차이 | 출처 |
 |---|---|---|---|---|---|---|
-| EIZO FlexScan EV2720S | 611.6 × 364.3 × 59.7 mm | 5.7 kg | 100 × 100 | 189.0 mm(위 끝 → 위 구멍 줄 125.3, 구멍 간격 100) | 7 mm 아래 | 제품 페이지 https://www.eizo.com/products/flexscan/ev2720s/ · 치수 도면 https://www.eizo.com/prodeizo/media/contentassets/2026/09/14/DebWtw3_EV2720S_03V60967A1.pdf |
+| EIZO FlexScan EV2720S | 611.6 × 364.3 × 59.7 mm | 5.7 kg | 100 × 100 | 189.0 mm(위 끝 → 위 구멍 줄 125.3, 구멍 간격 100) | 7 mm 위(v2.4 고침: v2.3에는 '아래'로 잘못 적음) | 제품 페이지 https://www.eizo.com/products/flexscan/ev2720s/ · 치수 도면 https://www.eizo.com/prodeizo/media/contentassets/2026/09/14/DebWtw3_EV2720S_03V60967A1.pdf |
 | EIZO FlexScan EV2785 | 611.4 × 356.3 × 50 mm | 4.9 kg(제품 페이지 요약, 확인 필요) | 100 × 100 | 181.1 mm(아래 끝 → 아래 구멍 줄 131.1) | 3 mm 위 | https://www.eizoglobal.com/products/flexscan/ev2785/index.html · 도면 https://www.eizoglobal.com/support/db/files/dimensions/EV2785_03V27067A1.pdf |
 
 **VESA가 아래쪽에 있는 27인치 제품의 숫자는 찾지 못했다.** 찾은 두 제품은 VESA가 거의 가운데다. 그래서 장면 기준 모니터는 **가정**이다: 크기·무게는 EV2720S에 맞춘 근사(장면 610 × 360 × 30 mm 판, 패널 5.7 kg + VESA 판 0.3 kg = 6 kg, 실제 두께 59.7 mm는 가운데 불룩한 곳이라 30 mm 판으로 둠), **VESA 중심은 아래 끝에서 95 mm(패널 중심보다 85 mm 아래, 가정)**. 실제 제품을 정하면 표의 숫자로 바꾼다.

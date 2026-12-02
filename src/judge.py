@@ -62,18 +62,21 @@ def judge_r19(clamp_top_above_desk_m) -> bool:
 
 
 # R-09 정지 버튼: 누름 → 모니터 모든 점 5 mm/s 이하가 20 ms 이어진 시각(ms) 기준.
-# v2.1 주인 결정: 모니터 8~10 kg은 125 ms. v2.2 주인 결정: 서기 → 기대 눕기 이동 중 정지는 무게와 관계없이 140 ms(D03 R-09 ⑧·⑩).
+# v2.1 주인 결정: 모니터 8~10 kg은 125 ms. v2.2 주인 결정: 서기 → 기대 눕기 이동 중 정지는 140 ms(D03 R-09 ⑧·⑩).
+# v2.4 주인 결정: 그중 10 kg 모니터만 150 ms(⑪).
 R09_STOP_MS = 100.0
 R09_STOP_MS_HEAVY = 125.0       # 8~10 kg
 R09_HEAVY_KG = 8.0
-R09_STOP_MS_STAND2REC = 140.0   # 서기 → 기대 눕기 이동 중
+R09_STOP_MS_STAND2REC = 140.0   # 서기 → 기대 눕기 이동 중(2~9 kg)
+R09_STOP_MS_STAND2REC_10KG = 150.0  # v2.4 주인 결정: 10 kg 모니터의 서기 → 기대 눕기만
+R09_10KG = 10.0
 R09_MOVE_STAND2REC = "stand2rec"
 
 
 def r09_stop_limit_ms(monitor_kg: float, move: str | None = None) -> float:
-    """R-09 정지 기준 ms. move가 'stand2rec'(서기 → 기대 눕기 이동 중)이면 140, 아니면 8 kg 이상 125, 그 밖 100."""
+    """R-09 정지 기준 ms. move가 'stand2rec'(서기 → 기대 눕기 이동 중)이면 140(10 kg은 150, v2.4), 아니면 8 kg 이상 125, 그 밖 100."""
     if move == R09_MOVE_STAND2REC:
-        return R09_STOP_MS_STAND2REC
+        return R09_STOP_MS_STAND2REC_10KG if monitor_kg >= R09_10KG - 1e-9 else R09_STOP_MS_STAND2REC
     return R09_STOP_MS_HEAVY if monitor_kg >= R09_HEAVY_KG - 1e-9 else R09_STOP_MS
 
 
