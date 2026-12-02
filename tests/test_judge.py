@@ -1,6 +1,7 @@
 """src/judge.py 시험. 값은 scripts/check_scene.py가 낸 실제 결과(D07 3절)에서 가져왔다."""
 from judge import judge_pose, judge_keyframes, judge_r19, judge_r09, r09_stop_limit_ms, judge_r20, r21_remeasure, r21_stop_limit_from_estimate
 from trigger import MoveTrigger
+from judge import judge_r08_normal
 
 # check_scene.py 실행 결과(MuJoCo 4.0.1)를 옮긴 것
 REAL = {
@@ -145,3 +146,12 @@ def test_r21_remeasure_and_stop_limit():
     assert r21_stop_limit_from_estimate(8.3) == 125.0
     assert r21_stop_limit_from_estimate(7.85) == 125.0   # 경계 아래 0.2 kg 안 → 무거운 쪽
     assert r21_stop_limit_from_estimate(7.7) == 100.0
+
+
+def test_r08_allows_one_false_hold_per_100():
+    """v2.6: 정상 자세 100회 중 잘못 보류 1회까지 PASS, 2회부터 FAIL."""
+    assert judge_r08_normal(48, 24, 0)
+    assert judge_r08_normal(48, 24, 1)
+    assert not judge_r08_normal(48, 24, 2)
+    assert not judge_r08_normal(39, 24, 0)      # 눈 간격 40 px 미만
+    assert not judge_r08_normal(48, 51, 0)      # 두 단서 차 95 % 50 mm 넘음

@@ -138,6 +138,20 @@ def r21_stop_limit_from_estimate(est_kg: float, move: str | None = None) -> floa
     return r09_stop_limit_ms(est_kg + R21_MASS_MARGIN_KG, move)
 
 
+# R-08 (v2.6 주인 결정): 정상 자세 10초 × 100회 시험에서 잘못 보류(두 단서 차 > 50 mm로 멈춤)는 자세마다 100회 중 1회까지 허용.
+R08_MIN_IPD_PX = 40.0
+R08_MAX_DIFF95_MM = 50.0
+R08_MAX_FALSE_HOLD_PER_100 = 1
+
+
+def judge_r08_normal(ipd_px: float, diff95_mm: float, false_holds: int, trials: int = 100) -> bool:
+    """정상 자세 신뢰도: 눈 간격 ≥ 40 px, 두 단서 차 95 % ≤ 50 mm, 잘못 보류 ≤ 1/100(시행 수에 비례)."""
+    if trials <= 0:
+        return False
+    return (ipd_px >= R08_MIN_IPD_PX and diff95_mm <= R08_MAX_DIFF95_MM
+            and false_holds <= R08_MAX_FALSE_HOLD_PER_100 * trials / 100.0 + 1e-9)
+
+
 def judge_pose(result: dict) -> dict[str, bool]:
     """키프레임 하나의 측정값 → {R 번호: 통과 여부} (이 값으로 판정할 수 있는 R만)."""
     return {

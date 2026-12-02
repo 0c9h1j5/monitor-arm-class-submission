@@ -18,7 +18,13 @@ import math
 import mujoco
 import numpy as np
 
+import sys
+from pathlib import Path
+
 import armlib as A
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+import judge  # noqa: E402  R-08 기준(v2.6: 잘못 보류 ≤ 1/100)
 
 SIGMA_PX = 1.5
 IPD = 0.064
@@ -192,10 +198,10 @@ def main():
     rows = []
     print(f"MuJoCo {mujoco.__version__} · 1280×720 두 카메라 · 랜드마크 잡음 σ {SIGMA_PX} px · 추적 10 Hz")
     print("\n[R-08] 웹캠 단독 눈–화면 거리 신뢰도: 눈 간격(64 mm) 단서 vs 얼굴 너비(귀 사이 168 mm) 단서, 10 Hz · 10초 × 100회")
-    print("       유효 조건: 눈 간격 ≥ 40 px, 두 단서의 1초 이동 평균 차 ≤ 50 mm (D03 R-08, D08 S-12)")
+    print("       유효 조건: 눈 간격 ≥ 40 px, 두 단서의 1초 이동 평균 차 ≤ 50 mm (D03 R-08, D08 S-12). 판정: 정상 자세 잘못 보류 ≤ 1/100(v2.6)")
     for key in A.POSES:
         true, ipd_px, win95, trip, err95 = r08(m, d, key)
-        ok = ipd_px >= 40.0 and win95 <= 50.0 and trip == 0
+        ok = judge.judge_r08_normal(ipd_px, win95, round(trip), 100)  # trip은 100회 중 % = 회수
         rows.append(("R-08", ok))
         print(f"  {'PASS' if ok else 'FAIL'} {key:12s} 실제 {true:.3f} m · 눈 간격 {ipd_px:.0f} px · 두 단서 차 95% {win95:.0f} mm · "
               f"10초 동안 잘못 멈춘 시행 {trip:.0f}% · 거리 오차 95% {err95:.0f} mm")

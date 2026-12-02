@@ -1,6 +1,8 @@
-# Blender용 내보내기 (확정 형상 v2.5 사진형 수직 다관절 V3, 기준 모니터 EIZO EV2720S)
+# Blender용 내보내기 (확정 형상 v2.6 사진형 수직 다관절 V3, 기준 모니터 EIZO EV2720S)
 
-**v2.5 렌더(병합 판단용)**: `v25/pose_{seated,lean_forward,reclined,standing,portrait}.png`, `v25/sensors_closeup.png`, `v25/recline_side.png`. 만들기: `blender -b -P scripts/blender_render_v25.py`(poses.json의 `sensors`·`head_forward`를 씀). 아래 `renders/`와 `scripts/blender_render.py`는 데스커형(v1.x) 이력이다.
+**v2.6 렌더(병합 판단용, 사람 전체: 머리·목·몸통·팔·다리·의자, MuJoCo 대역 치수)**: `v26/pose_*.png`(다섯 자세, 같은 3/4 뒤쪽 옆 시점), `v26/side_*.png`(같은 옆 시점), `v26/sensors_closeup.png`, `v26/recline_side.png`, 한 장 모음 `v26/contact_sheet.png` · `v26/contact_sheet_side.png`. 만들기: `blender -b -P scripts/blender_render_v26.py` 다음 `python scripts/contact_sheet_v26.py`. 포즈 OBJ에 사람·의자(`person_*`)가 들어 있다.
+
+**v2.5 렌더(이력)**: `v25/pose_{seated,lean_forward,reclined,standing,portrait}.png`, `v25/sensors_closeup.png`, `v25/recline_side.png`. 만들기: `blender -b -P scripts/blender_render_v25.py`(poses.json의 `sensors`·`head_forward`를 씀). 아래 `renders/`와 `scripts/blender_render.py`는 데스커형(v1.x) 이력이다.
 
 `scripts/export_blender.py`가 `scenes/monitor_arm.xml`(확정 장면)에서 만든다. 다시 만들기:
 

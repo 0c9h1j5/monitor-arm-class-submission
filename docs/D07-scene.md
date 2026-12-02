@@ -1,6 +1,48 @@
 # D07 장면 구성표
 
-D07 · 장면 구성표 · 작성 1인 팀 · 상태 개정 · v2.5 · 파일 `scenes/monitor_arm.xml`(v2.0 사진형 수직 다관절 V3, 벽 있음·없음) · 관련 [D03 요구사항 명세](D03-requirements.md)(R-01~R-19), [D06·D08 시스템 구조·안전 개념](D06-architecture.md)
+D07 · 장면 구성표 · 작성 1인 팀 · 상태 개정 · v2.6 · 파일 `scenes/monitor_arm.xml`(v2.0 사진형 수직 다관절 V3, 벽 있음·없음) · 관련 [D03 요구사항 명세](D03-requirements.md)(R-01~R-19), [D06·D08 시스템 구조·안전 개념](D06-architecture.md)
+
+## v2.6: 손목 띄움 80 mm 확정 · R-08 기준 1/100 · Blender v26(사람 전체)
+
+**손목 띄움 80 mm 확정(주인 승인).** v2.5에서 작업자가 고른 값을 주인이 승인했다. 이력: 100 → 80 mm, EV2720S 두께(59.7 mm) 때문. 장면은 v2.5와 같다.
+
+**R-08 기준 고침(주인 결정).** 정상 자세 10초 × 100회 시험에서 잘못 보류를 자세마다 1회까지 허용한다(≤ 1/100). 판정 코드 `src/judge.py`의 `judge_r08_normal`, 시험 `tests/test_judge.py::test_r08_allows_one_false_hold_per_100`(pytest 20개 통과). `scripts/check_cameras.py`가 이 함수로 판정한다. 서기의 1/100은 이제 통과다.
+
+### v2.6 R-01~R-21 결과 (벽 있음 · 벽 없음)
+
+`check_scene.py` · `check_cameras.py`를 벽 있음·없음으로 다시 돌렸다. 두 장면 결과가 같고, 벽 없음은 뒤 돌출(−15~−4 mm)만 다르다. 나머지는 장면이 같아 v2.5 숫자를 그대로 쓴다.
+
+| ID | 벽 있음 | 벽 없음 | 숫자 |
+|---|---|---|---|
+| R-01~R-04 | PASS | PASS | 0.541~0.614 m, 시선선 0.0 mm, 0.0° |
+| R-05 | PASS | PASS | 4.98 s(2~10 kg, 스프링 ±1 kg) |
+| R-06 | PASS | PASS | 6.78 s |
+| R-07 | PASS | PASS | 0.4 mm |
+| R-08 | **PASS 5/5** | **PASS 5/5** | 서기 100회 중 1회 잘못 보류 = 기준 1/100 안. 불일치 감지 1/1, 시야 이탈·불일치 유지 5/5 |
+| R-09 | PASS | PASS | 서기 → 기대 눕기 최대 133 ms(기준 140 · 10 kg 150), 그 밖 최대 114 ms |
+| R-10 | PASS | PASS | 책상 최소 114 mm(영상 동작), 키프레임 174~211 mm |
+| R-11 | PASS | PASS | 화면 ≤ 148 mm/s, 충돌 접촉력 최대 43.4 N |
+| R-12 | 판정 불가 | 판정 불가 | 인식 코드 없음 |
+| R-13 | PASS | PASS | 회전 중 최저 0.904 m, 200 mm 상자 위 피벗 0.954 m |
+| R-14 | PASS | PASS | 컵 가운데·옆 모두 VESA 판 아래 ToF 40 mm 정지 |
+| R-15 | PASS(앉기 벽 88 mm) | 돌출 −15~−4 mm | VESA 뒤 ToF 59 mm 정지 |
+| R-16 | PASS | PASS | 감지 → 정지 40~67 ms, 되돌림 14.6~15.8 mm |
+| R-17 | PASS 5/5 | PASS 5/5 | 베이스 카메라 + VESA 판 아래 ToF(후보 B) |
+| R-18 | PASS | PASS | 목표의 4 %, 경고 4.56 s |
+| R-19 | PASS | PASS | 105 mm |
+| R-20 · R-21 | PASS | PASS | 2.00 s 뒤 시작 · 무게 추정 오차 약 −60 g, 40 mm 틀린 입력 알림 |
+
+### Blender v26 렌더(병합 판단용, `scripts/blender_render_v26.py`, `scripts/contact_sheet_v26.py`)
+
+사람 대역은 MuJoCo 장면 치수 그대로(머리·목·몸통·팔·다리·의자, `export_blender.py`가 `person_*`로 내보냄). 뒷벽은 팔이 보이게 그리지 않는다.
+
+- 다섯 자세, 같은 3/4 뒤쪽 옆 시점(어깨·팔꿈치·손목이 모니터에 안 가림): `docs/blender/v26/pose_{seated,lean_forward,reclined,standing,portrait}.png`
+- 다섯 자세, 같은 옆 시점(팔 쪽): `docs/blender/v26/side_{seated,lean_forward,reclined,standing,portrait}.png`
+- 센서 근접(서기, 사람 보임): `docs/blender/v26/sensors_closeup.png`
+- 기대기 옆(머리 +14° · 화면 +14°): `docs/blender/v26/recline_side.png`
+- 한 장 모음: `docs/blender/v26/contact_sheet.png`(3/4 뒤쪽 옆), `docs/blender/v26/contact_sheet_side.png`(옆)
+
+![v2.6 다섯 자세](blender/v26/contact_sheet.png)
 
 ## v2.5: 기준 모니터 EIZO EV2720S · R-17 후보 비교 · Blender 렌더
 

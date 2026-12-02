@@ -74,6 +74,8 @@ def mesh(t: int, size: np.ndarray):
     if t == int(mujoco.mjtGeom.mjGEOM_SPHERE):
         size = np.array([size[0]] * 3)
     if t in (int(mujoco.mjtGeom.mjGEOM_SPHERE), int(mujoco.mjtGeom.mjGEOM_ELLIPSOID)):
+        if t == int(mujoco.mjtGeom.mjGEOM_SPHERE):
+            size = np.array([size[0]] * 3)  # 구는 반지름 하나(size[1:]은 0)
         v, f = [], []
         for j in range(13):
             th = math.pi * j / 12
@@ -115,6 +117,11 @@ def main():
              and int(m.geom_type[g]) in {int(t) for t in (mujoco.mjtGeom.mjGEOM_BOX, mujoco.mjtGeom.mjGEOM_CYLINDER, mujoco.mjtGeom.mjGEOM_CAPSULE,
                                                           mujoco.mjtGeom.mjGEOM_SPHERE, mujoco.mjtGeom.mjGEOM_ELLIPSOID)}
              and not m.geom(g).name.startswith("desk_col")]
+    # v2.6: 사람 대역·의자(mocap)도 자세 OBJ에 넣는다(Blender 렌더용, 부품 목록 parts/에는 안 넣음)
+    people = {m.body(b).id for b in ("user_head", "user_torso", "user_thighs", "user_shins", "office_chair", "chair_backrest")}
+    pgeoms = [g for g in range(m.ngeom) if m.geom_bodyid[g] in people and m.geom(g).name
+              and int(m.geom_type[g]) in {int(t) for t in (mujoco.mjtGeom.mjGEOM_BOX, mujoco.mjtGeom.mjGEOM_CYLINDER, mujoco.mjtGeom.mjGEOM_CAPSULE,
+                                                           mujoco.mjtGeom.mjGEOM_SPHERE, mujoco.mjtGeom.mjGEOM_ELLIPSOID)}]
     geo = {"units": "m", "up": "+Z", "user_side": "-Y", "wall": "+Y (y = 0.43)", "parts": {}}
     for g in geoms:
         name = m.geom(g).name
@@ -135,6 +142,10 @@ def main():
             v, f = mesh(int(m.geom_type[g]), m.geom_size[g])
             objs.append((name, v @ R.T + p, f))
             geo["parts"][name]["poses"][key] = {"pos": np.round(p, 5).tolist(), "quat_wxyz": np.round(quat(R), 6).tolist()}
+        for g in pgeoms:
+            v, f = mesh(int(m.geom_type[g]), m.geom_size[g])
+            R = d.geom_xmat[g].reshape(3, 3)
+            objs.append(("person_" + m.geom(g).name, v @ R.T + d.geom_xpos[g], f))
         write_obj(OUT / "poses" / f"{key}.obj", objs)
         joints = {}
         for i, jn in enumerate(A.JOINT_NAMES):
