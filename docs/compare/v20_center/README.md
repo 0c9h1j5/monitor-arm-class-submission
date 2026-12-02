@@ -1,6 +1,6 @@
 # 확정 V3(v2.0, 균형 스프링 안)를 클램프 가운데(x = 0)에 두면 (보기용)
 
-확정 장면·문서는 그대로 두고, 저장소를 경우마다 복사해 `build_scene_v2.py`의 베이스 위치만 바꿨다(BX 0, BY 0.32 = 책상 뒤 끝 / 0.27 = 50 mm 앞, L자 받침 점유 95 / 145 mm). 키프레임은 경우마다 `solve_keyframes.py`로 다시 풀었다. 벽 없음은 벽 80 mm 조건을 빼고 풀었다(v2.0은 벽 있음에서 푼 키프레임을 같이 씀). 판정은 v2.0과 같은 스크립트·기준이다: `check_scene`, `check_cameras`, `video_motion`, `sim_safety`(시나리오별로 `safety_each.py`), `sim_motion`, `cushion_check`, `load_sweep`, `spring_check`, `estop_sweep`. 추가로 `diag.py`(자세마다 IK 해 전부의 여유·막는 부품)와 `chaindiag.py`(이동이 처음 막히는 곳)를 썼다. 로그는 `logs/<경우>/`, `w0` = 벽 있음, `w1` = 벽 없음.
+확정 장면·문서는 그대로 두고, 저장소를 경우마다 복사해 `build_scene_v2.py`의 베이스 위치만 바꿨다(BX 0, BY 0.32 = 옛 위치 / 0.27 = 옛 위치에서 50 mm 앞(J1 축이 책상 뒤 끝에서 80 mm 안), 아래 표의 "뒤 끝"은 옛 위치 0.32, L자 받침 점유 95 / 145 mm). 키프레임은 경우마다 `solve_keyframes.py`로 다시 풀었다. 벽 없음은 벽 80 mm 조건을 빼고 풀었다(v2.0은 벽 있음에서 푼 키프레임을 같이 씀). 판정은 v2.0과 같은 스크립트·기준이다: `check_scene`, `check_cameras`, `video_motion`, `sim_safety`(시나리오별로 `safety_each.py`), `sim_motion`, `cushion_check`, `load_sweep`, `spring_check`, `estop_sweep`. 추가로 `diag.py`(자세마다 IK 해 전부의 여유·막는 부품)와 `chaindiag.py`(이동이 처음 막히는 곳)를 썼다. 로그는 `logs/<경우>/`, `w0` = 벽 있음, `w1` = 벽 없음.
 
 ## 결과
 
